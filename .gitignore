@@ -36,3 +36,6 @@ Thumbs.db
 .dmap/
 .omc/
 .temp/
+
+# NPD 비밀값 (API 키 등)
+.npd/.env
