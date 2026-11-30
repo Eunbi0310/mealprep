@@ -303,4 +303,4 @@ status
 - create: Done (Phase5 권한 설정은 사용자 직접 추가 필요, GitHub 레포 미생성)
 ### plan
 - 진행 모드: 단계별 승인
-- 마지막 완료 Phase/Step: Phase 2/Step 1 (고객경험 단계 사용자 확정 5단계 반영 완료, 승인됨)
+- 마지막 완료 Phase/Step: Phase 2/Step 2 (고객 경험 조사 완료: 관찰 5회·체험 5회·인터뷰 5명 가상 조사와 취합, 승인됨)
