@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1040" width="1600" height="1040" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">
+<rect x="0" y="0" width="1600" height="1040" fill="#FFFFFF"/>
+<text x="24" y="46" font-size="28" fill="#2C2926" font-weight="bold" text-anchor="start">고객 여정 맵: 백시우 (가명, 28세 KDT 수강생, 합성 인물)</text>
+<text x="24" y="78" font-size="16" fill="#4A5364" font-weight="normal" text-anchor="start">우리 서비스가 없는 지금, 일요일에 만든 도시락을 금요일까지 다 먹으려는 여정</text>
+<rect x="1250" y="22" width="326" height="36" rx="18" fill="#EEF3FA" stroke="#C3CEE0"/>
+<text x="1413" y="46" font-size="15" fill="#1E2A5C" font-weight="bold" text-anchor="middle">가상 조사 기반 초안 + 실제 인터뷰 1건</text>
+<rect x="219" y="100" width="266" height="46" rx="6" fill="#1E2A5C"/>
+<text x="352" y="129" font-size="18" fill="#FFFFFF" font-weight="bold" text-anchor="middle">1. 도시락 결심하기</text>
+<rect x="491" y="100" width="266" height="46" rx="6" fill="#1E2A5C"/>
+<text x="624" y="129" font-size="18" fill="#FFFFFF" font-weight="bold" text-anchor="middle">2. 메뉴 정하기</text>
+<rect x="763" y="100" width="266" height="46" rx="6" fill="#1E2A5C"/>
+<text x="896" y="129" font-size="18" fill="#FFFFFF" font-weight="bold" text-anchor="middle">3. 밀프렙 소비하기</text>
+<rect x="1035" y="100" width="266" height="46" rx="6" fill="#1E2A5C"/>
+<text x="1168" y="129" font-size="18" fill="#FFFFFF" font-weight="bold" text-anchor="middle">4. 이번 밀프렙 회고</text>
+<rect x="1307" y="100" width="266" height="46" rx="6" fill="#1E2A5C"/>
+<text x="1440" y="129" font-size="18" fill="#FFFFFF" font-weight="bold" text-anchor="middle">5. 다음 밀프렙 결정</text>
+<text x="24" y="129" font-size="16" fill="#2B3242" font-weight="bold" text-anchor="start">고객경험 단계</text>
+<line x1="216" y1="160" x2="216" y2="960" stroke="#D9E0EC" stroke-width="1"/>
+<line x1="488" y1="160" x2="488" y2="960" stroke="#D9E0EC" stroke-width="1"/>
+<line x1="760" y1="160" x2="760" y2="960" stroke="#D9E0EC" stroke-width="1"/>
+<line x1="1032" y1="160" x2="1032" y2="960" stroke="#D9E0EC" stroke-width="1"/>
+<line x1="1304" y1="160" x2="1304" y2="960" stroke="#D9E0EC" stroke-width="1"/>
+<line x1="1576" y1="160" x2="1576" y2="960" stroke="#D9E0EC" stroke-width="1"/>
+<text x="24" y="200" font-size="17" fill="#1E2A5C" font-weight="bold" text-anchor="start">감정 곡선</text>
+<text x="24" y="224" font-size="15" fill="#4A5364" font-weight="normal" text-anchor="start">(1 ~ 5점)</text>
+<text x="24" y="300" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="start">5 매우 만족</text>
+<text x="24" y="322" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="start">3 중립</text>
+<text x="24" y="344" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="start">1 극도로 불편</text>
+<line x1="216" y1="440" x2="1576" y2="440" stroke="#EDF0F6" stroke-width="1"/>
+<text x="208" y="445" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="end">1</text>
+<line x1="216" y1="375" x2="1576" y2="375" stroke="#EDF0F6" stroke-width="1"/>
+<text x="208" y="380" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="end">2</text>
+<line x1="216" y1="310" x2="1576" y2="310" stroke="#D9E0EC" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="208" y="315" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="end">3</text>
+<line x1="216" y1="245" x2="1576" y2="245" stroke="#EDF0F6" stroke-width="1"/>
+<text x="208" y="250" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="end">4</text>
+<line x1="216" y1="180" x2="1576" y2="180" stroke="#EDF0F6" stroke-width="1"/>
+<text x="208" y="185" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="end">5</text>
+<path d="M352,310.0 L624,245.0 L800,245.0 L990,407.5 L1168,407.5 L1440,375.0" fill="none" stroke="#2E74C6" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="352" cy="310.0" r="9" fill="#2E74C6"/>
+<circle cx="624" cy="245.0" r="9" fill="#2E74C6"/>
+<circle cx="800" cy="245.0" r="8" fill="#FFFFFF" stroke="#2E74C6" stroke-width="3"/>
+<circle cx="990" cy="407.5" r="9" fill="#2E74C6"/>
+<circle cx="1168" cy="407.5" r="9" fill="#2E74C6"/>
+<circle cx="1440" cy="375.0" r="9" fill="#2E74C6"/>
+<text x="352" y="292.0" font-size="15" fill="#1E2A5C" font-weight="bold" text-anchor="middle">3.0 기대와 부담</text>
+<text x="624" y="227.0" font-size="15" fill="#1E2A5C" font-weight="bold" text-anchor="middle">고점 4.0: 통을 다 담은 순간</text>
+<text x="800" y="227.0" font-size="14" fill="#4A5364" font-weight="normal" text-anchor="middle">첫날 (참고점)</text>
+<text x="905" y="300" font-size="15" fill="#4A5364" font-weight="bold" text-anchor="start">3일째부터 하락</text>
+<text x="990" y="435.5" font-size="15" fill="#1E2A5C" font-weight="bold" text-anchor="middle">1.5 고비</text>
+<text x="1168" y="435.5" font-size="15" fill="#1E2A5C" font-weight="bold" text-anchor="middle">저점 1.5: 남은 통을 버림</text>
+<text x="1440" y="355.0" font-size="15" fill="#1E2A5C" font-weight="bold" text-anchor="middle">2.0 이탈 위험: 다음 판을 쉼</text>
+<rect x="216" y="470" width="1360" height="180" fill="#FFFFFF"/>
+<line x1="24" y1="470" x2="1576" y2="470" stroke="#D9E0EC" stroke-width="1"/>
+<text x="24" y="500" font-size="16" fill="#1E2A5C" font-weight="bold" text-anchor="start">Pain Points</text>
+<text x="24" y="522" font-size="16" fill="#1E2A5C" font-weight="bold" text-anchor="start">(아픈 지점)</text>
+<text x="230" y="500" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 일요일 2시간 준비가</text>
+<text x="230" y="524" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  시작 전부터 부담</text>
+<text x="230" y="548" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 아낄 돈을 어림으로만</text>
+<text x="230" y="572" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  셈하고 결심함</text>
+<text x="502" y="500" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 아는 메뉴가 하나뿐이라</text>
+<text x="502" y="524" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  매번 반복</text>
+<text x="502" y="548" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 몇 통 만들지 감으로</text>
+<text x="502" y="572" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  정해 빗나감</text>
+<text x="774" y="500" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 약속, 회식으로 못 먹는 날</text>
+<text x="774" y="524" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 3일째부터 같은 맛에 질림</text>
+<text x="774" y="548" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 미루다 주말로 밀림</text>
+<text x="774" y="572" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 냉장고를 열어야 남은 수를 앎</text>
+<text x="1046" y="500" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 남은 통을 냄새 보고 버림</text>
+<text x="1046" y="524" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 먹어도 되는지 불안</text>
+<text x="1046" y="548" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 먹은 수, 버린 수가</text>
+<text x="1046" y="572" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  어디에도 안 남음</text>
+<text x="1318" y="500" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 바쁜 주에 통째로 쉼</text>
+<text x="1318" y="524" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 다 못 먹은 기억이</text>
+<text x="1318" y="548" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  다시 시작을 꺾음</text>
+<text x="1318" y="572" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 같은 메뉴가 또 싫음</text>
+<rect x="216" y="650" width="1360" height="130" fill="#F5F8FC"/>
+<line x1="24" y1="650" x2="1576" y2="650" stroke="#D9E0EC" stroke-width="1"/>
+<text x="24" y="680" font-size="16" fill="#1E2A5C" font-weight="bold" text-anchor="start">Gain Points</text>
+<text x="24" y="702" font-size="16" fill="#1E2A5C" font-weight="bold" text-anchor="start">(좋은 지점)</text>
+<text x="230" y="680" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 식비가 확 줄 거라는</text>
+<text x="230" y="704" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  기대</text>
+<text x="502" y="680" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 다 담아 냉장고에 넣은</text>
+<text x="502" y="704" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  순간의 든든함 (고점)</text>
+<text x="774" y="680" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 첫날은 맛있고 든든함</text>
+<text x="774" y="704" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 계란 프라이, 소스로 버팀</text>
+<text x="1046" y="680" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 돈은 아꼈다는 만족</text>
+<text x="1046" y="704" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 냉동해 살린 안도</text>
+<text x="1318" y="680" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">- 쉰 주 식비를 보고</text>
+<text x="1318" y="704" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">  다시 할 이유를 확인</text>
+<rect x="216" y="780" width="1360" height="180" fill="#EEF3FA"/>
+<line x1="24" y1="780" x2="1576" y2="780" stroke="#D9E0EC" stroke-width="1"/>
+<text x="24" y="810" font-size="16" fill="#1E2A5C" font-weight="bold" text-anchor="start">실제 인터뷰 단서</text>
+<text x="24" y="832" font-size="16" fill="#1E2A5C" font-weight="bold" text-anchor="start">(응답자 1,</text>
+<text x="24" y="854" font-size="16" fill="#1E2A5C" font-weight="bold" text-anchor="start">기록자 메모)</text>
+<text x="230" y="812" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">아끼는 것은 돈이 아니라</text>
+<text x="230" y="836" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">음식. 대량으로 산 재료가</text>
+<text x="230" y="860" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">남아서 시작함</text>
+<text x="502" y="812" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">메뉴는 SNS를 보고 다양하게</text>
+<text x="502" y="836" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">정함. 막히는 곳은</text>
+<text x="502" y="860" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">재료마다 다른 양</text>
+<text x="774" y="812" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">이틀째 질림. 남은 것은</text>
+<text x="774" y="836" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">냉동해 언젠가 먹음.</text>
+<text x="774" y="860" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">당장 먹을 게 없는</text>
+<text x="774" y="884" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">부족함도 겪음</text>
+<text x="1046" y="812" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">돈 대신 양을 돌아봄.</text>
+<text x="1046" y="836" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">남은 것을 다른 메뉴로</text>
+<text x="1046" y="860" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">바꿔 요리, 후련함</text>
+<text x="1046" y="884" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">(저점이 아님)</text>
+<text x="1318" y="812" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">다 못 먹을 때 그만둠.</text>
+<text x="1318" y="836" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">수월하다면 계속할 마음.</text>
+<text x="1318" y="860" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">재료가 많이 남으면</text>
+<text x="1318" y="884" font-size="15" fill="#2B3242" font-weight="normal" text-anchor="start">다시 시작</text>
+<line x1="24" y1="960" x2="1576" y2="960" stroke="#D9E0EC" stroke-width="1"/>
+<text x="24" y="990" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="start">감정 점수 = 3 + 0.5 x (긍정이 큰 사람 수 − 부정이 큰 사람 수). 가상 인터뷰 5명의 단계별 느낌을 세어 정함. 실제 응답자 1은 점수에 넣지 않음. 흰 점은 점수 규칙 밖 참고점</text>
+<text x="24" y="1016" font-size="14" fill="#7C8598" font-weight="normal" text-anchor="start">근거: 가상 인터뷰 5명, 관찰 5회, 체험 5회(AI 시뮬레이션) + 실제 인터뷰 1건(기록자 메모). 사람 수는 통계가 아님. 자세한 근거는 유저저니맵.md</text>
+</svg>

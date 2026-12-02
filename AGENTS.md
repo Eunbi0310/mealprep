@@ -303,4 +303,5 @@ status
 - create: Done (Phase5 권한 설정은 사용자 직접 추가 필요, GitHub 레포 미생성)
 ### plan
 - 진행 모드: 단계별 승인
-- 마지막 완료 Phase/Step: Phase 2/Step 3 진행 중 (페르소나 PPT 작성 완료, 유저저니맵 본문은 미작성)
+- 마지막 완료 Phase/Step: Phase 2/Step 3 (유저저니맵 확정, 2026-12-02. 다음은 Step 4 문제 가설 정의)
+- 2026-11-30: Phase 2/Step 2-4 인터뷰 취합을 실제 1건 + 가상 5건 기준으로 갱신
