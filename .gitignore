@@ -39,3 +39,6 @@ Thumbs.db
 
 # NPD 비밀값 (API 키 등)
 .npd/.env
+
+# 브라우저 도구(Playwright MCP) 기록
+.playwright-mcp/
