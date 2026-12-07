@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>밀프렙 완주 챌린지 린 캔버스</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; height: 1080px; background: #fff; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
+         color: #222; position: relative; }
+  .top { position: absolute; left: 48px; top: 34px; font-size: 18px; color: #555; }
+  .top span { margin-left: 90px; }
+  h1 { position: absolute; left: 46px; top: 74px; font-size: 50px; font-weight: 800; letter-spacing: -1px; }
+  .frame { position: absolute; left: 46px; top: 170px; width: 1490px; height: 840px; background: #e4e4e4;
+           border-radius: 12px; padding: 0 20px 20px; }
+  .frame-head { height: 58px; display: flex; align-items: center; position: relative; }
+  .ver { font-size: 17px; font-weight: 700; color: #555; }
+  .lc { position: absolute; left: 0; right: 0; text-align: center; font-size: 30px; color: #2a3f6b; pointer-events: none; }
+  .grid { background: #fff; height: 762px; border: 1px solid #b08a6a; display: grid;
+          grid-template-columns: repeat(5, 1fr) ; grid-template-rows: 1fr 1fr 0.78fr; }
+  .cell { border: 1px solid #b08a6a; padding: 10px 12px; font-size: 15px; line-height: 1.42; overflow: hidden; }
+  .cell h2 { font-size: 19px; font-weight: 700; margin-bottom: 8px; color: #111; }
+  .cell h3 { font-size: 15px; font-weight: 700; color: #555; margin: 10px 0 4px; }
+  .cell p, .cell li { margin-left: 4px; }
+  .cell ul { list-style: none; }
+  .cell li { margin-bottom: 4px; padding-left: 14px; text-indent: -14px; }
+  .cell li::before { content: "· "; color: #8b5a2b; font-weight: 700; }
+  .tall { grid-row: span 2; }
+  .cost { grid-column: 1 / span 2; grid-column-end: span 2; }
+  .bottom-left { grid-column: 1 / 3; grid-row: 3; }
+  .bottom-left.wide { grid-column: 1 / 4; }
+  .bottom-right { grid-column: 3 / 6; grid-row: 3; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; background: #b4642c; border-radius: 4px;
+         padding: 0 5px; margin-left: 4px; vertical-align: 2px; text-indent: 0; }
+  .tag.g { background: #8a8a8a; }
+  .uvp-main { font-size: 18px; font-weight: 700; color: #1f3a68; line-height: 1.5; margin: 6px 4px 10px; }
+  .concept { font-size: 18px; font-weight: 700; color: #1f3a68; margin: 4px; line-height: 1.5; }
+  .small { font-size: 13px; color: #666; }
+  .num { font-weight: 700; color: #b4642c; }
+  .tips { position: absolute; left: 1570px; top: 270px; width: 300px; height: 740px; background: #f3f3f5;
+          border-radius: 14px; padding: 26px 26px; font-size: 20px; line-height: 1.5; color: #222; }
+  .tips h4 { text-align: center; color: #1f3a68; font-size: 25px; margin-bottom: 26px; }
+  .tips p { margin-bottom: 24px; }
+  .connector { position: absolute; left: 1430px; top: 225px; width: 290px; height: 45px;
+               border-top: 2px solid #8b5a2b; border-right: 2px solid #8b5a2b; }
+  .dot { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #8b3a1a; }
+  .foot { position: absolute; left: 48px; bottom: 18px; font-size: 15px; color: #888; }
+  .page { position: absolute; right: 48px; bottom: 18px; font-size: 15px; color: #888; }
+</style>
+</head>
+<body>
+  <div class="top">4-1<span>비즈니스 모델 (Phase 4/Step 1 확정)</span></div>
+  <h1>밀프렙 완주 챌린지 린 캔버스</h1>
+
+  <div class="frame">
+    <div class="frame-head">
+      <div class="ver">Version: 1.0 확정 (2026-12-07)</div>
+      <div class="lc">Lean Canvas</div>
+    </div>
+    <div class="grid">
+      <!-- 문제 -->
+      <div class="cell tall" style="grid-column:1; grid-row:1 / 3;">
+        <h2>문제</h2>
+        <ul>
+          <li>1) 만든 음식을 어떻게 보관하는지(언제까지 먹어도 되는지) 모름 <span class="tag">킹핀</span></li>
+          <li>2) 같은 맛에 질려 밀프렙을 쉬거나 다시 하지 않음</li>
+          <li>3) "어떤 메뉴를 만들까?" 고민하는 데 시간이 오래 걸림</li>
+        </ul>
+        <h3>Existing Alternative (지금 쓰는 방법)</h3>
+        <ul>
+          <li>냄새 맡아 보고 애매하면 버림</li>
+          <li>인공지능 대화 서비스에 "먹어도 될까?" 물어봄 (출처 안 보임)</li>
+          <li>걱정돼서 한 끼씩만 만듦</li>
+          <li>질리면 배달·외식 (돈이 두 번 나감)</li>
+          <li>냉장고 관리 앱 (재료 관리 중심, "만든 한 판을 다 먹었나"는 안 다룸)</li>
+        </ul>
+      </div>
+
+      <!-- 솔루션 -->
+      <div class="cell" style="grid-column:2; grid-row:1;">
+        <h2>솔루션</h2>
+        <ul>
+          <li>보관 방법과 함께 확인하며 고르는 밀프렙 레시피 (출처 함께) <span class="tag g">조건부</span></li>
+          <li>같은 재료, 다른 한 끼 (녹이기·데우기 + 덮밥·볶음밥으로 바꿔 먹기) <span class="tag g">조건부</span></li>
+          <li>소스 변주로 메뉴에 변화 주기 (같은 기본 재료, 다른 메뉴)</li>
+          <li>기본 흐름: 끼니 체크와 판 결과 "5통 중 4통 먹음"</li>
+        </ul>
+      </div>
+
+      <!-- 핵심 지표 -->
+      <div class="cell" style="grid-column:2; grid-row:2;">
+        <h2>핵심 지표</h2>
+        <ul>
+          <li><b>소비 완료율</b> = 먹은 끼니 ÷ 만든 끼니</li>
+          <li><b>다음 판 이어 하기 비율</b>: 사용자가 정한 일수(기본 7일) 안에 다음 판 시작 40% 이상</li>
+          <li>첫 판 끝까지 체크 70% 이상</li>
+          <li>활동 사용자 월 이탈 25% 이하</li>
+          <li>추천: 10명이 3명을 데려옴</li>
+        </ul>
+        <p class="small">목표치는 모두 가정</p>
+      </div>
+
+      <!-- 고유가치제안 -->
+      <div class="cell tall" style="grid-column:3; grid-row:1 / 3;">
+        <h2>고유가치제안</h2>
+        <p class="uvp-main">레시피 고르기부터<br>마지막 통 비우기까지,<br>혼자 하던 밀프렙을 함께 완주함</p>
+        <p>레시피를 고를 때 보관 방법을 함께 보고, 먹는 동안 맛을 바꿔 가며 마지막 통까지 챙김</p>
+        <p class="small" style="margin-top:8px">우리가 "며칠까지 안전하다"고 정하거나 보증하지 않음.
+          공식 자료로 확인된 것만 옮김</p>
+        <h3 style="margin-top:40px">High-level Concept</h3>
+        <p class="concept">"밀프렙 한 판을 위한<br>개인 트레이너"</p>
+        <p class="small" style="margin-top:6px">운동 트레이너가 할 일을 정해 주고 끝까지 옆에서 챙기듯,
+          레시피 고르기부터 마지막 통까지 함께 함 (가칭 "밀프렙 트레이너")</p>
+      </div>
+
+      <!-- 경쟁 우위 -->
+      <div class="cell" style="grid-column:4; grid-row:1;">
+        <h2>경쟁 우위</h2>
+        <p><b>지금은 없음</b> (기능은 쉽게 따라 할 수 있음)</p>
+        <h3>쌓을 후보</h3>
+        <ul>
+          <li>출처가 붙은 한국 도시락 메뉴별 보관 방법 묶음</li>
+          <li>한 판 단위 소비 완료율과 못 먹은 이유 기록</li>
+          <li>부트캠프 반에서 사람을 모으는 길과 기관 관계</li>
+        </ul>
+      </div>
+
+      <!-- 채널 -->
+      <div class="cell" style="grid-column:4; grid-row:2;">
+        <h2>채널</h2>
+        <ul>
+          <li><b>찾기</b>: 부트캠프 한두 반에서 직접 모집(챌린지는 각자 자기 한 판으로) → 수료생 "직장인 첫 달 도시락 챌린지", 도시락 사진 모임</li>
+          <li><b>전달</b>: 손 기록 실험(종이·메신저) → 휴대폰 화면 (레시피 고르기·끼니 체크·판 결과)</li>
+          <li><b>유지</b>: 판 끝 결과 숫자 보여 주기, 다음 판 시작 시기를 스스로 정하고 그날 알림</li>
+        </ul>
+      </div>
+
+      <!-- 고객군 -->
+      <div class="cell tall" style="grid-column:5; grid-row:1 / 3;">
+        <h2>고객군</h2>
+        <h3 style="margin-top:0">목표 고객군</h3>
+        <p>도시락 싸는 자취 교육생·취업준비생 (KDT 부트캠프 수강생)</p>
+        <p class="small">KDT: 정부가 비용을 대는 디지털 분야 집중 교육 과정</p>
+        <p style="margin-top:8px">supp) 주말에 한 주 도시락을 만드는 1인 가구 직장인 (돈을 낼 다음 고객)</p>
+        <h3 style="margin-top:22px">Early Adopter</h3>
+        <ul>
+          <li>이미 2 ~ 5통씩 한 판을 만들어 봤고, "애매해서 버린 통"이 있는 수강생</li>
+          <li>만든 음식의 보관 방법을 매번 찾아보거나 남(인공지능 대화 서비스 포함)에게 물어보는 사람</li>
+        </ul>
+        <h3 style="margin-top:14px">고객이 해내려는 일</h3>
+        <p>여러 끼를 미리 만들어 두고 마지막 통까지 먹기</p>
+      </div>
+
+      <!-- 비용 구조 -->
+      <div class="cell" style="grid-column:1 / 3; grid-row:3;">
+        <h2>비용 구조</h2>
+        <ul>
+          <li><b>고정</b>: 서버·작업 도구 등 월 약 15만 원 (작은 팀 실비 운영, 월급 없음). 사용자 결제가 없어 앱 장터 수수료 없음</li>
+          <li><b>변동</b>: 사용자 1명당 서버비 월 20원, 사람 모으기 1년차 50만 → 3년차 600만 원, 후원 영업·상품 배송비</li>
+          <li><b>초기 투자</b>: 약 400만 원 (보관 안내 문구·개인정보·협찬 표시 법률 검토 300만 원 포함)</li>
+          <li><b>손익분기점</b>: 월 약 64만 원, <span class="num">활동 사용자 약 3,650명</span>, 통산 20개월차 (현금 후원 챌린지 연 8회). 상품 협찬만으로는 닿지 않음</li>
+        </ul>
+      </div>
+
+      <!-- 수익 구조 -->
+      <div class="cell" style="grid-column:3 / 6; grid-row:3;">
+        <h2>수익 구조 <span class="tag g">사용자는 늘 무료</span></h2>
+        <ul>
+          <li><b>주 수익 · 브랜드 후원 완주 챌린지</b>: 소스·식품 회사가 챌린지 상품·보상을 후원. 1회 후원금 = 참여자 × 1인당 2,000원</li>
+          <li><b>덤 · 도시락 용품 회사 프로모션</b>: 도시락통·가방·보온백·수저통 소개·할인권·체험단. 1회 15만 → 30만 → 50만 원</li>
+          <li>상품 협찬(4 ~ 6개월차) → 현금 후원(7개월차 ~ ). 3년 수익 75만 → 660만 → 3,000만 원. <b>보관 방법 안내는 늘 무료</b></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"></div>
+  <div class="dot" style="left:1424px; top:219px;"></div>
+  <div class="dot" style="left:1714px; top:264px;"></div>
+
+  <div class="tips">
+    <h4>읽는 법 !!!</h4>
+    <p>숫자는 모두 <b>가정</b>임. 실제 인터뷰는 6명뿐이고 가격·유료 비율은 아직 물어보지 않음</p>
+    <p><b>조건부</b> 솔루션 2개는 공식 보관 자료가 도시락 메뉴를 얼마나 덮는지 확인한 뒤 확정함</p>
+    <p><b>수익 구조</b>는 사용자 팀이 고른 "후원 챌린지 + 용품 프로모션". 후원금 시세는 아직 확인 전이라 숫자가 크게 흔들릴 수 있음</p>
+  </div>
+
+  <div class="foot">출처: docs/plan/think/비즈니스모델.md</div>
+  <div class="page">밀프렙 완주 챌린지</div>
+</body>
+</html>
