@@ -1,0 +1,26 @@
+# 밀프렙 완주 챌린지 - 로컬 개발용 MariaDB
+# 사용: docker compose up -d   (설정 값은 .env, 예시는 .env.example)
+services:
+  mariadb:
+    image: mariadb:11.4
+    container_name: mealprep-mariadb
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${MARIADB_PORT:-3306}:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  mariadb-data:
