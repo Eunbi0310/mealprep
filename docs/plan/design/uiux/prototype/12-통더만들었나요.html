@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>통을 더 만들었나요 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .today-card__head { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+    .today-card__menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
+    .today-card .btn-secondary { margin-top: var(--spacing-s); }
+    #fixPart { margin-top: var(--spacing-xxl); }
+    #fixPart .btn-primary { margin-top: var(--spacing-xxl); }
+    #askActions .btn-text { align-self: center; }
+  </style>
+</head>
+<body>
+  <!-- 뒤 화면(10 오늘)을 흐리게 보여 줌. 누를 수 없음 -->
+  <div inert aria-hidden="true">
+    <app-header title="오늘" big show-date show-pending></app-header>
+    <main class="page stack-xxl">
+      <mp-summary-card source="plan"></mp-summary-card>
+      <section class="card today-card">
+        <p class="today-card__head">오늘의 통</p>
+        <p class="t-h2 today-card__menu" id="bgMenu"></p>
+        <span class="btn btn-eat">먹음</span>
+        <span class="btn btn-secondary">못 먹음</span>
+      </section>
+    </main>
+    <app-tabbar active="today"></app-tabbar>
+  </div>
+
+  <dialog class="sheet" id="sheet-more" aria-labelledby="sheet-more-title">
+    <h2 class="sheet__title" id="sheet-more-title"></h2>
+    <!-- 묻기: 체크는 바뀌지 않음. 거절과 안내만 (UFR-PREP-200) -->
+    <div class="sheet__actions" id="askActions" hidden>
+      <button type="button" class="btn btn-secondary" id="moreBtn">더 만들었어요</button>
+      <button type="button" class="btn btn-text" id="noBtn">아니에요</button>
+    </div>
+    <!-- 같은 창에서 이어 고치기 (UFR-PREP-160). 13 "만든 통 수 고치기"도 이 짜임 -->
+    <div id="fixPart" hidden>
+      <mp-stepper id="boxCount" label="만든 통 수" min="1" max="28" value="5" unit="통" error-text="1통부터 28통까지 넣을 수 있어요"></mp-stepper>
+      <button type="button" class="btn btn-primary" id="fixBtn"></button>
+    </div>
+    <!-- 판이 끝남 (v1.0) -->
+    <div class="sheet__actions" id="endedActions" hidden>
+      <button type="button" class="btn btn-text" data-sheet-close>닫기</button>
+    </div>
+  </dialog>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var pd = MP.getPageData() || {};
+      var from = pd.from || '10';
+      if (pd.from) MP.clearPageData();
+      var ph = MP.planPhase();
+      var s = MP.stats();
+      var sheet = document.getElementById('sheet-more');
+      var title = document.getElementById('sheet-more-title');
+      var stepper = document.getElementById('boxCount');
+      var fixBtn = document.getElementById('fixBtn');
+      var tb = MP.todayBox();
+      document.getElementById('bgMenu').textContent = tb ? MP.menuName(tb) : '이 판은 ' + s.통수 + '통 모두 체크했어요.';
+
+      if (ph === 'review' || ph === 'done') {
+        // 판이 끝났으면 고치지 않고 안내만
+        title.textContent = '판이 끝났어요. 다음 판 통 수에서 +/- 로 맞춰 주세요';
+        document.getElementById('endedActions').hidden = false;
+      } else if (ph !== 'active') {
+        location.replace(MP.SCREENS['10'].file); return;
+      } else if (MP.isAllChecked()) {
+        title.innerHTML = '이 판은 ' + s.통수 + '통 모두 체크했어요.<br>통을 더 만들었나요?';
+        document.getElementById('askActions').hidden = false;
+        stepper.value = Math.min(MP.LIMITS.BOX_MAX, s.통수 + 1);
+      } else {
+        // 13 이번 판의 "만든 통 수 고치기"로 온 경우: 바로 수 맞추기
+        title.textContent = '만든 통 수 고치기';
+        document.getElementById('fixPart').hidden = false;
+        stepper.value = s.통수;
+      }
+
+      function label() { fixBtn.textContent = stepper.value + '통으로 고치기'; }
+      label();
+      // 체크한 통 수보다 적게는 못 줄임
+      stepper.setValidator(function (n) { return MP.validateBoxCount(n); });
+      stepper.addEventListener('mp:change', label);
+
+      MP.openSheet(sheet);
+
+      document.getElementById('moreBtn').addEventListener('click', function () {
+        document.getElementById('askActions').hidden = true;
+        document.getElementById('fixPart').hidden = false;
+        stepper.querySelector('input').focus();
+      });
+      document.getElementById('noBtn').addEventListener('click', function () { MP.closeSheet(sheet); });
+
+      fixBtn.addEventListener('click', function () {
+        var r = MP.setBoxCount(stepper.value);
+        if (!r.ok) { stepper.showError(r.error); return; }
+        // 늘린 통은 "안 정함"으로 붙음 → 오늘의 통이 됨
+        MP.announce(MP.speakStats());
+        MP.closeSheet(sheet, 'fixed');
+        MP.navigateTo(from, null, { dir: 'fade' });
+      });
+
+      sheet.addEventListener('mp:sheet-close', function (e) {
+        if (e.detail && e.detail.value === 'fixed') return;
+        MP.navigateTo(from, null, { dir: 'fade' });
+      });
+    });
+  </script>
+</body>
+</html>

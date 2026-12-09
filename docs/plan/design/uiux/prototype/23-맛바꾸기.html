@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>맛 바꾸기 (다음 버전) - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .next-version {
+      max-width: var(--content-max); margin: 0 auto; padding: var(--spacing-s) var(--page-side);
+      background: var(--c-card); color: var(--c-dark);
+      font-size: var(--font-size-body2); font-weight: var(--fw-bold); text-align: center;
+    }
+    .chip-group.is-three .chip { padding: 0 var(--spacing-s); min-height: 48px; margin: 0; }
+    .chip-group.is-three .chip::after { top: 0; bottom: 0; }
+    .section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); margin-bottom: var(--spacing-xs); }
+    .way-list > li { display: flex; gap: var(--spacing-m); padding: var(--spacing-m) 0; border-bottom: 1px solid var(--c-line); }
+    .way-list > li:last-child { border-bottom: 0; }
+    .way-no { flex: none; width: 24px; text-align: center; font-weight: var(--fw-bold); }
+    .way-name { font-weight: var(--fw-bold); }
+    .way-help { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+    .sauce-list .row-btn { min-height: 56px; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <p class="next-version" role="note">다음 버전 화면 (v1.1)</p>
+  <app-header title="맛 바꾸기" back="10"></app-header>
+
+  <main id="main" role="main" class="page stack-xxl">
+    <!-- 늘 첫 줄: 공식 문구 (확인 표에 없으면 이 화면을 내놓지 않음) -->
+    <section class="card-official" aria-label="먼저 볼 것">
+      <p class="t-body1 t-bold">[공식 문구: 상태가 의심되면 먹지 않기]</p>
+      <p class="source-line">출처 [ ] · 확인한 날짜 [ ]</p>
+      <p class="draft-note">공식 자료 확인 뒤 채움</p>
+    </section>
+
+    <div class="chip-group is-three" role="tablist" aria-label="맛 바꾸기 고르기" id="tabs">
+      <button type="button" class="chip" role="tab" id="tab-bored" aria-controls="panel-bored" aria-selected="true">질렸어요</button>
+      <button type="button" class="chip" role="tab" id="tab-frozen" aria-controls="panel-frozen" aria-selected="false">얼린 통</button>
+      <button type="button" class="chip" role="tab" id="tab-sauce" aria-controls="panel-sauce" aria-selected="false">오늘 소스</button>
+    </div>
+
+    <!-- 질렸어요: 같은 재료, 다른 한 끼 (사람이 만든 문구만) -->
+    <section role="tabpanel" id="panel-bored" aria-labelledby="tab-bored">
+      <h2 class="section-title" id="boredTitle"></h2>
+      <ol class="way-list" id="wayList"></ol>
+      <p class="t-body2 t-sub" id="noGuide" hidden>아직 안내가 없어요</p>
+    </section>
+
+    <!-- 얼린 통: 녹이기는 확인 안 됨, 다시 데우기는 확인된 문구와 출처 -->
+    <section role="tabpanel" id="panel-frozen" aria-labelledby="tab-frozen" class="stack" hidden>
+      <div class="card-storage">
+        <p class="t-h3">녹이는 법</p>
+        <div style="margin-top:var(--spacing-s)"><mp-storage-chip></mp-storage-chip></div>
+      </div>
+      <div class="card-storage">
+        <p class="t-h3">다시 데우는 법</p>
+        <ul class="t-body2 stack-s" style="margin-top:var(--spacing-s)">
+          <li>[다시 데우기 확인 문구: 내용 파일 문구]</li>
+        </ul>
+        <p class="source-line">출처 [자료 이름] · 자료 발행일 [ ] · 확인한 날짜 [ ]</p>
+        <p class="draft-note">공식 자료 확인 뒤 채움</p>
+      </div>
+    </section>
+
+    <!-- 오늘 소스: (나) 소스 따로 담은 판에만 보이는 칸 -->
+    <section role="tabpanel" id="panel-sauce" aria-labelledby="tab-sauce" hidden>
+      <h2 class="section-title">오늘은 어떤 소스로 먹을까요?</h2>
+      <div class="row-list sauce-list" id="sauceList"></div>
+    </section>
+  </main>
+
+  <div class="bottom-cta">
+    <button type="button" class="btn btn-eat" id="swapBtn">바꿔 먹었어요</button>
+  </div>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      // 사람이 만든 안내 문구 자리 (인공지능이 만든 문장 0개)
+      var WAYS = {
+        '제육볶음': [
+          { name: '제육덮밥', help: '[사람이 만든 안내 문구]' },
+          { name: '제육볶음밥', help: '[사람이 만든 안내 문구]' },
+          { name: '제육 쌈', help: '[사람이 만든 안내 문구]' }
+        ]
+      };
+      var SAUCES = ['[소스 이름 1]', '[소스 이름 2]', '[소스 이름 3]'];
+
+      var b = MP.todayBox();
+      var menu = b ? b.메뉴 : null;
+      var ways = b && menu && !b.내메뉴 ? WAYS[menu] : null;
+      document.getElementById('boredTitle').textContent = '같은 재료, 다른 한 끼' + (menu ? ' · ' + menu : '');
+      if (ways) {
+        document.getElementById('wayList').innerHTML = ways.map(function (w, i) {
+          return '<li><span class="way-no" aria-hidden="true">' + (i + 1) + '</span><span><span class="way-name">' + MP.esc(w.name) +
+            '</span><br><span class="way-help">' + MP.esc(w.help) + '</span></span></li>';
+        }).join('');
+      } else {
+        document.getElementById('noGuide').hidden = false;
+      }
+
+      // 오늘 소스 칸은 (나) 소스 따로 담은 판에만 보임 (uiux 4-23). 샘플 판에는 그 값이 없어 숨김.
+      // 확인용: 주소 뒤 ?sauce=1 이면 소스 따로 담은 판으로 보고 칸을 보임
+      var sauceOn = !!(MP.getPlan() && MP.getPlan().소스따로) || new URLSearchParams(location.search).get('sauce') === '1';
+      if (!sauceOn) {
+        document.getElementById('tab-sauce').remove();
+        document.getElementById('panel-sauce').remove();
+        document.getElementById('tabs').classList.remove('is-three');
+        document.getElementById('tabs').style.gridTemplateColumns = 'repeat(2, 1fr)';
+        document.getElementById('tabs').style.display = 'grid';
+      }
+
+      // 고르기 칸 (탭)
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('#tabs [role="tab"]'));
+      function select(t) {
+        tabs.forEach(function (x) {
+          var on = x === t;
+          x.setAttribute('aria-selected', String(on));
+          x.classList.toggle('is-selected', on);
+          x.tabIndex = on ? 0 : -1;
+          document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
+        });
+      }
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () { select(t); });
+        t.addEventListener('keydown', function (e) {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+          e.preventDefault();
+          var i = (tabs.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+          select(tabs[i]); tabs[i].focus();
+        });
+      });
+      select(tabs[0]);
+
+      // 오늘 소스: 고르면 바로 체크 화면(10 오늘)으로
+      var list = document.getElementById('sauceList');
+      if (list) SAUCES.forEach(function (s) {
+        var row = document.createElement('button');
+        row.type = 'button'; row.className = 'row-btn';
+        row.innerHTML = '<span class="row-btn__label">' + MP.esc(s) + '</span>' + MP.icon('chevronRight');
+        row.addEventListener('click', function () { MP.navigateTo('10', { sauce: s }); });
+        list.appendChild(row);
+      });
+
+      // 바꿔 먹었어요: 오늘의 통이 "먹음(바꿔 먹음)"으로 남고 10으로
+      var swap = document.getElementById('swapBtn');
+      if (b) swap.setAttribute('aria-label', b.번호 + '번째 통, ' + MP.menuName(b) + ', 바꿔 먹음으로 남기기');
+      swap.addEventListener('click', function () {
+        var cur = MP.todayBox();
+        if (!cur) { MP.toast('이 판은 모든 통을 체크했어요'); return; }
+        var r = MP.checkBox(cur.번호, '먹음');
+        if (!r.ok) { MP.toast('이 판은 모든 통을 체크했어요'); return; }
+        var p = MP.getPlan();
+        p.통들.forEach(function (x) { if (x.번호 === cur.번호) x.바꿔먹음 = true; });
+        MP.savePlan(p);
+        MP.vibrate();
+        MP.navigateTo('10', { swapped: cur.번호 });
+      });
+    });
+  </script>
+</body>
+</html>

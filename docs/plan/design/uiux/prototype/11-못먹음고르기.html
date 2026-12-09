@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>못 먹음 고르기 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .today-card__head { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+    .today-card__menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
+    .today-card .btn-secondary { margin-top: var(--spacing-s); }
+    .today-card .btn-eat .icon { margin-right: var(--spacing-xs); }
+  </style>
+</head>
+<body>
+  <!-- 뒤 화면(10 오늘)을 흐리게 보여 줌. 누를 수 없음 -->
+  <div inert aria-hidden="true">
+    <app-header title="오늘" big show-date show-pending></app-header>
+    <main class="page stack-xxl">
+      <mp-summary-card source="plan"></mp-summary-card>
+      <section class="card today-card">
+        <p class="today-card__head" id="bgHead"></p>
+        <p class="t-h2 today-card__menu" id="bgMenu"></p>
+        <span class="btn btn-eat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</span>
+        <span class="btn btn-secondary">못 먹음</span>
+      </section>
+    </main>
+    <app-tabbar active="today"></app-tabbar>
+  </div>
+
+  <!-- 11 못 먹음 고르기: 줄 하나를 누르면 바로 남고 창이 내려감. 따로 "확인" 버튼 없음 (NFR-P3) -->
+  <dialog class="sheet" id="sheet-miss" aria-labelledby="sheet-miss-title">
+    <h2 class="sheet__title" id="sheet-miss-title"><span data-bind="no"></span>번째 통을 어떻게 남길까요?</h2>
+    <div class="row-list">
+      <button type="button" class="row-btn" data-miss="못 먹음">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+        <span class="row-btn__label"><span class="t-h3">못 먹었어요</span><br><span class="t-body2 t-sub">약속이 생겼거나 손이 안 갔을 때</span></span>
+      </button>
+      <button type="button" class="row-btn" data-miss="상해서 버림">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 15 15 9"/></svg>
+        <span class="row-btn__label"><span class="t-h3">상해서 버렸어요</span><br><span class="t-body2 t-sub">상태가 의심되어 버렸을 때</span></span>
+      </button>
+    </div>
+    <div class="sheet__actions"><button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>
+  </dialog>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var b = MP.todayBox();
+      // 남길 통이 없으면(판 없음 · 모두 체크) 오늘 화면으로
+      if (MP.planPhase() !== 'active' || !b) { location.replace(MP.SCREENS['10'].file); return; }
+
+      document.getElementById('bgHead').textContent = '오늘의 통 · ' + b.번호 + '번째 통';
+      document.getElementById('bgMenu').textContent = MP.menuName(b);
+      document.querySelectorAll('[data-bind="no"]').forEach(function (el) { el.textContent = b.번호; });
+
+      var sheet = document.getElementById('sheet-miss');
+      MP.openSheet(sheet);
+
+      document.querySelectorAll('[data-miss]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var st = btn.getAttribute('data-miss');
+          var r = MP.checkBox(b.번호, st, { offline: navigator.onLine === false });
+          MP.closeSheet(sheet, 'done');
+          if (!r.ok) { MP.navigateTo('10', null, { dir: 'fade' }); return; }
+          // 남긴 뒤 다른 창 없이 오늘 화면에 알림 띠 "n번째 통을 못 먹음으로 남겼어요 · 되돌리기"만
+          MP.announce(MP.speakStats());
+          MP.navigateTo('10', { toast: { msg: b.번호 + '번째 통을 ' + st + '으로 남겼어요', undo: r.undo } }, { dir: 'fade' });
+        });
+      });
+      // 닫기 · 밖 누르기 · Esc · 아래로 밀기 → 아무것도 남기지 않고 오늘 화면
+      sheet.addEventListener('mp:sheet-close', function (e) {
+        if (e.detail && e.detail.value === 'done') return;
+        MP.navigateTo('10', null, { dir: 'fade' });
+      });
+    });
+  </script>
+</body>
+</html>

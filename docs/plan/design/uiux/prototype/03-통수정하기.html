@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>통 수 정하기 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header back="02" step="2 / 2"></app-header>
+  <main id="main" role="main" class="page stack-xxl">
+    <section>
+      <h1 class="t-h1">몇 통 만들까요?</h1>
+    </section>
+    <div class="card-info t-body1" id="guideCard"></div>
+    <mp-stepper id="boxCount" label="만들 통 수" min="1" max="28" value="5" unit="통" range-text="1통부터 28통까지"></mp-stepper>
+    <!-- 진행 중인 판이 이미 있을 때 (uiux 4-3 상태) -->
+    <div class="card-info t-body1" id="activeNote" hidden>진행 중인 판이 있어요</div>
+  </main>
+  <div class="bottom-cta">
+    <button type="button" class="btn btn-primary" id="startBtn">판 시작</button>
+  </div>
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var draft = MP.getDraft() || {};
+      var days = (draft.먹을날 && draft.먹을날.length) ? draft.먹을날 : MP.defaultDays();
+      var guide = MP.guideCount(days.length);
+      var stepper = document.getElementById('boxCount');
+      var startBtn = document.getElementById('startBtn');
+
+      document.getElementById('guideCard').textContent = guide.문구;
+      // 사용자가 맞춘 수가 있으면 그대로, 없으면 안내 통 수 (규칙 1: 날 수가 바뀌면 02에서 지워져 새로 셈)
+      stepper.value = draft.통수 || guide.통수;
+
+      function saveDraft() { MP.saveDraft({ 먹을날: days.slice(), 통수: stepper.value }); }
+      stepper.addEventListener('mp:change', saveDraft);
+
+      // 진행 중인 판이 있으면 버튼 대신 안내 + 오늘로 가기
+      var ph = MP.planPhase();
+      if (MP.getUser().가입 && (ph === 'active' || ph === 'before-record')) {
+        document.getElementById('activeNote').hidden = false;
+        stepper.hidden = true;
+        document.getElementById('guideCard').hidden = true;
+        startBtn.textContent = '오늘로 가기';
+        startBtn.addEventListener('click', function () { MP.navigateTo('10'); });
+        return;
+      }
+
+      startBtn.addEventListener('click', function () {
+        saveDraft();
+        // 가입 전이면 04 가입 안내 아래 창 (가입 벽은 여기서만)
+        if (!MP.getUser().가입) { MP.navigateTo('04', null, { dir: 'fade' }); return; }
+        var r = MP.startPlan(days, stepper.value, guide);
+        if (!r.ok) { MP.toast(r.error); return; }
+        // 조건부 06 레시피 고르기는 기본 v1.1이라 08로 감
+        MP.showDone('판을 시작했어요', '08');
+      });
+    });
+  </script>
+</body>
+</html>

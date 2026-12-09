@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>시작 가이드</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; padding: 52px 24px 28px; display: flex; flex-direction: column; gap: 18px">
+  <div style="font-size: 13px; font-weight: 800; letter-spacing: 0.02em">[서비스명]</div>
+  <div style="position: relative; height: 170px" aria-hidden="true">
+    <div style="position: absolute; left: 0; top: 10px; width: 150px; height: 150px; border-radius: 75px; background: #B4E33F"></div>
+    <div style="position: absolute; left: 96px; top: 60px; width: 210px; height: 104px; border-radius: 22px; background: #2A2A2A; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px; box-sizing: border-box">
+      <div style="border-radius: 12px; background: #B4E33F"></div>
+      <div style="border-radius: 12px; background: #B4E33F"></div>
+      <div style="border-radius: 12px; border: 1.5px dashed #B9B9B9"></div>
+    </div>
+    <div style="position: absolute; left: 236px; top: 0px; width: 60px; height: 60px; border-radius: 30px; border: 1.5px solid #B9B9B9"></div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 12px">
+    <h1 style="margin: 0; font-size: 34px; line-height: 1.25; font-weight: 300; letter-spacing: -0.03em">이번 주 밀프렙,<br><b style="font-weight: 800">끝까지 다 먹기.</b></h1>
+    <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #6E6E6E">만든 끼니를 등록하면 보관 기한이 짧은 것부터 매일 알려드려요.</p>
+  </div>
+  <div style="display: flex; flex-direction: column; border-top: 1px solid #EDEDED">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid #EDEDED; font-size: 14px"><span><b style="display: inline-block; width: 28px; font-weight: 300; color: #6E6E6E">01</b>주말에 만든 끼니 등록</span><span style="font-size: 12px; color: #6E6E6E">사진 1장이면 끝</span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid #EDEDED; font-size: 14px"><span><b style="display: inline-block; width: 28px; font-weight: 300; color: #6E6E6E">02</b>매일 1탭으로 체크</span><span style="font-size: 12px; color: #6E6E6E">먹음 · 못 먹음 · 버림</span></div>
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 13px 0; border-bottom: 1px solid #EDEDED; font-size: 14px"><span><b style="display: inline-block; width: 28px; font-weight: 300; color: #6E6E6E">03</b>7일 뒤 소진 결과 확인</span><span style="font-size: 12px; color: #6E6E6E">아낀 금액까지</span></div>
+  </div>
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+    <a href="Ingredients.dc.html" style="display: block; text-align: center; background: #2A2A2A; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 16px; padding: 17px; border-radius: 28px">시작하기</a>
+    <div style="text-align: center; font-size: 12px; color: #6E6E6E">핵심 기능은 계속 무료</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

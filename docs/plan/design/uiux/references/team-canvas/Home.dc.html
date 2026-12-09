@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오늘 먹을 것</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; display: flex; flex-direction: column">
+  <div style="flex: 1; padding: 40px 20px 12px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center; min-height: 32px">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">{{heading}}</h1>
+      <sc-if value="{{notToday}}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{goToday}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #B9B9B9; background: #FFFFFF; color: #2A2A2A; font-size: 13px; font-weight: 700">오늘로</button>
+      </sc-if>
+      <sc-if value="{{isToday}}" hint-placeholder-val="{{ true }}">
+        <span style="font-size: 13px; color: #6E6E6E">12월 9일 (수)</span>
+      </sc-if>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: 11px; color: #6E6E6E">
+      <sc-for list="{{week}}" as="w" hint-placeholder-count="7">
+        <button onClick="{{w.pick}}" aria-pressed="{{w.sel}}" aria-label="{{w.aria}}" style="border: 0; background: none; padding: 2px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: {{w.labelFg}}; font-weight: {{w.labelWeight}}"><span>{{w.label}}</span><span style="width: 34px; height: 34px; border-radius: 17px; background: {{w.bg}}; border: {{w.border}}; box-shadow: {{w.ring}}; box-sizing: border-box; color: {{w.fg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{w.n}}</span></button>
+      </sc-for>
+    </div>
+    <div style="background: #2A2A2A; color: #FFFFFF; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start">
+        <div><div style="font-size: 12px; color: #B9B9B9">이번 주 소진</div><div style="font-size: 40px; font-weight: 300; line-height: 1.1">{{eaten}}<span style="font-size: 16px; color: #B9B9B9"> / 8끼</span></div></div>
+        <a href="Result.dc.html" style="font-size: 12px; color: #B4E33F; padding: 4px 0">주간 결과 미리보기</a>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px">
+        <sc-for list="{{segs}}" as="s" hint-placeholder-count="8"><i style="height: 18px; border-radius: 3px; background: {{s.bg}}; border: {{s.border}}; box-sizing: border-box"></i></sc-for>
+      </div>
+      <div style="font-size: 12px; color: #B9B9B9">먹음 {{eaten}} · 버림 {{wasted}} · 남은 {{left}} · <b style="color: #B4E33F; font-weight: 700">제육볶음은 오늘까지</b></div>
+    </div>
+    <sc-if value="{{isToday}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <sc-for list="{{items}}" as="item" hint-placeholder-count="3">
+          <div style="background: #F5F5F5; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+              <div style="font-size: 15px; font-weight: 800; white-space: nowrap">{{item.name}} <span style="font-size: 12px; font-weight: 400; color: #6E6E6E">{{item.sub}}</span></div>
+              <span style="font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 12px; background: {{item.badgeBg}}; color: {{item.badgeFg}}; flex-shrink: 0">{{item.dday}}</span>
+            </div>
+            <sc-if value="{{item.showButtons}}" hint-placeholder-val="{{ true }}">
+              <div style="display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px">
+                <button onClick="{{item.eat}}" style="height: 44px; border-radius: 12px; border: 0; background: #B4E33F; color: #2A2A2A; font-size: 14px; font-weight: 800">1끼 먹음</button>
+                <button onClick="{{item.skip}}" style="height: 44px; border-radius: 12px; border: 1px solid {{item.skipBorder}}; background: {{item.skipBg}}; color: {{item.skipFg}}; font-size: 14px; font-weight: 500">못 먹음</button>
+                <button onClick="{{item.waste}}" style="height: 44px; border-radius: 12px; border: 1px solid #B9B9B9; background: #FFFFFF; color: #2A2A2A; font-size: 14px; font-weight: 500">버림</button>
+              </div>
+            </sc-if>
+            <sc-if value="{{item.asking}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <div style="font-size: 13px; font-weight: 700">몇 끼를 버렸나요?</div>
+                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+                  <button onClick="{{item.wasteOne}}" style="height: 44px; border-radius: 12px; border: 1px solid #2A2A2A; background: #FFFFFF; color: #2A2A2A; font-size: 14px; font-weight: 700">1끼</button>
+                  <button onClick="{{item.wasteAll}}" style="height: 44px; border-radius: 12px; border: 0; background: #2A2A2A; color: #FFFFFF; font-size: 14px; font-weight: 700">전부 {{item.rem}}끼</button>
+                  <button onClick="{{item.cancel}}" style="height: 44px; border-radius: 12px; border: 1px solid #B9B9B9; background: #FFFFFF; color: #2A2A2A; font-size: 14px">취소</button>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{item.done}}" hint-placeholder-val="{{ false }}">
+              <div style="font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px"><i style="width: 8px; height: 8px; border-radius: 4px; background: #B4E33F"></i>이 메뉴는 정리 완료</div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{notToday}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 13px; font-weight: 800">{{dayLabel}}</div>
+        <div style="background: #F5F5F5; border-radius: 16px; padding: 4px 14px; display: flex; flex-direction: column">
+          <sc-for list="{{records}}" as="r" hint-placeholder-count="2">
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: {{r.line}}; font-size: 14px">
+              <span style="font-weight: 700">{{r.name}}</span>
+              <span style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 12px; background: {{r.bg}}; color: {{r.fg}}; border: {{r.border}}">{{r.status}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="font-size: 12px; color: #6E6E6E">{{dayNote}}</div>
+      </div>
+    </sc-if>
+  </div>
+  <sc-if value="{{showUndo}}" hint-placeholder-val="{{ false }}">
+    <div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 84px; background: #343434; color: #FFFFFF; border-radius: 14px; padding: 6px 4px 6px 14px; display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px">
+      <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{undoText}}</span>
+      <div style="display: flex; align-items: center; gap: 2px">
+      <sc-if value="{{canPhoto}}" hint-placeholder-val="{{ true }}">
+        <button onClick="{{addPhoto}}" style="height: 32px; padding: 0 10px; border: 1px solid #6E6E6E; border-radius: 10px; background: none; color: #FFFFFF; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 5px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>사진 추가 <span style="color: #B9B9B9; font-weight: 400">선택</span></button>
+      </sc-if>
+      <button onClick="{{undo}}" style="height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: #B4E33F; font-size: 14px; font-weight: 800">되돌리기</button>
+      </div>
+    </div>
+  </sc-if>
+  <nav style="height: 72px; background: #FFFFFF; border-top: 1px solid #EDEDED; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 8px; box-sizing: border-box">
+    <a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: #2A2A2A; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z"></path></svg>오늘</a>
+    <a href="Ingredients.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>등록</a>
+    <a href="Recap.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>리캡</a>
+    <a href="MyPage.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>마이</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { day: 9, rem: { a: 2, b: 1, c: 2 }, eatenAdd: 0, wasted: 0, skip: {}, ask: {}, photos: {}, hist: [] }; }
+  renderVals() {
+    const st = this.state;
+    const base = [
+      { id: 'a', name: '제육볶음 + 현미밥', dday: '오늘까지', badgeBg: '#2A2A2A', badgeFg: '#B4E33F' },
+      { id: 'b', name: '닭가슴살 채소볶음', dday: 'D-1', badgeBg: '#FFFFFF', badgeFg: '#2A2A2A' },
+      { id: 'c', name: '계란 장조림', dday: 'D-3', badgeBg: '#FFFFFF', badgeFg: '#2A2A2A' }
+    ];
+    const snap = () => ({ rem: st.rem, eatenAdd: st.eatenAdd, wasted: st.wasted, skip: st.skip, photos: st.photos });
+    const act = (text, next, extra) => this.setState({ ...next, ask: {}, hist: st.hist.concat([{ text, prev: snap(), ...(extra || {}) }]) });
+    const items = base.map((it) => {
+      const r = st.rem[it.id];
+      const asking = !!st.ask[it.id] && r > 0;
+      const skipped = !!st.skip[it.id];
+      const short = it.name.split(' ')[0];
+      return {
+        ...it, rem: r,
+        sub: (r > 0 ? '오늘 1끼 · 남은 ' + r + '끼' : '남은 끼니 없음') + (st.photos[it.id] ? ' · 사진 ' + st.photos[it.id] + '장' : ''),
+        showButtons: r > 0 && !asking, asking, done: r === 0,
+        skipBg: skipped ? '#343434' : '#FFFFFF', skipFg: skipped ? '#FFFFFF' : '#2A2A2A', skipBorder: skipped ? '#343434' : '#B9B9B9',
+        eat: () => act(short + ' 1끼 먹음', { rem: { ...st.rem, [it.id]: r - 1 }, eatenAdd: st.eatenAdd + 1 }, { photoFor: it.id, short }),
+        skip: () => act(short + (skipped ? ' 못 먹음 취소' : ' 못 먹음'), { skip: { ...st.skip, [it.id]: !skipped } }),
+        waste: () => r === 1 ? act(short + ' 1끼 버림', { rem: { ...st.rem, [it.id]: 0 }, wasted: st.wasted + 1 }) : this.setState({ ask: { ...st.ask, [it.id]: true } }),
+        wasteOne: () => act(short + ' 1끼 버림', { rem: { ...st.rem, [it.id]: r - 1 }, wasted: st.wasted + 1 }),
+        wasteAll: () => act(short + ' ' + r + '끼 버림', { rem: { ...st.rem, [it.id]: 0 }, wasted: st.wasted + r }),
+        cancel: () => this.setState({ ask: { ...st.ask, [it.id]: false } })
+      };
+    });
+    const last = st.hist[st.hist.length - 1];
+    const addPhoto = () => { if (!last || !last.photoFor) return; const id = last.photoFor; act(last.short + ' 사진 추가', { photos: { ...st.photos, [id]: (st.photos[id] || 0) + 1 } }); };
+    const undo = () => { if (!last) return; this.setState({ ...last.prev, ask: {}, hist: st.hist.slice(0, -1) }); };
+    const eaten = 3 + st.eatenAdd;
+    const wasted = st.wasted;
+    const segs = [];
+    for (let i = 0; i < 8; i++) segs.push(i < eaten ? { bg: '#B4E33F', border: '0' } : i < eaten + wasted ? { bg: '#B9B9B9', border: '0' } : { bg: 'transparent', border: '1px solid #6E6E6E' });
+    const P = { eat: ['#B4E33F', '#2A2A2A', '0'], skip: ['#FFFFFF', '#2A2A2A', '1px solid #B9B9B9'], waste: ['#2A2A2A', '#FFFFFF', '0'], prep: ['#FFFFFF', '#2A2A2A', '1px dashed #2A2A2A'], plan: ['#FFFFFF', '#6E6E6E', '1px solid #B9B9B9'] };
+    const LOG = {
+      6: { note: '밀프렙 준비한 날 · 3메뉴 8끼 등록', rows: [['제육볶음 + 현미밥', '4끼 준비', 'prep'], ['닭가슴살 채소볶음', '2끼 준비', 'prep'], ['계란 장조림', '2끼 준비', 'prep']] },
+      7: { note: '2끼 먹음', rows: [['제육볶음 + 현미밥', '1끼 먹음', 'eat'], ['닭가슴살 채소볶음', '1끼 먹음', 'eat']] },
+      8: { note: '1끼 먹음 · 1끼 못 먹음', rows: [['제육볶음 + 현미밥', '1끼 먹음', 'eat'], ['계란 장조림', '못 먹음', 'skip']] },
+      10: { note: '아직 기록이 없어요 · 보관 기한 기준 예정', rows: [['닭가슴살 채소볶음', '1끼 예정', 'plan']] },
+      11: { note: '아직 기록이 없어요 · 보관 기한 기준 예정', rows: [['계란 장조림', '1끼 예정', 'plan']] },
+      12: { note: '아직 기록이 없어요 · 보관 기한 기준 예정', rows: [['계란 장조림', '1끼 예정', 'plan']] }
+    };
+    const labels = ['일', '월', '화', '수', '목', '금', '토'];
+    const week = labels.map((label, i) => {
+      const n = 6 + i;
+      const k = n === 6 ? 'prep' : n < 9 ? 'done' : n === 9 ? 'today' : 'next';
+      const S = { prep: ['#FFFFFF', '1.5px dashed #2A2A2A', '#2A2A2A'], done: ['#B4E33F', '0', '#2A2A2A'], today: ['#2A2A2A', '0', '#FFFFFF'], next: ['#F5F5F5', '0', '#6E6E6E'] }[k];
+      const sel = st.day === n;
+      return { label, n, bg: S[0], border: S[1], fg: S[2], sel: sel ? 'true' : 'false', aria: '12월 ' + n + '일',
+        ring: sel ? '0 0 0 2px #FFFFFF, 0 0 0 4px #2A2A2A' : 'none', labelFg: sel ? '#2A2A2A' : '#6E6E6E', labelWeight: sel ? 800 : 400,
+        pick: () => this.setState({ day: n, ask: {} }) };
+    });
+    const d = st.day; const isToday = d === 9;
+    const log = LOG[d] || { note: '', rows: [] };
+    const records = log.rows.map((r, i) => ({ name: r[0], status: r[1], bg: P[r[2]][0], fg: P[r[2]][1], border: P[r[2]][2], line: i < log.rows.length - 1 ? '1px solid #E6E6E6' : '0' }));
+    const dow = labels[(d - 6) % 7];
+    return {
+      items, segs, eaten, wasted, left: 8 - eaten - wasted, week, records,
+      isToday, notToday: !isToday,
+      heading: isToday ? '오늘 먹을 것' : '12월 ' + d + '일 (' + dow + ')',
+      dayLabel: d < 9 ? '이날 기록' : '이날 예정',
+      dayNote: d < 9 ? log.note + ' · 최근 2주 기록까지 무료, 이전 기록은 유료' : log.note,
+      goToday: () => this.setState({ day: 9 }),
+      showUndo: isToday && !!last, undoText: last ? last.text + ' 기록됨' : '', undo, canPhoto: !!(last && last.photoFor), addPhoto
+    };
+  }
+}
+</script>
+</body>
+</html>

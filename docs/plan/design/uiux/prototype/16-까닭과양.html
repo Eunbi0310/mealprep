@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>까닭과 양 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .reason-list > li { padding: var(--spacing-l) 0; border-top: 1px solid var(--c-line); }
+    .reason-list > li:last-child { border-bottom: 1px solid var(--c-line); }
+    .reason-list .reason-name { font-weight: var(--fw-bold); margin-bottom: var(--spacing-xs); }
+    .fixed-reason { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+    .amount-group .chip { min-width: 120px; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="판 돌아보기" step="2 / 3" id="hdr"></app-header>
+
+  <main id="main" role="main" class="page stack-xxl">
+    <div id="reviewView" class="stack-xxl">
+      <section aria-labelledby="q-title">
+        <h2 class="t-h1" id="q-title"></h2>
+        <p class="t-body2 t-sub" style="margin-top:var(--spacing-s)">다음 판을 맞추는 데만 써요. 넘어가도 돼요.</p>
+      </section>
+
+      <!-- 못 먹은 통이 있을 때 -->
+      <div id="reasonView" hidden>
+        <label class="check-row" id="sameRow" hidden>
+          <input type="checkbox" id="sameReason">
+          <span class="check-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+          <span>모두 같은 까닭이에요</span>
+        </label>
+        <div id="sameGroup" hidden></div>
+        <ul class="reason-list" id="reasonList" aria-label="못 먹은 통의 까닭"></ul>
+      </div>
+
+      <!-- 모든 통을 먹었을 때 -->
+      <div id="amountView" hidden>
+        <div class="chip-group amount-group" role="radiogroup" aria-labelledby="q-title" id="amountGroup">
+          <button type="button" class="chip" role="radio" aria-checked="false" data-amount="딱 맞음">딱 맞음</button>
+          <button type="button" class="chip" role="radio" aria-checked="false" data-amount="모자랐음">모자랐음</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="noReview" class="card-info" hidden>
+      <p class="t-body1">지금은 돌아볼 판이 없어요.</p>
+      <p class="t-body2" style="margin-top:var(--spacing-s)"><a href="15-빈칸메우기.html?scenario=ended" style="text-decoration:underline">판이 끝난 장면으로 보기</a></p>
+    </div>
+  </main>
+
+  <div class="bottom-cta" id="cta">
+    <button type="button" class="btn btn-primary" id="nextBtn">다음</button>
+    <button type="button" class="btn btn-text is-sub" id="skipBtn">넘어가기</button>
+  </div>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var REASONS = MP.REASONS; // 양이 많아 남음 · 일정·약속 · 먹어도 되는지 애매함 · 질림 · 상함이 보임 · 기타
+
+      // 단계 표시: 15를 거쳐 왔으면 2 / 3, 빈칸이 없어 바로 왔으면 1 / 2
+      var pd = MP.getPageData();
+      var steps = null;
+      try { steps = window.sessionStorage.getItem('mp.reviewSteps'); } catch (e) { /* 무시 */ }
+      if (pd && pd.from === '15') steps = '3';
+      else if (pd && pd.from) steps = '2';
+      if (!steps) steps = '2';
+      MP.clearPageData();
+      try { window.sessionStorage.setItem('mp.reviewSteps', steps); } catch (e) { /* 무시 */ }
+      document.getElementById('hdr').setAttribute('step', steps === '3' ? '2 / 3' : '1 / 2');
+
+      if (MP.planPhase() !== 'review') {
+        document.getElementById('reviewView').hidden = true;
+        document.getElementById('noReview').hidden = false;
+        document.getElementById('cta').hidden = true;
+        return;
+      }
+
+      var plan = MP.getPlan();
+      var boxes = plan.통기록 ? plan.통들 : [];
+      var asked = boxes.filter(function (b) { return b.상태 === '못 먹음'; });       // 까닭을 묻는 통
+      var spoiled = boxes.filter(function (b) { return b.상태 === '상해서 버림'; });  // 따로 묻지 않음
+      var reasons = {};   // 번호 → 까닭
+      asked.forEach(function (b) { if (b.까닭) reasons[b.번호] = b.까닭; });
+      var amount = plan.양 || null;
+      var hasMissed = asked.length + spoiled.length > 0;
+
+      document.getElementById('q-title').textContent = hasMissed ? '못 먹은 통은 왜 남았나요?' : '양은 어땠나요?';
+      document.getElementById('reasonView').hidden = !hasMissed;
+      document.getElementById('amountView').hidden = hasMissed;
+
+      function chipsHtml(key, labelId) {
+        return '<div class="chip-group" role="radiogroup" aria-labelledby="' + labelId + '">' +
+          REASONS.map(function (r) {
+            return '<button type="button" class="chip" role="radio" aria-checked="false" data-key="' + key + '" data-reason="' + r + '">' + r + '</button>';
+          }).join('') + '</div>';
+      }
+      function shownState(b) { return reasons[b.번호] === '상함이 보임' ? '상해서 버림' : b.상태; }
+
+      function renderList() {
+        var list = document.getElementById('reasonList');
+        var same = document.getElementById('sameReason').checked;
+        list.innerHTML = '';
+        asked.forEach(function (b) {
+          var li = document.createElement('li');
+          var id = 'r-' + b.번호;
+          li.innerHTML = '<p class="reason-name" id="' + id + '">' + b.번호 + '번째 통 · ' + shownState(b) + '</p>' +
+            (same ? '' : chipsHtml(String(b.번호), id));
+          list.appendChild(li);
+        });
+        spoiled.forEach(function (b) {
+          var li = document.createElement('li');
+          li.innerHTML = '<p class="reason-name">' + b.번호 + '번째 통 · 상해서 버림</p>' +
+            '<p class="fixed-reason">까닭: 상함이 보임 (따로 묻지 않아요)</p>';
+          list.appendChild(li);
+        });
+        var sg = document.getElementById('sameGroup');
+        sg.hidden = !same;
+        sg.innerHTML = same ? '<p class="reason-name t-body2 t-sub" id="r-all" style="margin-top:var(--spacing-s)">못 먹은 통 ' + asked.length + '개의 까닭</p>' + chipsHtml('all', 'r-all') : '';
+        paint();
+      }
+
+      function paint() {
+        document.querySelectorAll('[data-reason]').forEach(function (c) {
+          var key = c.getAttribute('data-key');
+          var cur = key === 'all' ? sameValue() : reasons[key];
+          var on = cur === c.getAttribute('data-reason');
+          c.setAttribute('aria-checked', String(on));
+          c.innerHTML = (on ? MP.icon('check') : '') + MP.esc(c.getAttribute('data-reason'));
+          c.tabIndex = on || (!cur && c.getAttribute('data-reason') === REASONS[0]) ? 0 : -1;
+        });
+        document.querySelectorAll('[data-amount]').forEach(function (c) {
+          var on = amount === c.getAttribute('data-amount');
+          c.setAttribute('aria-checked', String(on));
+          c.innerHTML = (on ? MP.icon('check') : '') + MP.esc(c.getAttribute('data-amount'));
+          c.tabIndex = on || (!amount && c.getAttribute('data-amount') === '딱 맞음') ? 0 : -1;
+        });
+      }
+      function sameValue() {
+        var vals = asked.map(function (b) { return reasons[b.번호]; });
+        return vals.length && vals.every(function (v) { return v && v === vals[0]; }) ? vals[0] : null;
+      }
+
+      function pick(c) {
+        if (c.hasAttribute('data-amount')) { amount = c.getAttribute('data-amount'); paint(); return; }
+        var key = c.getAttribute('data-key'), r = c.getAttribute('data-reason');
+        if (key === 'all') asked.forEach(function (b) { reasons[b.번호] = r; });
+        else reasons[key] = r;
+        // "상함이 보임"을 고르면 줄 제목이 "상해서 버림"으로 바뀜
+        asked.forEach(function (b) {
+          var t = document.getElementById('r-' + b.번호);
+          if (t) t.textContent = b.번호 + '번째 통 · ' + shownState(b);
+        });
+        paint();
+      }
+
+      document.getElementById('main').addEventListener('click', function (e) {
+        var c = e.target.closest('[data-reason], [data-amount]'); if (c) pick(c);
+      });
+      document.getElementById('main').addEventListener('keydown', function (e) {
+        var c = e.target.closest('[data-reason], [data-amount]'); if (!c) return;
+        if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].indexOf(e.key) < 0) return;
+        e.preventDefault();
+        var group = Array.prototype.slice.call(c.parentNode.querySelectorAll('.chip'));
+        var i = group.indexOf(c) + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1);
+        var n = group[(i + group.length) % group.length];
+        pick(n); n.focus();
+      });
+
+      if (asked.length >= 2) {
+        document.getElementById('sameRow').hidden = false;
+        document.getElementById('sameReason').addEventListener('change', renderList);
+      }
+      renderList();
+
+      function finish(skip) {
+        var p = MP.getPlan();
+        var chosen = 0;
+        p.통들.forEach(function (b) {
+          if (b.상태 !== '못 먹음') return;
+          var r = skip ? null : reasons[b.번호];
+          if (!r) return;
+          chosen++;
+          var prev = b.상태;
+          b.까닭 = r;
+          if (r === '상함이 보임') {
+            b.상태 = '상해서 버림';
+            p.이력.push({ 번호: b.번호, 전: prev, 후: b.상태, 때: new Date().toISOString() });
+          }
+        });
+        p.까닭건너뜀 = hasMissed && chosen === 0;
+        p.양 = skip ? null : (hasMissed ? null : amount);
+        MP.savePlan(p);
+        MP.navigateTo('17');
+      }
+      document.getElementById('nextBtn').addEventListener('click', function () { finish(false); });
+      document.getElementById('skipBtn').addEventListener('click', function () { finish(true); });
+    });
+  </script>
+</body>
+</html>

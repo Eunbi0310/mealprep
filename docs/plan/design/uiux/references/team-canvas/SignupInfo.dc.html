@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>가입 정보 입력</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+button,input{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; padding: 44px 20px 24px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <a href="Login.dc.html" aria-label="뒤로" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #2A2A2A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+    <span style="font-size: 13px; color: #6E6E6E">회원가입</span>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h1 style="margin: 0; font-size: 22px; line-height: 1.4; font-weight: 800; letter-spacing: -0.02em">아낀 금액을 계산하려면<br>몇 가지만 알려주세요</h1>
+    <p style="margin: 0; font-size: 13px; color: #6E6E6E">나중에 마이페이지에서 바꿀 수 있어요.</p>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <label for="nick" style="font-size: 13px; font-weight: 700">닉네임</label>
+    <input id="nick" value="밀프렙러" style="height: 50px; border: 0; border-radius: 12px; background: #F5F5F5; padding: 0 14px; font-size: 15px; color: #2A2A2A; outline: none">
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <label for="price" style="font-size: 13px; font-weight: 700">평소 외식 1끼 비용</label>
+    <div style="height: 50px; border-radius: 12px; background: #F5F5F5; display: flex; align-items: center; padding: 0 14px; gap: 6px">
+      <input id="price" value="9,000" inputmode="numeric" style="flex: 1; min-width: 0; border: 0; background: none; font-size: 20px; font-weight: 300; color: #2A2A2A; outline: none">
+      <span style="font-size: 15px; color: #6E6E6E">원</span>
+    </div>
+    <div style="font-size: 12px; color: #6E6E6E">밀프렙 1끼를 먹을 때마다 이 금액과 비교해요.</div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 13px; font-weight: 700">'오늘 먹을 것' 알림 시간</div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{times}}" as="t" hint-placeholder-count="3">
+        <button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="height: 48px; border-radius: 12px; border: 1px solid {{t.border}}; background: {{t.bg}}; color: #2A2A2A; font-size: 14px; font-weight: {{t.weight}}">{{t.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 13px; font-weight: 700">밀프렙 경험</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{exps}}" as="e" hint-placeholder-count="2">
+        <button onClick="{{e.pick}}" aria-pressed="{{e.on}}" style="height: 48px; border-radius: 12px; border: 1px solid {{e.border}}; background: {{e.bg}}; color: #2A2A2A; font-size: 14px; font-weight: {{e.weight}}">{{e.label}}</button>
+      </sc-for>
+    </div>
+    <sc-if value="{{isNew}}" hint-placeholder-val="{{ true }}">
+      <div style="font-size: 12px; color: #343434; display: flex; align-items: center; gap: 6px"><i style="width: 8px; height: 8px; border-radius: 4px; background: #B4E33F; flex-shrink: 0"></i>가입 후 3분짜리 입문 가이드를 먼저 보여드려요</div>
+    </sc-if>
+  </div>
+  <a href="{{nextHref}}" style="margin-top: auto; display: block; text-align: center; background: #B4E33F; color: #2A2A2A; text-decoration: none; font-weight: 800; font-size: 16px; padding: 17px; border-radius: 14px">가입 완료</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { time: '오전 8시', exp: '처음이에요' }; }
+  renderVals() {
+    const mk = (list, key) => list.map((label) => {
+      const on = this.state[key] === label;
+      return { label, on: on ? 'true' : 'false', bg: on ? '#B4E33F' : '#FFFFFF', border: on ? '#B4E33F' : '#B9B9B9', weight: on ? 700 : 400,
+        pick: () => this.setState({ [key]: label }) };
+    });
+    const isNew = this.state.exp === '처음이에요';
+    return { times: mk(['오전 8시', '오전 11시', '오후 6시'], 'time'), exps: mk(['처음이에요', '해 본 적 있어요'], 'exp'), isNew, nextHref: isNew ? 'Guide.dc.html' : 'Main.dc.html' };
+  }
+}
+</script>
+</body>
+</html>

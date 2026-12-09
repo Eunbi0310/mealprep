@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>다음 판 날짜 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    /* 뒤 화면(17 판 결과)을 흐리게 보여 주는 자리 */
+    .behind .card-lime p { color: var(--c-dark); }
+    .next-date { text-align: center; font-size: var(--font-size-h3); font-weight: var(--fw-bold); margin-top: var(--spacing-m); }
+    #sheet-next mp-stepper .stepper__range { display: none; }
+    .range-help { text-align: center; font-size: var(--font-size-body2); color: var(--c-gray-text); margin-top: var(--spacing-s); }
+    .reopen { margin-top: var(--spacing-xxl); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="판 돌아보기"></app-header>
+
+  <!-- 뒤 화면: 17 판 결과 (아래 창이 열리면 누를 수 없음) -->
+  <main id="main" role="main" class="page stack-xxl behind">
+    <mp-summary-card source="result" size="xl"></mp-summary-card>
+    <section class="card-lime" aria-label="나만의 기준">
+      <p class="t-h2" id="bgStd"></p>
+    </section>
+    <p class="t-body1" id="bgNext"></p>
+    <button type="button" class="btn btn-secondary reopen" data-sheet-open="sheet-next">다음 판 날짜 정하기</button>
+  </main>
+
+  <dialog class="sheet" id="sheet-next" aria-labelledby="sheet-next-title">
+    <h2 class="sheet__title" id="sheet-next-title">다음 판은 언제 시작할까요?</h2>
+    <div id="nextBody" style="margin-top:var(--spacing-xl)">
+      <mp-stepper id="nextDays" label="다음 판까지 일수" min="1" max="60" value="7" unit="일 뒤"
+        range-text="1일부터 60일 사이로 정해 주세요." error-text="1일부터 60일 사이로 정해 주세요"></mp-stepper>
+      <p class="next-date" id="nextDate" aria-live="polite"></p>
+      <p class="range-help" aria-hidden="true">1일부터 60일 사이로 정해 주세요.</p>
+    </div>
+    <div id="noResult" hidden>
+      <p class="t-body1">아직 마친 판이 없어요.</p>
+      <p class="t-body2" style="margin-top:var(--spacing-s)"><a href="18-다음판날짜.html?scenario=rest" style="text-decoration:underline">판 결과 확인 뒤 장면으로 보기</a></p>
+    </div>
+    <div class="sheet__actions">
+      <button type="button" class="btn btn-primary" id="decideBtn">정하기</button>
+    </div>
+  </dialog>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var r = MP.getResult();
+      var sheet = document.getElementById('sheet-next');
+      var stepper = document.getElementById('nextDays');
+      var decided = false;
+
+      if (!r) {
+        document.getElementById('nextBody').hidden = true;
+        document.getElementById('noResult').hidden = false;
+        document.getElementById('decideBtn').hidden = true;
+        MP.openSheet(sheet);
+        return;
+      }
+      // 뒤 화면 채우기
+      document.getElementById('bgStd').textContent = '다음 판 ' + r.기준.통수 + '통';
+      function bgNext() { var x = MP.getResult().다음판; document.getElementById('bgNext').textContent = '다음 판은 ' + x.일수 + '일 뒤 · ' + MP.formatDate(x.예정일); }
+      bgNext();
+
+      var base = r.먹을날[r.먹을날.length - 1];
+      stepper.value = r.다음판 ? r.다음판.일수 : MP.LIMITS.NEXT_DEFAULT;
+      function showDate() {
+        document.getElementById('nextDate').textContent = MP.formatDate(MP.addDays(base, stepper.value));
+      }
+      showDate();
+      stepper.addEventListener('mp:change', showDate);
+
+      document.getElementById('decideBtn').addEventListener('click', function () {
+        var res = MP.setNextDays(stepper.value);
+        if (!res.ok) { stepper.showError(res.error); return; }
+        decided = true;
+        MP.closeSheet(sheet);
+      });
+      // 정하지 않고 닫으면 지금 값(기본 7일) 그대로 두고 17로 돌아감
+      sheet.addEventListener('mp:sheet-close', function () {
+        bgNext();
+        var pd = MP.getPageData();
+        MP.clearPageData();
+        if (pd && pd.from === '17') MP.navigateTo('17', null, { dir: 'back' });
+        else if (decided) MP.toast('다음 판은 ' + MP.formatDate(MP.getResult().다음판.예정일) + '이에요');
+      });
+
+      // 따로 연 파일이라 뒤 화면 위에 아래 창을 열어 보여 줌
+      MP.openSheet(sheet);
+    });
+  </script>
+</body>
+</html>

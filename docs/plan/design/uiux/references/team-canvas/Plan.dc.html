@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>요금제 비교</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+button,input{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; padding: 44px 20px 24px; display: flex; flex-direction: column; gap: 16px">
+  <a href="MyPage.dc.html" aria-label="뒤로" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #2A2A2A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 22px; line-height: 1.4; font-weight: 800; letter-spacing: -0.02em">다 먹는 건 무료,<br>더 잘 먹는 건 유료</h1>
+  </div>
+  <div style="display: grid; grid-template-columns: 1.5fr 1fr 1fr; font-size: 13px; border-top: 1px solid #2A2A2A">
+    <div style="padding: 10px 0; font-weight: 800; border-bottom: 1px solid #EDEDED">기능</div>
+    <div style="padding: 10px 0; font-weight: 800; text-align: center; border-bottom: 1px solid #EDEDED">무료</div>
+    <div style="padding: 10px 0; font-weight: 800; text-align: center; border-bottom: 1px solid #EDEDED; background: #B4E33F; border-radius: 10px 10px 0 0">유료</div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+      <div style="padding: 9px 0; border-bottom: 1px solid #EDEDED; line-height: 1.35">{{r.name}}</div>
+      <div style="padding: 9px 4px; border-bottom: 1px solid #EDEDED; text-align: center; color: {{r.freeFg}}; line-height: 1.35">{{r.free}}</div>
+      <div style="padding: 9px 4px; border-bottom: 1px solid #EDEDED; text-align: center; font-weight: 700; background: #F1F9DC; line-height: 1.35">{{r.paid}}</div>
+    </sc-for>
+  </div>
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: center; align-items: baseline; gap: 4px; font-size: 14px; color: #6E6E6E">월 <b style="font-size: 22px; font-weight: 300; color: #2A2A2A">3,900</b>원</div>
+    <a href="Recap.dc.html" style="display: block; text-align: center; background: #B4E33F; color: #2A2A2A; text-decoration: none; font-weight: 800; font-size: 16px; padding: 17px; border-radius: 14px">유료로 시작하기</a>
+    <a href="Home.dc.html" style="display: block; text-align: center; font-size: 14px; color: #6E6E6E; padding: 8px">무료로 계속 쓰기</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const R = [
+      ['끼니 등록 · 1탭 체크', '무제한', '무제한'],
+      ['기한 알림 · 분량 계산', 'O', 'O'],
+      ['재료 선택 · 추가 검색', '무제한', '무제한'],
+      ['재료 기반 메뉴 추천', '상위 3개', '전체'],
+      ['레시피 영상', '—', 'O'],
+      ['지난 기록 보기', '최근 2주', '전체 기간'],
+      ['소진율 · 절약 금액', '이번 주', '누적 · 월별'],
+      ['월간 리캡 · 메뉴 분석', '—', 'O']
+    ];
+    return { rows: R.map((r) => ({ name: r[0], free: r[1], paid: r[2], freeFg: r[1] === '—' ? '#6E6E6E' : '#2A2A2A' })) };
+  }
+}
+</script>
+</body>
+</html>

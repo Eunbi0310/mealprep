@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>이번 판 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .plan-range { font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
+    /* 먹을 날 줄: 날마다 한 칸, 14일이면 옆으로 밀어 봄 */
+    .day-row { display: flex; gap: var(--spacing-s); overflow-x: auto; padding: var(--spacing-xs) 2px var(--spacing-s); }
+    .day-col { flex: 1 0 48px; display: flex; flex-direction: column; align-items: center; gap: var(--spacing-xs); }
+    .day-col .cal-day { border-color: var(--c-line); }
+    .day-marks { display: flex; gap: 2px; min-height: 20px; align-items: center; color: var(--c-dark); }
+    .day-marks .icon { width: 16px; height: 16px; stroke-width: 2.5; }
+    .day-marks .dot { width: 16px; text-align: center; color: var(--c-gray-text); line-height: 16px; }
+    .section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); margin-bottom: var(--spacing-xs); }
+    /* 통 줄 */
+    .box-row { align-items: flex-start; }
+    .box-row .box-no { flex: none; width: 24px; font-weight: var(--fw-bold); font-size: var(--font-size-body1); line-height: 28px; text-align: center; }
+    .box-row .row-btn__label { display: flex; flex-direction: column; gap: var(--spacing-xs); min-width: 0; }
+    .box-row .box-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-s); }
+    .box-row .box-menu { font-weight: var(--fw-bold); flex: 1 1 96px; min-width: 0; line-height: 28px; }
+    .box-row .box-date { font-size: var(--font-size-body2); color: var(--c-gray-text); min-width: 40px; text-align: right; }
+    .box-row > .icon:last-child { margin-top: 2px; }
+    .box-row.is-target { background: var(--c-card); }
+    .count-row .row-btn__label strong { font-weight: var(--fw-bold); }
+    .row-btn__right { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+    .sheet-state .row-btn__label small { display: block; font-size: var(--font-size-body2); color: var(--c-gray-text); }
+    .before-record { text-align: center; padding: var(--spacing-xxl) 0; }
+    .before-record > * + * { margin-top: var(--spacing-l); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="이번 판" big show-pending></app-header>
+
+  <main id="main" role="main" class="page stack-xxl">
+    <!-- 판 있음 -->
+    <div id="planView" class="stack-xxl" hidden>
+      <section aria-labelledby="days-title">
+        <h2 id="days-title" class="sr-only">먹을 날</h2>
+        <p class="plan-range" id="planRange"></p>
+        <div class="day-row" id="dayRow" role="list" aria-label="먹을 날 줄. 날을 누르면 그날 체크한 통으로 옮겨 가요"></div>
+      </section>
+
+      <section aria-labelledby="list-title">
+        <h2 id="list-title" class="section-title">통 목록</h2>
+        <div class="row-list" id="boxList"></div>
+        <div class="before-record" id="beforeRecord" hidden>
+          <p class="t-body1">만든 통 수를 적으면 통 목록이 생겨요</p>
+          <button type="button" class="btn btn-primary" data-go="08">만든 통 수 적기</button>
+        </div>
+      </section>
+
+      <div class="row-list" id="linkList">
+        <button type="button" class="row-btn count-row" id="countBtn">
+          <span class="row-btn__label">만든 통 <strong id="countText"></strong></span>
+          <span class="row-btn__right">고치기</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+        <a class="row-btn" href="14-보관안내다시보기.html">
+          <span class="row-btn__label">보관 안내 다시 보기</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </a>
+      </div>
+    </div>
+
+    <!-- 진행 중인 판 없음 (10 상태 C와 같은 빈 화면) -->
+    <div id="emptyView" class="empty-state" hidden>
+      <img class="illust illust--small" id="g2" alt="">
+      <p class="t-h2" id="nextDate" hidden></p>
+      <p class="t-body1">쉬어도 기록은 그대로 남아요.</p>
+      <button type="button" class="btn btn-primary" data-go="02">새 판 시작</button>
+    </div>
+  </main>
+
+  <!-- 아래 창: 통 상태 고치기 -->
+  <dialog class="sheet" id="sheet-edit" aria-labelledby="sheet-edit-title">
+    <h2 class="sheet__title" id="sheet-edit-title"><span data-bind="no"></span>번째 통 상태 고치기</h2>
+    <p class="t-body2 t-sub">하나를 누르면 바로 바뀌어요.</p>
+    <div class="row-list sheet-state" id="stateList"></div>
+    <div class="sheet__actions"><button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>
+  </dialog>
+
+  <!-- 아래 창: 만든 통 수 고치기 (12의 아래쪽 짜임) -->
+  <dialog class="sheet" id="sheet-count" aria-labelledby="sheet-count-title">
+    <h2 class="sheet__title" id="sheet-count-title">만든 통 수 고치기</h2>
+    <p class="t-body2 t-sub" style="margin-bottom:var(--spacing-xl)">늘린 통은 "안 정함"으로 붙어요.</p>
+    <mp-stepper id="countStepper" label="만든 통 수" min="1" max="28" value="5" unit="통" range-text="1통부터 28통까지"></mp-stepper>
+    <div class="sheet__actions">
+      <button type="button" class="btn btn-primary" id="countSave"></button>
+      <button type="button" class="btn btn-text" data-sheet-close>닫기</button>
+    </div>
+  </dialog>
+
+  <app-tabbar active="plan"></app-tabbar>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var ENDED_MSG = '판이 끝났어요. 다음 판 통 수에서 +/- 로 맞춰 주세요';
+      var STATES = [
+        { st: '먹음', icon: 'check', help: '' },
+        { st: '못 먹음', icon: 'minus', help: '약속이 생겼거나 손이 안 갔을 때' },
+        { st: '상해서 버림', icon: 'squareSlash', help: '상태가 의심되어 버렸을 때' },
+        { st: '안 정함', icon: 'circleDashed', help: '아직 정하지 않은 통으로 돌려요' }
+      ];
+      var editNo = null;
+
+      function phase() { return MP.planPhase(); }
+      function editable() { return phase() === 'active'; }
+
+      function render() {
+        var ph = phase();
+        var plan = MP.getPlan();
+        var showPlan = ph === 'active' || ph === 'before-record' || ph === 'review';
+        document.getElementById('planView').hidden = !showPlan;
+        document.getElementById('emptyView').hidden = showPlan;
+        if (!showPlan) { renderEmpty(); return; }
+
+        document.getElementById('planRange').textContent =
+          MP.rangeText(plan.먹을날) + ' · 먹을 날 ' + plan.먹을날.length + '일';
+        renderDays(plan);
+
+        var recorded = !!plan.통기록;
+        document.getElementById('boxList').hidden = !recorded;
+        document.getElementById('beforeRecord').hidden = recorded;
+        document.getElementById('countBtn').hidden = !recorded;
+        if (recorded) renderBoxes(plan);
+        document.getElementById('countText').textContent = (recorded ? plan.통들.length : 0) + '통';
+      }
+
+      function renderEmpty() {
+        document.getElementById('g2').src = MP.IMAGES.G2;
+        var r = MP.getResult();
+        var nd = document.getElementById('nextDate');
+        if (r && r.다음판) { nd.textContent = '다음 판은 ' + MP.formatDate(r.다음판.예정일); nd.hidden = false; }
+        else nd.hidden = true;
+      }
+
+      function marksFor(plan, day) {
+        if (!plan.통기록) return [];
+        return plan.통들.filter(function (b) { return b.체크한날 === day && b.상태 !== '안 정함'; });
+      }
+
+      function renderDays(plan) {
+        var today = MP.today();
+        var row = document.getElementById('dayRow');
+        row.innerHTML = '';
+        plan.먹을날.forEach(function (day) {
+          var boxes = marksFor(plan, day);
+          var col = document.createElement('div');
+          col.className = 'day-col'; col.setAttribute('role', 'listitem');
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cal-day' + (day === today ? ' is-today' : '');
+          btn.textContent = MP.parseDate(day).getDate();
+          var spoken = MP.formatDate(day) + (day === today ? ', 오늘' : '') + ', ' +
+            (boxes.length ? '체크한 통 ' + boxes.length + '개, ' + boxes.map(function (b) { return b.번호 + '번째 통 ' + b.상태; }).join(', ') : '체크한 통 없음');
+          btn.setAttribute('aria-label', spoken);
+          btn.addEventListener('click', function () { jumpTo(day); });
+          var marks = document.createElement('div');
+          marks.className = 'day-marks'; marks.setAttribute('aria-hidden', 'true');
+          if (boxes.length) {
+            marks.innerHTML = boxes.map(function (b) {
+              return MP.icon(b.상태 === '먹음' ? 'check' : b.상태 === '못 먹음' ? 'minus' : 'squareSlash');
+            }).join('');
+          } else {
+            marks.innerHTML = '<span class="dot">·</span>';
+          }
+          col.appendChild(btn); col.appendChild(marks);
+          row.appendChild(col);
+        });
+      }
+
+      function jumpTo(day) {
+        var plan = MP.getPlan();
+        var boxes = marksFor(plan, day);
+        if (!boxes.length) { MP.toast(MP.formatDate(day) + '에 체크한 통이 없어요'); return; }
+        document.querySelectorAll('.box-row.is-target').forEach(function (x) { x.classList.remove('is-target'); });
+        boxes.forEach(function (b) {
+          var el = document.getElementById('box-' + b.번호);
+          if (el) el.classList.add('is-target');
+        });
+        var first = document.getElementById('box-' + boxes[0].번호);
+        if (first) {
+          first.scrollIntoView({ behavior: MP.reducedMotion() ? 'auto' : 'smooth', block: 'center' });
+          first.focus({ preventScroll: true });
+        }
+      }
+
+      function renderBoxes(plan) {
+        var list = document.getElementById('boxList');
+        list.innerHTML = '';
+        plan.통들.forEach(function (b) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'row-btn box-row';
+          btn.id = 'box-' + b.번호;
+          var menu = MP.menuName(b);
+          var html = '<span class="box-no" aria-hidden="true">' + b.번호 + '</span>' +
+            '<span class="row-btn__label">' +
+            '<span class="box-line"><span class="box-menu">' + MP.esc(menu) + '</span>' +
+            '<mp-status-chip status="' + MP.esc(b.상태) + '"' + (b.바꿔먹음 ? ' swapped' : '') + '></mp-status-chip>' +
+            '<span class="box-date">' + (b.체크한날 ? MP.formatShort(b.체크한날) : '') + '</span></span>';
+          if (b.내메뉴) html += '<span><mp-storage-chip></mp-storage-chip></span>';
+          if (b.보내기대기) html += '<span><span class="pending-chip">' + MP.icon('cloud') + '보내는 중</span></span>';
+          html += '</span>' + MP.icon('chevronRight');
+          btn.innerHTML = html;
+          var spoken = b.번호 + '번째 통, ' + menu + ', ' + b.상태 +
+            (b.체크한날 ? ', ' + MP.formatDate(b.체크한날, { weekday: false }) + ' 체크' : '') +
+            (b.내메뉴 ? ', 보관 방법 확인 안 됨' : '') + (b.보내기대기 ? ', 보내는 중' : '') +
+            (editable() ? ', 상태 고치기' : '');
+          btn.setAttribute('aria-label', spoken);
+          btn.addEventListener('click', function () { openEdit(b.번호); });
+          list.appendChild(btn);
+        });
+      }
+
+      function openEdit(no) {
+        if (!editable()) { MP.toast(ENDED_MSG); return; }
+        var b = MP.getPlan().통들.filter(function (x) { return x.번호 === no; })[0];
+        if (!b) return;
+        editNo = no;
+        document.querySelectorAll('#sheet-edit [data-bind="no"]').forEach(function (el) { el.textContent = no; });
+        var list = document.getElementById('stateList');
+        list.innerHTML = '';
+        STATES.forEach(function (s) {
+          var cur = b.상태 === s.st;
+          var row = document.createElement('button');
+          row.type = 'button'; row.className = 'row-btn';
+          if (cur) row.setAttribute('aria-current', 'true');
+          row.innerHTML = MP.icon(s.icon) +
+            '<span class="row-btn__label"><span class="t-h3">' + s.st + '</span>' +
+            (s.help ? '<small>' + s.help + '</small>' : '') + '</span>' +
+            (cur ? '<span class="row-btn__right">지금 상태</span>' : '');
+          row.addEventListener('click', function () { applyState(s.st); });
+          list.appendChild(row);
+        });
+        MP.openSheet('sheet-edit');
+      }
+
+      function applyState(st) {
+        var no = editNo;
+        var b = MP.getPlan().통들.filter(function (x) { return x.번호 === no; })[0];
+        MP.closeSheet('sheet-edit');
+        if (!b || b.상태 === st) return;
+        var r = MP.checkBox(no, st);
+        if (!r.ok) { MP.toast(ENDED_MSG); return; }
+        MP.toast(no + '번째 통을 ' + st + '으로 남겼어요', {
+          actionText: '되돌리기',
+          onAction: function () { MP.undoCheck(r.undo); MP.announce('되돌렸어요. ' + MP.speakStats()); }
+        });
+        MP.announce(MP.speakStats());
+      }
+
+      // 만든 통 수 고치기
+      var stepper = document.getElementById('countStepper');
+      var saveBtn = document.getElementById('countSave');
+      stepper.setValidator(function (n) { return MP.validateBoxCount(n); });
+      function syncSave() { saveBtn.textContent = stepper.value + '통으로 고치기'; }
+      stepper.addEventListener('mp:change', syncSave);
+      document.getElementById('countBtn').addEventListener('click', function () {
+        if (!editable()) { MP.toast(ENDED_MSG); return; }
+        stepper.value = MP.getPlan().통들.length;
+        stepper.clearError();
+        syncSave();
+        MP.openSheet('sheet-count');
+      });
+      saveBtn.addEventListener('click', function () {
+        var n = stepper.value;
+        if (n === MP.getPlan().통들.length) { MP.closeSheet('sheet-count'); return; }
+        var r = MP.setBoxCount(n);
+        if (!r.ok) { stepper.showError(r.error); return; }
+        MP.closeSheet('sheet-count');
+        MP.toast('만든 통을 ' + n + '통으로 고쳤어요');
+        MP.announce(MP.speakStats());
+      });
+
+      render();
+      document.addEventListener('mp:plan-change', render);
+    });
+  </script>
+</body>
+</html>

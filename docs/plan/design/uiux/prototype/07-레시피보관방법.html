@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>레시피 보관 방법 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    /* 조건부 화면 (0단계 실험 통과 때 v1.0, 기본 v1.1 첫 묶음) */
+    .card-storage ul { margin-top: 0; }
+    .unknown { display: flex; flex-direction: column; gap: var(--spacing-s); }
+    .unknown__head { display: flex; align-items: center; gap: var(--spacing-s); font-weight: var(--fw-bold); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header back="06" id="hdr"></app-header>
+  <main id="main" role="main" class="page stack-xxl">
+    <section aria-labelledby="st-title" class="stack-m">
+      <h2 class="t-h3" id="st-title">나눠 담기 · 보관 방법</h2>
+      <div id="storage"></div>
+    </section>
+  </main>
+  <div class="bottom-cta">
+    <button type="button" class="btn btn-primary" id="pickBtn">이 레시피 고르기</button>
+  </div>
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      // 내용 파일 자리: 확인된 문구는 한 글자도 바꾸지 않고 그대로 보여 줌 (UFR-RCP-030)
+      var RECIPES = {
+        jeyuk: { 이름: '제육볶음', 협찬: false, 문구: ['[내용 파일의 확인된 문구 그대로]', '[내용 파일의 확인된 문구 그대로]'],
+          출처: '[자료 이름]', 발행일: '[날짜]', 확인일: '[날짜]' },
+        teriyaki: { 이름: '데리야끼 닭다리살', 협찬: true, 문구: ['[내용 파일의 확인된 문구 그대로]', '[내용 파일의 확인된 문구 그대로]'],
+          출처: '[자료 이름]', 발행일: '[날짜]', 확인일: '[날짜]' },
+        tofu: { 이름: '두부조림', 협찬: false, 문구: [], 출처: null, 발행일: null, 확인일: null }
+      };
+      var q = new URLSearchParams(location.search);
+      var id = RECIPES[q.get('r')] ? q.get('r') : 'jeyuk';
+      var r = RECIPES[id];
+      var hdr = document.getElementById('hdr');
+      hdr.setAttribute('title', (r.협찬 ? '협찬 · ' : '') + r.이름); // 속성이 바뀌면 부품이 다시 그림
+      document.title = r.이름 + ' 보관 방법 - 밀프렙 완주 챌린지';
+
+      var box = document.getElementById('storage');
+      // 출처 · 자료 발행일 · 확인한 날짜 셋 중 하나라도 빠지면 문구를 숨기고 "확인 안 됨" (uiux 4-7)
+      var complete = r.문구.length && r.출처 && r.발행일 && r.확인일;
+      if (q.get('paused') === '1') {
+        box.innerHTML = '<p class="paused-note">지금은 볼 수 없어요</p>';
+      } else if (complete) {
+        box.innerHTML = '<div class="card-storage"><ul class="t-body1 stack-s">' +
+          r.문구.map(function (t) { return '<li>' + MP.esc(t) + '</li>'; }).join('') + '</ul>' +
+          '<p class="source-line">출처 ' + MP.esc(r.출처) + '</p>' +
+          '<p class="source-line" style="margin-top:var(--spacing-xs)">자료 발행일 ' + MP.esc(r.발행일) + ' · 확인한 날짜 ' + MP.esc(r.확인일) + '</p>' +
+          MP.draftNote() + '</div>';
+      } else {
+        box.innerHTML = '<div class="card-storage unknown">' +
+          '<p class="unknown__head">' + MP.icon('circle') + '보관 방법 확인 안 됨</p>' +
+          '<p class="t-body2 t-sub">공통 보관 안내는 만든 통 기록 화면에 있어요</p></div>';
+      }
+
+      var KEY = MP.KEYS.formPrefix + '06';
+      var picked = MP.store.get(KEY, []);
+      var btn = document.getElementById('pickBtn');
+      btn.addEventListener('click', function () {
+        if (picked.indexOf(id) < 0) picked.push(id);
+        MP.store.set(KEY, picked);
+        MP.navigateTo('06', null, { dir: 'back' });
+      });
+    });
+  </script>
+</body>
+</html>

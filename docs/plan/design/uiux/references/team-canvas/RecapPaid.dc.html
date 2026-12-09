@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>한 달 리캡 (유료)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+</style>
+</helmet>
+<div style="position: relative; overflow: hidden; width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; display: flex; flex-direction: column">
+  <div style="flex: 1; padding: 40px 20px 12px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">2026년 11월</h1>
+      <span style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 12px; background: {{badgeBg}}; border: 1px solid #B9B9B9">{{badge}}</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #EDEDED; border-bottom: 1px solid #EDEDED">
+      <div style="padding: 12px 0"><div style="font-size: 11px; color: #6E6E6E">월 소진율</div><div style="font-size: 30px; font-weight: 300; line-height: 1.2">86<span style="font-size: 13px">%</span></div></div>
+      <div style="padding: 12px 0"><div style="font-size: 11px; color: #6E6E6E">버린 끼니</div><sc-if value="{{paid}}" hint-placeholder-val="{{ false }}"><div style="font-size: 30px; font-weight: 300; line-height: 1.2">4<span style="font-size: 13px">끼</span></div></sc-if><sc-if value="{{free}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; font-weight: 700; color: #6E6E6E; margin-top: 10px">유료</div></sc-if></div>
+      <div style="padding: 12px 0"><div style="font-size: 11px; color: #6E6E6E">월 절약 (추정)</div><sc-if value="{{paid}}" hint-placeholder-val="{{ false }}"><div style="font-size: 30px; font-weight: 300; line-height: 1.2">16.8<span style="font-size: 13px">만원</span></div></sc-if><sc-if value="{{free}}" hint-placeholder-val="{{ true }}"><div style="font-size: 14px; font-weight: 700; color: #6E6E6E; margin-top: 10px">유료</div></sc-if></div>
+    </div>
+    <div style="position: relative; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); font-size: 11px; color: #6E6E6E; text-align: center">
+          <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 8px; justify-items: center">
+          <sc-for list="{{days}}" as="d" hint-placeholder-count="30">
+            <button onClick="{{d.pick}}" aria-label="{{d.aria}}" style="width: 38px; height: 38px; padding: 0; border-radius: 19px; background: {{d.bg}}; color: {{d.fg}}; border: {{d.border}}; box-shadow: {{d.ring}}; box-sizing: border-box; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{d.n}}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: #343434; margin-top: 4px">
+          <span style="display: flex; align-items: center; gap: 5px"><i style="width: 10px; height: 10px; border-radius: 5px; background: #B4E33F"></i>다 먹음</span>
+          <span style="display: flex; align-items: center; gap: 5px"><i style="width: 10px; height: 10px; border-radius: 5px; border: 2px solid #B4E33F; box-sizing: border-box"></i>일부</span>
+          <span style="display: flex; align-items: center; gap: 5px"><i style="width: 10px; height: 10px; border-radius: 5px; background: #2A2A2A"></i>버림 있음</span>
+          <span style="display: flex; align-items: center; gap: 5px"><i style="width: 10px; height: 10px; border-radius: 5px; border: 1.5px dashed #2A2A2A; box-sizing: border-box"></i>준비한 날</span>
+        </div>
+        <div style="font-size: 11px; color: #6E6E6E">날짜를 누르면 그날 먹은 기록과 사진을 볼 수 있어요</div>
+      </div>
+      <div style="background: #2A2A2A; color: #FFFFFF; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 14px; font-weight: 700">메뉴 다양성</div>
+        <div style="font-size: 13px; color: #D6D6D6; line-height: 1.55">제육볶음 4주 연속 · 버린 끼니 4개 중 3개가 같은 메뉴<br><b style="color: #B4E33F">다음 주엔 메뉴 1개를 바꿔보세요</b></div>
+      </div>
+      <sc-if value="{{free}}" hint-placeholder-val="{{ true }}">
+        <div style="position: absolute; inset: -4px; background: rgba(255,255,255,0.82); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center">
+          <div style="width: 48px; height: 48px; border-radius: 24px; background: #2A2A2A; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B4E33F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></div>
+          <div style="font-size: 16px; font-weight: 800">월간 소진 달력과 메뉴 분석은<br>유료에서 볼 수 있어요</div>
+          <a href="Plan.dc.html" style="margin-top: 4px; background: #B4E33F; color: #2A2A2A; text-decoration: none; font-weight: 800; font-size: 15px; padding: 13px 22px; border-radius: 12px">요금제 보기</a>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+  <nav style="height: 72px; background: #FFFFFF; border-top: 1px solid #EDEDED; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 8px; box-sizing: border-box">
+    <a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z"></path></svg>오늘</a>
+    <a href="Ingredients.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>등록</a>
+    <a href="Recap.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: #2A2A2A; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>리캡</a>
+    <a href="MyPage.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>마이</a>
+  </nav>
+  <sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(42,42,42,0.45); display: flex; flex-direction: column; justify-content: flex-end">
+      <button onClick="{{close}}" aria-label="닫기" style="flex: 1; border: 0; background: transparent"></button>
+      <div style="background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 28px; display: flex; flex-direction: column; gap: 14px">
+        <div style="width: 40px; height: 4px; border-radius: 2px; background: #DCDCDC; align-self: center"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <div style="display: flex; flex-direction: column; gap: 3px">
+            <span style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em">{{sd.title}}</span>
+            <span style="font-size: 12px; color: #6E6E6E">{{sd.sub}}</span>
+          </div>
+          <button onClick="{{close}}" aria-label="닫기" style="width: 34px; height: 34px; border-radius: 17px; border: 1px solid #EDEDED; background: #FFFFFF; color: #2A2A2A; font-size: 18px; line-height: 1">&times;</button>
+        </div>
+        <sc-if value="{{sd.hasPhotos}}" hint-placeholder-val="{{ true }}">
+          <div style="display: grid; grid-template-columns: repeat({{sd.pc}}, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{sd.photos}}" as="ph" hint-placeholder-count="2">
+              <div style="height: 132px; border-radius: 14px; background: #F1F9DC; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center">
+                <svg width="64" height="44" viewBox="0 0 64 44" aria-hidden="true"><ellipse cx="32" cy="24" rx="28" ry="16" fill="#FFFFFF"></ellipse><rect x="12" y="10" width="40" height="22" rx="6" fill="#2A2A2A"></rect><circle cx="24" cy="20" r="5" fill="#B4E33F"></circle><rect x="32" y="16" width="14" height="4" rx="2" fill="#B9B9B9"></rect><rect x="32" y="23" width="10" height="4" rx="2" fill="#B9B9B9"></rect></svg>
+                <span style="position: absolute; left: 10px; bottom: 9px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 9px; background: rgba(255,255,255,0.9)">{{ph.cap}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{sd.noPhotos}}" hint-placeholder-val="{{ false }}">
+          <div style="border-radius: 14px; background: #F5F5F5; padding: 16px; font-size: 13px; color: #6E6E6E; text-align: center">{{sd.empty}}</div>
+        </sc-if>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{sd.rows}}" as="r" hint-placeholder-count="2">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid #EDEDED">
+              <span style="width: 32px; font-size: 12px; color: #6E6E6E">{{r.when}}</span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700">{{r.menu}}</span><span style="font-size: 11px; color: #6E6E6E">{{r.note}}</span></div>
+              <span style="font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 10px; background: {{r.bg}}; color: {{r.fg}}; border: {{r.border}}">{{r.status}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 0 }; }
+  record(n, k) {
+    // 예시 데이터: 주차별 메뉴 구성
+    const W = [['제육볶음', '닭가슴살 채소볶음', '계란 장조림'], ['제육볶음', '두부조림', '계란 장조림'], ['제육볶음', '닭가슴살 채소볶음', '어묵볶음'], ['제육볶음', '소고기 무국', '계란 장조림'], ['제육볶음', '닭가슴살 채소볶음', '계란 장조림']];
+    const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+    const dow = (n - 1) % 7, menus = W[Math.floor((n - 1) / 7)];
+    const ST = {
+      eat: { status: '먹음', bg: '#B4E33F', fg: '#2A2A2A', border: '0' },
+      skip: { status: '못 먹음', bg: '#FFFFFF', fg: '#6E6E6E', border: '1px solid #B9B9B9' },
+      waste: { status: '버림', bg: '#2A2A2A', fg: '#FFFFFF', border: '0' },
+      prep: { status: '준비', bg: '#FFFFFF', fg: '#2A2A2A', border: '1.5px dashed #2A2A2A' }
+    };
+    const row = (when, menu, st, note) => ({ when, menu, note, ...ST[st] });
+    const title = `11월 ${n}일 (${DOW[dow]})`;
+    let rows = [], photos = [], sub = '', empty = '';
+    if (k === 'prep') {
+      rows = [row('조리', menus[0], 'prep', '3끼'), row('조리', menus[1], 'prep', '3끼'), row('조리', menus[2], 'prep', '2끼')];
+      photos = [{ cap: '조리 완료 · 오후 3:20' }];
+      sub = '밀프렙 한 날 · 3가지 메뉴 8끼 준비';
+    } else if (k === 'none') {
+      sub = '기록 없음';
+      empty = '밀프렙을 쉬는 날이에요. 이 날은 기록이 없어요.';
+    } else {
+      const a = menus[1 + (dow % 2)], b = menus[0];
+      if (k === 'full') {
+        rows = [row('점심', a, 'eat', '12:40'), row('저녁', b, 'eat', '19:10')];
+        photos = [{ cap: '점심 · ' + a }, { cap: '저녁 · ' + b }];
+        sub = '2끼 중 2끼 먹음';
+      } else if (k === 'part') {
+        rows = [row('점심', a, 'eat', '12:30'), row('저녁', b, 'skip', '외식 · 다음 날로 미룸')];
+        photos = [{ cap: '점심 · ' + a }];
+        sub = '2끼 중 1끼 먹음';
+      } else if (n === 27) {
+        rows = [row('점심', '제육볶음', 'waste', '보관 기한 지남'), row('저녁', a, 'waste', '보관 기한 지남')];
+        sub = '2끼 버림';
+        empty = '버린 끼니는 사진 없이 기록돼요.';
+      } else {
+        rows = [row('점심', a, 'eat', '12:50'), row('저녁', '제육볶음', 'waste', '보관 기한 지남')];
+        photos = [{ cap: '점심 · ' + a }];
+        sub = '2끼 중 1끼 먹음 · 1끼 버림';
+      }
+    }
+    if (!photos.length && !empty) empty = '사진이 없어요.';
+    return { title, sub, rows, photos, pc: photos.length || 1, hasPhotos: photos.length > 0, noPhotos: photos.length === 0, empty };
+  }
+  renderVals() {
+    const S = {
+      full: { bg: '#B4E33F', fg: '#2A2A2A', border: '0' },
+      part: { bg: '#FFFFFF', fg: '#2A2A2A', border: '2.5px solid #B4E33F' },
+      waste: { bg: '#2A2A2A', fg: '#FFFFFF', border: '0' },
+      prep: { bg: '#FFFFFF', fg: '#2A2A2A', border: '1.5px dashed #2A2A2A' },
+      none: { bg: '#F5F5F5', fg: '#6E6E6E', border: '0' }
+    };
+    const special = { 4: 'waste', 6: 'part', 12: 'part', 19: 'waste', 25: 'part', 27: 'waste' };
+    const days = [];
+    for (let n = 1; n <= 30; n++) {
+      const dow = (n - 1) % 7; // 2026년 11월 1일 = 일요일
+      const k = dow === 0 ? 'prep' : dow === 6 ? 'none' : (special[n] || 'full');
+      const on = this.state.sel === n;
+      days.push({ n, ...S[k], k, aria: `11월 ${n}일 기록 보기`, ring: on ? '0 0 0 2px #FFFFFF, 0 0 0 4px #2A2A2A' : 'none', pick: () => this.setState({ sel: n }) });
+    }
+    const paid = true;
+    const sel = this.state.sel;
+    const sd = sel ? this.record(sel, days[sel - 1].k) : { title: '', sub: '', rows: [], photos: [], pc: 1, hasPhotos: false, noPhotos: false, empty: '' };
+    return { open: !!sel, sd, close: () => this.setState({ sel: 0 }), days, paid, free: !paid, badge: paid ? '유료 · 월간 리캡' : '무료로 보는 중', badgeBg: paid ? '#B4E33F' : '#FFFFFF' };
+  }
+}
+</script>
+</body>
+</html>

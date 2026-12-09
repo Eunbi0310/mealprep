@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>판 결과 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .cheer { font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
+    /* 기준 카드: 라임 바탕 위 글자는 모두 #2A2A2A */
+    .card-lime p { color: var(--c-dark); }
+    .card-lime .std-head { font-size: var(--font-size-body2); }
+    .card-lime .std-num { margin: var(--spacing-xs) 0; }
+    .next-row { min-height: 56px; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
+    .next-row .btn-text { display: inline-flex; align-items: center; gap: 2px; font-weight: var(--fw-bold); padding-right: 0; }
+    .next-row .btn-text .icon { width: 20px; height: 20px; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header id="hdr" title="판 돌아보기" step="3 / 3"></app-header>
+
+  <main id="main" role="main" class="page stack-xxl">
+    <div id="resultView" class="stack-xxl">
+      <img class="illust illust--banner" id="g4" alt="">
+      <section aria-labelledby="result-title" class="stack">
+        <h2 class="t-h1" id="result-title">이번 판 결과</h2>
+        <div id="summarySlot"></div>
+        <p class="card-info t-body1" id="noRecord" hidden>만든 통 수를 적지 않은 판이에요. 다음 판에는 다 담은 뒤 적어 볼까요?</p>
+        <p class="cheer" id="cheer"></p>
+      </section>
+
+      <section class="card-lime" aria-labelledby="std-head" id="stdCard">
+        <p class="std-head" id="std-head"></p>
+        <p class="t-h2 std-num" id="stdNum"></p>
+        <p class="t-body2" id="stdWhy"></p>
+      </section>
+
+      <div class="row-between next-row">
+        <p class="t-body1" id="nextText"></p>
+        <button type="button" class="btn btn-text" id="changeBtn" aria-describedby="nextText">바꾸기<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+    </div>
+
+    <div id="noResult" class="card-info" hidden>
+      <p class="t-body1">아직 마친 판이 없어요.</p>
+      <p class="t-body2" style="margin-top:var(--spacing-s)"><a href="15-빈칸메우기.html?scenario=ended" style="text-decoration:underline">판이 끝난 장면으로 보기</a></p>
+    </div>
+  </main>
+
+  <div class="bottom-cta" id="cta">
+    <button type="button" class="btn btn-primary" id="okBtn">확인</button>
+  </div>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var FLOW_KEY = 'mp.reviewFlow';
+      function ss(k, v) {
+        try { if (v === undefined) return window.sessionStorage.getItem(k); if (v === null) window.sessionStorage.removeItem(k); else window.sessionStorage.setItem(k, v); }
+        catch (e) { return null; }
+        return null;
+      }
+
+      // 판 끝 돌아보기 중이면 여기서 결과를 확정 (결과·나만의 기준 저장, 판 "끝남")
+      if (MP.planPhase() === 'review') {
+        var fin = MP.finishPlan();
+        ss(FLOW_KEY, String(fin.판번호));
+      }
+      var r = MP.getResult();
+      var hdr = document.getElementById('hdr');
+      if (!r) {
+        document.getElementById('resultView').hidden = true;
+        document.getElementById('noResult').hidden = false;
+        document.getElementById('cta').hidden = true;
+        hdr.removeAttribute('step'); hdr.setAttribute('back', 'history');
+        return;
+      }
+      // 돌아보기 흐름(15 → 16 → 17)인지, 20에서 보기만 하러 왔는지
+      var flow = ss(FLOW_KEY) === String(r.판번호);
+      if (flow) {
+        hdr.setAttribute('step', ss('mp.reviewSteps') === '2' ? '2 / 2' : '3 / 3');
+      } else {
+        hdr.removeAttribute('step');
+        hdr.setAttribute('title', '판 결과');
+        hdr.setAttribute('back', 'history');
+        document.getElementById('changeBtn').hidden = true;
+      }
+
+      document.getElementById('g4').src = MP.IMAGES.G4;
+
+      // 요약 카드 (통 기록 없음 판이면 대신 안내 한 줄, 완료율 없음)
+      if (r.통기록없음 || !r.통수) {
+        document.getElementById('noRecord').hidden = false;
+        document.getElementById('cheer').hidden = true;
+      } else {
+        var card = document.createElement('mp-summary-card');
+        card.setAttribute('source', 'result');
+        card.setAttribute('size', 'xl');
+        // 숫자 올라감은 한 번만 (18에서 돌아와도 다시 올라가지 않음)
+        if (flow && ss('mp.countedResult') !== String(r.판번호)) { card.setAttribute('count-up', ''); ss('mp.countedResult', String(r.판번호)); }
+        document.getElementById('summarySlot').appendChild(card);
+        document.getElementById('cheer').textContent = r.먹음 > 0
+          ? r.먹음 + '통을 끝까지 먹었어요. 다음 판도 함께해요.'
+          : '이번 판은 0통이에요. 다음 판은 통 수를 같이 맞춰 봐요.';
+        MP.announce('이번 판 결과, ' + MP.speakStats({ 통수: r.통수, 먹음: r.먹음, 완료율: r.완료율, 남은통: 0 }));
+      }
+
+      // 나만의 기준 카드
+      var std = r.기준;
+      document.getElementById('std-head').textContent = r.모두건너뜀 ? '나만의 기준' : (std.첫판 ? '나만의 기준이 정해졌어요' : '나만의 기준이 고쳐졌어요');
+      document.getElementById('stdNum').textContent = '다음 판 ' + std.통수 + '통';
+      document.getElementById('stdWhy').textContent = std.까닭;
+
+      // 다음 판까지 일수 (기본 7일)
+      document.getElementById('nextText').textContent =
+        '다음 판은 ' + r.다음판.일수 + '일 뒤 · ' + MP.formatDate(r.다음판.예정일);
+      document.getElementById('changeBtn').addEventListener('click', function () { MP.navigateTo('18', { from: '17' }); });
+
+      // 확인: 예정일 확정 → 알림 동의를 안 물었으면 19 → 10 오늘 상태 C
+      document.getElementById('okBtn').addEventListener('click', function () {
+        if (!flow) { MP.goBack('20'); return; }
+        ss(FLOW_KEY, null); ss('mp.reviewSteps', null);
+        var u = MP.getUser();
+        if (u.알림동의 === null || u.알림동의 === undefined) MP.navigateTo('19', { from: '17' });
+        else MP.navigateTo('10');
+      });
+    });
+  </script>
+</body>
+</html>

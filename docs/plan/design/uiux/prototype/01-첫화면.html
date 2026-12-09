@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>첫 화면 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .brand { font-size: var(--font-size-h3); font-weight: var(--fw-black); }
+    .hero-sub { margin-top: var(--spacing-m); color: var(--color-text-secondary); }
+    .steps { border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
+    .steps li { display: flex; align-items: baseline; gap: var(--spacing-m); padding: var(--spacing-m) 0; }
+    .steps li + li { border-top: 1px solid var(--c-line); }
+    .steps .no { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; min-width: 1.6em; }
+    .steps .what { flex: 1; font-weight: var(--fw-bold); }
+    .steps .note { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+    .bottom-cta .btn-text { align-self: center; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <main id="main" role="main" class="page stack-xxl">
+    <p class="brand">[서비스명]</p>
+    <img class="illust illust--wide" id="g1" alt="" width="350" height="200">
+    <section aria-labelledby="hero-title">
+      <h1 id="hero-title" class="t-hero">만든 도시락,<br><strong>마지막 통까지.</strong></h1>
+      <p class="t-body1 hero-sub">먹을 날을 고르면 몇 통 만들지 알려 드려요.</p>
+    </section>
+    <ol class="steps" aria-label="이렇게 써요">
+      <li><span class="no">01</span><span class="what">먹을 날 고르기</span><span class="note">가입 없이 바로</span></li>
+      <li><span class="no">02</span><span class="what">매 끼니 한 번 누르기</span><span class="note">하루 10초</span></li>
+      <li><span class="no">03</span><span class="what">판 끝에 돌아보기</span><span class="note">다음 판 통 수</span></li>
+    </ol>
+  </main>
+  <div class="bottom-cta">
+    <button type="button" class="btn btn-primary" id="startBtn">첫 판 둘러보기</button>
+    <a class="btn btn-text is-sub" href="05-개인정보처리방침.html" data-go="05">개인정보 처리방침</a>
+  </div>
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      // 이미 가입한 사람은 01을 건너뜀 (uiux 4-1 상태)
+      if (MP.getUser().가입) { location.replace(MP.SCREENS[MP.entryScreen()].file); return; }
+      document.getElementById('g1').src = MP.IMAGES.G1;
+      var draft = MP.getDraft();
+      var btn = document.getElementById('startBtn');
+      // 둘러본 내용이 기기에 남아 있으면 이어서 보기 (통 수까지 정했으면 03, 아니면 02)
+      if (draft && draft.먹을날 && draft.먹을날.length) btn.textContent = '둘러보던 판 이어서 보기';
+      btn.addEventListener('click', function () {
+        var d = MP.getDraft();
+        if (d && d.먹을날 && d.먹을날.length) MP.navigateTo(d.통수 ? '03' : '02');
+        else MP.navigateTo('02');
+      });
+    });
+  </script>
+</body>
+</html>

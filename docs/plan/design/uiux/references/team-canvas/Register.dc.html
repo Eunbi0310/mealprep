@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>끼니 등록</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+button,input{font-family:inherit}
+input::placeholder{color:#8A8A8A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; padding: 44px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+  <a href="Ingredients.dc.html" aria-label="뒤로" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #2A2A2A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+  <h1 style="margin: 0; font-size: 22px; line-height: 1.4; font-weight: 800; letter-spacing: -0.02em">이번 주에 만든 끼니를<br>등록해주세요</h1>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <label for="menu" style="font-size: 13px; font-weight: 700">메뉴 이름</label>
+    <div style="height: 50px; border-radius: 12px; background: #F5F5F5; display: flex; align-items: center; padding: 0 14px; gap: 8px">
+      <input id="menu" value="{{query}}" onChange="{{onQuery}}" placeholder="메뉴 이름을 입력하세요" style="flex: 1; min-width: 0; border: 0; background: none; font-size: 15px; color: #2A2A2A; outline: none">
+      <button aria-label="사진 추가 (선택)" style="width: 40px; height: 40px; margin-right: -8px; border: 0; background: none; display: flex; align-items: center; justify-content: center; color: #2A2A2A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></button>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 6px">
+      <sc-for list="{{matches}}" as="m" hint-placeholder-count="2">
+        <button onClick="{{m.pick}}" style="height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid {{m.border}}; background: {{m.bg}}; color: #2A2A2A; font-size: 13px; font-weight: {{m.weight}}">{{m.label}}</button>
+      </sc-for>
+      <sc-if value="{{showAdd}}" hint-placeholder-val="{{ true }}">
+        <button onClick="{{addNew}}" style="height: 36px; padding: 0 14px; border-radius: 18px; border: 1px dashed #343434; background: #FFFFFF; color: #2A2A2A; font-size: 13px; font-weight: 700">+ {{addLabel}}</button>
+      </sc-if>
+    </div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 13px; font-weight: 700">만든 끼니</div>
+      <div style="height: 50px; background: #F5F5F5; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px">
+        <button onClick="{{mealsDown}}" aria-label="만든 끼니 줄이기" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2A2A2A">−</button>
+        <span style="font-size: 18px; font-weight: 300">{{meals}}<span style="font-size: 13px">끼</span></span>
+        <button onClick="{{mealsUp}}" aria-label="만든 끼니 늘리기" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2A2A2A">+</button>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 13px; font-weight: 700">먹을 기간</div>
+      <div style="height: 50px; background: #F5F5F5; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px">
+        <button onClick="{{daysDown}}" aria-label="먹을 기간 줄이기" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2A2A2A">−</button>
+        <span style="font-size: 18px; font-weight: 300">{{days}}<span style="font-size: 13px">일</span></span>
+        <button onClick="{{daysUp}}" aria-label="먹을 기간 늘리기" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2A2A2A">+</button>
+      </div>
+    </div>
+  </div>
+  <div style="background: #2A2A2A; color: #FFFFFF; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <div style="font-size: 13px; line-height: 1.5">12/6(일) 조리 · 하루 약 {{perDay}}끼<br><span style="color: #B9B9B9; font-size: 12px">냉장 {{keep}}일 기준 자동 계산 [기준 출처]</span></div>
+      <div style="font-size: 20px; font-weight: 300; color: #B4E33F">{{endDate}}<span style="font-size: 13px">까지</span></div>
+    </div>
+    <sc-if value="{{over}}" hint-placeholder-val="{{ false }}">
+      <div style="font-size: 13px; background: #B4E33F; color: #2A2A2A; border-radius: 10px; padding: 8px 12px"><b>{{fridge}}끼 냉장 · {{frozen}}끼 냉동</b>으로 나눠 등록할게요</div>
+    </sc-if>
+  </div>
+  <div style="font-size: 13px; color: #6E6E6E">이미 등록 · 닭가슴살 채소볶음 2끼, 계란 장조림 2끼</div>
+  <a href="Home.dc.html" style="margin-top: auto; display: flex; justify-content: center; gap: 10px; background: #B4E33F; color: #2A2A2A; text-decoration: none; font-weight: 800; font-size: 16px; padding: 17px; border-radius: 14px"><span>등록 완료</span><span style="font-weight: 400">총 {{total}}끼</span></a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { query: '제육', picked: null, custom: [], meals: 4, days: 3 }; }
+  renderVals() {
+    const base = ['제육볶음 + 현미밥', '제육볶음 덮밥', '돼지고기 계란 덮밥', '닭가슴살 채소볶음', '계란 장조림', '두부조림'].concat(this.state.custom);
+    const q = (this.state.query || '').trim();
+    const picked = this.state.picked;
+    const matches = q ? base.filter((x) => x.includes(q)).map((label) => {
+      const on = picked === label;
+      return { label, bg: on ? '#B4E33F' : '#FFFFFF', border: on ? '#B4E33F' : '#B9B9B9', weight: on ? 700 : 400,
+        pick: () => this.setState({ picked: label, query: label }) };
+    }) : [];
+    const exact = base.includes(q);
+    const { meals, days } = this.state;
+    const keep = 3; // 냉장 보관 권장 일수(예시 값)
+    const frozen = days > keep ? Math.round(meals * (days - keep) / days) : 0;
+    return {
+      meals, days, keep, frozen, fridge: meals - frozen, over: frozen > 0, total: meals + 4,
+      perDay: Math.round(meals / days * 10) / 10, endDate: '12/' + (6 + days),
+      mealsDown: () => this.setState({ meals: Math.max(1, meals - 1) }),
+      mealsUp: () => this.setState({ meals: Math.min(10, meals + 1) }),
+      daysDown: () => this.setState({ days: Math.max(1, days - 1) }),
+      daysUp: () => this.setState({ days: Math.min(7, days + 1) }),
+      query: this.state.query, matches,
+      onQuery: (e) => this.setState({ query: e.target.value, picked: null }),
+      showAdd: !!q && !exact,
+      addLabel: '\'' + q + '\' 새 메뉴로 추가',
+      addNew: () => this.setState({ custom: this.state.custom.concat([q]), picked: q })
+    };
+  }
+}
+</script>
+</body>
+</html>

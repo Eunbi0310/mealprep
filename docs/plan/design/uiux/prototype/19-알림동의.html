@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>알림 동의 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .behind .card-lime p { color: var(--c-dark); }
+    .notify-body { margin-top: var(--spacing-s); }
+    .notify-quote { font-weight: var(--fw-bold); }
+    .reopen { margin-top: var(--spacing-xxl); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="판 돌아보기"></app-header>
+
+  <!-- 뒤 화면: 17 판 결과 확인 직후 -->
+  <main id="main" role="main" class="page stack-xxl behind">
+    <mp-summary-card source="result" size="xl"></mp-summary-card>
+    <section class="card-lime" aria-label="나만의 기준">
+      <p class="t-h2" id="bgStd"></p>
+    </section>
+    <p class="t-body1" id="bgNext"></p>
+    <button type="button" class="btn btn-secondary reopen" data-sheet-open="sheet-notify">알림 받기 다시 묻기</button>
+  </main>
+
+  <dialog class="sheet" id="sheet-notify" aria-labelledby="sheet-notify-title" aria-describedby="notifyBody">
+    <h2 class="sheet__title" id="sheet-notify-title">예정일 하루 전에 알려 드릴까요?</h2>
+    <p class="t-body1 notify-body" id="notifyBody"></p>
+    <div class="sheet__actions">
+      <button type="button" class="btn btn-primary" id="yesBtn">받을래요</button>
+      <button type="button" class="btn btn-text" id="noBtn">안 받을래요</button>
+    </div>
+  </dialog>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var r = MP.getResult();
+      var sheet = document.getElementById('sheet-notify');
+      var answered = false;
+
+      // 예정일 (결과가 없으면 샘플 이야기의 12월 20일)
+      var due = r && r.다음판 ? r.다음판.예정일 : '2026-12-20';
+      var before = MP.addDays(due, -1);
+      var body = document.getElementById('notifyBody');
+      body.innerHTML = MP.esc(MP.formatDate(before, { weekday: false })) + '에 <span class="notify-quote">"내일 새 판을 시작해 볼까요?"</span><br>' +
+        '알림이 한 번 와요. 내 정보에서 언제든 끌 수 있어요.';
+
+      if (r) {
+        document.getElementById('bgStd').textContent = '다음 판 ' + r.기준.통수 + '통';
+        document.getElementById('bgNext').textContent = '다음 판은 ' + r.다음판.일수 + '일 뒤 · ' + MP.formatDate(r.다음판.예정일);
+      }
+
+      function answer(yes) {
+        var u = MP.getUser();
+        u.알림동의 = yes;
+        u.예정일알림 = yes;
+        MP.saveUser(u);
+        answered = true;
+        MP.closeSheet(sheet);
+      }
+      // 받을래요 → (실제 앱: 휴대폰 알림 허락 창 → 예약) / 안 받을래요 → 예약하지 않음
+      document.getElementById('yesBtn').addEventListener('click', function () { answer(true); });
+      document.getElementById('noBtn').addEventListener('click', function () { answer(false); });
+
+      // 답하거나 닫으면 10 오늘(상태 C)로. 닫기만 하면 답은 남기지 않음
+      sheet.addEventListener('mp:sheet-close', function () {
+        var pd = MP.getPageData();
+        MP.clearPageData();
+        if (answered || (pd && pd.from === '17')) MP.navigateTo('10');
+      });
+
+      MP.openSheet(sheet);
+    });
+  </script>
+</body>
+</html>

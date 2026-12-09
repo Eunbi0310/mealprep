@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>내 정보 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); }
+    .device-off { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+    .version { font-size: var(--font-size-body2); color: var(--c-gray-text); min-height: 44px; display: flex; align-items: center; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="내 정보" big></app-header>
+
+  <main id="main" role="main" class="page stack-xxl">
+    <p class="t-body1" id="accountLine"></p>
+
+    <section aria-labelledby="notify-title" class="stack-s">
+      <h2 class="section-title" id="notify-title">알림</h2>
+      <div class="switch-row">
+        <span id="sw-due-label">예정일 하루 전 알림</span>
+        <label class="switch">
+          <input type="checkbox" role="switch" id="dueSwitch" aria-labelledby="sw-due-label">
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__text" aria-hidden="true" id="dueText">끔</span>
+        </label>
+      </div>
+      <p class="device-off" id="deviceOff" hidden>휴대폰 설정에서 알림이 꺼져 있어요</p>
+      <div class="card-info t-body2">알림은 하루에 한 번까지만 보내요.</div>
+    </section>
+
+    <div class="row-list">
+      <a class="row-btn" href="05-개인정보처리방침.html">
+        <span class="row-btn__label">개인정보 처리방침</span>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+    </div>
+
+    <div>
+      <div class="row-list">
+        <a class="row-btn is-danger" href="22-탈퇴확인.html">
+          <span class="row-btn__label">탈퇴하기</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </a>
+      </div>
+      <p class="version">앱 버전 1.0.0</p>
+    </div>
+  </main>
+
+  <app-tabbar active="me"></app-tabbar>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var u = MP.getUser();
+      document.getElementById('accountLine').textContent = u.가입
+        ? (u.로그인회사 || '소셜 로그인') + ' 계정으로 가입했어요'
+        : '아직 가입 전이에요';
+
+      var sw = document.getElementById('dueSwitch');
+      var txt = document.getElementById('dueText');
+      sw.checked = !!u.예정일알림;
+      txt.textContent = sw.checked ? '켬' : '끔';
+      sw.addEventListener('change', function () {
+        var cur = MP.getUser();
+        cur.예정일알림 = sw.checked;
+        if (sw.checked) cur.알림동의 = true;   // 켜면 알림 동의로 봄
+        MP.saveUser(cur);
+        txt.textContent = sw.checked ? '켬' : '끔';
+        // 끄면 예약된 알림이 취소됨
+        MP.toast(sw.checked ? '예정일 하루 전 알림을 켰어요' : '예정일 하루 전 알림을 껐어요');
+      });
+
+      // 기기 알림 허락이 꺼져 있으면 한 줄 안내
+      try {
+        if ('Notification' in window && Notification.permission === 'denied') document.getElementById('deviceOff').hidden = false;
+      } catch (e) { /* 무시 */ }
+    });
+  </script>
+</body>
+</html>

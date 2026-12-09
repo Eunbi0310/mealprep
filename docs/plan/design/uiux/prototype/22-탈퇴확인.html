@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>탈퇴하기 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .gone-list li { position: relative; padding-left: 14px; }
+    .gone-list li::before { content: "·"; position: absolute; left: 2px; font-weight: var(--fw-bold); }
+    .busy-note { text-align: center; font-size: var(--font-size-body2); color: var(--c-gray-text); min-height: 44px; display: flex; align-items: center; justify-content: center; }
+    .bottom-cta .error-text { justify-content: center; margin: 0 0 var(--spacing-s); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="탈퇴하기" back="21" id="hdr"></app-header>
+
+  <main id="main" role="main" class="page stack-xxl">
+    <section aria-labelledby="warn-title">
+      <h2 class="t-h1" id="warn-title">탈퇴하면 기록이 모두 지워져요</h2>
+      <p class="t-body1" style="margin-top:var(--spacing-s)">되돌릴 수 없어요.</p>
+    </section>
+
+    <section class="card-info" aria-labelledby="gone-title">
+      <h3 class="t-h3" id="gone-title">지워지는 것</h3>
+      <ul class="gone-list t-body2 stack-s" style="margin-top:var(--spacing-s)">
+        <li>판·통·끼니 기록과 판 결과</li>
+        <li>나만의 기준, 내 메뉴 이름</li>
+        <li>알림 설정과 예약된 알림</li>
+        <li>이 휴대폰에 남은 기록</li>
+      </ul>
+    </section>
+
+    <p class="t-body2 t-sub">같은 계정으로 다시 오면 처음부터 시작해요.</p>
+  </main>
+
+  <div class="bottom-cta">
+    <p class="error-text" id="leaveErr" role="alert"></p>
+    <button type="button" class="btn btn-danger" id="leaveBtn">탈퇴하기</button>
+    <button type="button" class="btn btn-text is-sub" id="stopBtn">그만두기</button>
+    <p class="busy-note" id="busyNote" role="status" hidden>지우는 중이에요</p>
+  </div>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var leave = document.getElementById('leaveBtn');
+      var stop = document.getElementById('stopBtn');
+      var note = document.getElementById('busyNote');
+      var err = document.getElementById('leaveErr');
+      var busy = false;
+
+      stop.addEventListener('click', function () { if (!busy) MP.goBack('21'); });
+
+      // 지우는 중에는 화면을 떠날 수 없음
+      function lock(on) {
+        busy = on;
+        leave.classList.toggle('is-busy', on);
+        leave.setAttribute('aria-label', on ? '지우는 중이에요' : '탈퇴하기');
+        stop.hidden = on;
+        note.hidden = !on;
+        var back = document.querySelector('.app-header__back');
+        if (back) back.hidden = on;
+      }
+      window.addEventListener('beforeunload', function (e) { if (busy) { e.preventDefault(); e.returnValue = ''; } });
+
+      leave.addEventListener('click', function () {
+        if (busy) return;
+        err.innerHTML = '';
+        lock(true);
+        setTimeout(function () {
+          // 끊김: 반쯤 지워진 상태로 두지 않고 다시 누르게 함
+          if (!navigator.onLine) {
+            lock(false);
+            err.innerHTML = MP.icon('alert') + '<span>탈퇴가 끝나지 않았어요. 다시 눌러 주세요</span>';
+            return;
+          }
+          // 프로토타입: 이 브라우저의 샘플 기록을 모두 지우고 가입 전 장면으로
+          MP.resetSample('first');
+          busy = false;
+          MP.showDone('탈퇴가 끝났어요', '01');
+        }, 1000);
+      });
+    });
+  </script>
+</body>
+</html>

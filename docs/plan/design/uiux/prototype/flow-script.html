@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>밀프렙 완주 챌린지 - 사용자 흐름 따라가기</title>
+  <link rel="icon" href="data:,">
+  <style>
+    /* 스타일 가이드 4색 + 흰색만 씀 */
+    :root {
+      --lime: #B4E33F;
+      --dark2: #2A2A2A;
+      --dark1: #343434;
+      --gray: #B9B9B9;
+      --white: #FFFFFF;
+      --radius: 12px;
+      --font: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+        "Malgun Gothic", "Noto Sans KR", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: var(--dark2);
+      color: var(--white);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.6;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+
+    /* 위 줄: 제목 + 흐름 고르기 */
+    .top {
+      padding: 12px 20px 0;
+      border-bottom: 1px solid var(--dark1);
+      background: var(--dark2);
+    }
+    .top__row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .top__title { margin: 0; font-size: 18px; font-weight: 800; }
+    .top__title b { color: var(--lime); }
+    .top__sub { margin: 0; color: var(--gray); font-size: 13px; }
+    .top__keys { margin-left: auto; color: var(--gray); font-size: 13px; }
+    .kbd {
+      display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--gray);
+      border-radius: 4px; text-align: center; font-size: 12px; line-height: 20px; color: var(--white);
+    }
+    .flow-tabs {
+      display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: thin;
+    }
+    .flow-tab {
+      flex: none; display: flex; align-items: center; gap: 6px;
+      min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px 10px 0 0;
+      background: var(--dark1); color: var(--gray); font-weight: 600; font-size: 14px; white-space: nowrap;
+    }
+    .flow-tab:hover { color: var(--white); }
+    .flow-tab[aria-selected="true"] { background: var(--lime); color: var(--dark2); }
+    .flow-tab__no {
+      display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+      background: var(--dark2); color: var(--white); font-size: 12px;
+    }
+    .flow-tab[aria-selected="true"] .flow-tab__no { background: var(--dark2); color: var(--lime); }
+    .flow-tab__tag { font-size: 11px; font-weight: 700; }
+
+    /* 3단 */
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr) 300px;
+      min-height: 0;
+    }
+
+    /* 왼쪽: 단계 목록 */
+    .step-list {
+      background: var(--dark1);
+      padding: 16px 12px;
+      overflow-y: auto;
+      max-height: calc(100vh - 106px);
+    }
+    .step-list__head { padding: 0 6px; }
+    .step-list__name { margin: 0; font-size: 16px; font-weight: 800; }
+    .step-list__desc { margin: 2px 0 0; color: var(--gray); font-size: 13px; line-height: 1.5; }
+    .progress { margin: 12px 6px 4px; }
+    .progress__bar { height: 6px; border-radius: 3px; background: var(--dark2); overflow: hidden; }
+    .progress__fill { height: 100%; width: 0; background: var(--lime); transition: width .25s ease; }
+    .progress__text { margin-top: 4px; color: var(--gray); font-size: 12px; }
+    .steps { list-style: none; margin: 8px 0 0; padding: 0; }
+    .step {
+      width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
+      min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent;
+      color: var(--gray); font-size: 14px; line-height: 1.35;
+    }
+    .step:hover { background: var(--dark2); color: var(--white); }
+    .step[aria-current="step"] { background: var(--dark2); color: var(--white); font-weight: 700; }
+    .step__mark {
+      flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+      border: 1px solid var(--gray); font-size: 12px; color: var(--white);
+    }
+    .step.is-visited .step__mark { background: var(--lime); border-color: var(--lime); color: var(--dark2); }
+    .step[aria-current="step"] .step__mark { border: 2px solid var(--lime); }
+    .step__screen { display: block; font-size: 11px; color: var(--gray); font-weight: 400; }
+
+    /* 가운데: 휴대폰 틀 */
+    .stage {
+      display: flex; align-items: center; justify-content: center; gap: 16px;
+      padding: 16px; min-width: 0;
+    }
+    .phone {
+      position: relative;
+      padding: 8px;
+      border-radius: 34px;
+      background: var(--dark1);
+      border: 1px solid var(--gray);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      flex: none;
+    }
+    .phone__screen {
+      height: min(calc(100vh - 158px), 884px); aspect-ratio: 390 / 940;
+      border-radius: 26px; overflow: hidden; background: var(--white);
+    }
+    .phone__screen img { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--white); }
+    .nav-btn {
+      flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--gray);
+      background: var(--dark1); font-size: 20px; line-height: 1;
+    }
+    .nav-btn:hover { background: var(--lime); color: var(--dark2); border-color: var(--lime); }
+    .nav-btn[disabled] { opacity: .35; cursor: default; background: var(--dark1); color: var(--white); border-color: var(--gray); }
+
+    /* 오른쪽: 나레이션 */
+    .narration {
+      background: var(--dark1);
+      padding: 20px 20px 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 106px);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .n__count { color: var(--gray); font-size: 13px; }
+    .n__count b { color: var(--lime); font-size: 22px; font-weight: 800; margin-right: 2px; }
+    .n__title { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 800; }
+    .n__tags { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tag {
+      display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--gray); color: var(--white);
+    }
+    .tag--next { background: var(--lime); border-color: var(--lime); color: var(--dark2); }
+    .box { border-radius: var(--radius); padding: 12px 14px; background: var(--dark2); }
+    .box__label { margin: 0 0 4px; color: var(--lime); font-size: 12px; font-weight: 700; }
+    .box__text { margin: 0; }
+    .n__narration { margin: 0; font-size: 16px; line-height: 1.75; }
+    .n__note { margin: 0; color: var(--gray); font-size: 13px; line-height: 1.6; }
+    .n__path { margin: 0; color: var(--gray); font-size: 12px; line-height: 1.6; }
+    .n__nav { margin-top: auto; display: flex; gap: 8px; }
+    .n__nav button {
+      flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid var(--gray); background: transparent;
+      font-weight: 700;
+    }
+    .n__nav .is-main { background: var(--lime); border-color: var(--lime); color: var(--dark2); }
+    .n__nav button[disabled] { opacity: .35; cursor: default; }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+      clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+
+    /* 태블릿: 2단 (휴대폰 틀 + 나레이션), 단계 목록은 위 가로 줄 */
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto 1fr; }
+      .step-list { grid-column: 1 / -1; max-height: none; padding: 10px 12px; }
+      .step-list__desc, .progress__text { display: none; }
+      .steps { display: flex; gap: 6px; overflow-x: auto; }
+      .steps li { flex: none; }
+      .step { width: auto; }
+      .step__screen { display: none; }
+      .layout { flex: none; }
+      .phone__screen { height: min(calc(100vh - 290px), 760px); min-height: 420px; }
+      .narration { max-height: none; }
+    }
+    /* 휴대폰: 1단, 단계 목록은 접힘 */
+    @media (max-width: 767px) {
+      .top__keys { display: none; }
+      .layout { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+      .step-list.is-folded .steps, .step-list.is-folded .progress { display: none; }
+      .fold-btn { display: inline-flex !important; }
+      .stage { padding: 12px 8px; gap: 8px; }
+      .phone__screen { height: auto; min-height: 0; width: min(calc(100vw - 140px), 340px); }
+      .nav-btn { width: 44px; height: 44px; }
+    }
+    .fold-btn {
+      display: none; align-items: center; min-height: 44px; margin-top: 6px; padding: 0 12px;
+      border: 1px solid var(--gray); border-radius: 10px; background: transparent; font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top__row">
+      <h1 class="top__title"><b>밀프렙 완주 챌린지</b> 사용자 흐름</h1>
+      <p class="top__sub">한 판을 짜고, 매일 한 번 눌러 먹음을 남기고, 판 끝에 돌아보며 다음 판을 이어 가요</p>
+      <p class="top__sub top__keys"><span class="kbd">←</span> <span class="kbd">→</span> 앞뒤 단계 ·
+        <span class="kbd">1</span> ~ <span class="kbd">6</span> 흐름 바꾸기</p>
+    </div>
+    <nav class="flow-tabs" role="tablist" aria-label="사용자 흐름 고르기" id="flowTabs"></nav>
+  </header>
+
+  <div class="layout">
+    <aside class="step-list" id="stepList" aria-label="이 흐름의 단계 목록">
+      <div class="step-list__head">
+        <h2 class="step-list__name" id="flowName"></h2>
+        <p class="step-list__desc" id="flowDesc"></p>
+        <button type="button" class="fold-btn" id="foldBtn" aria-expanded="false">단계 목록 펼치기</button>
+      </div>
+      <div class="progress" aria-hidden="true">
+        <div class="progress__bar"><div class="progress__fill" id="progressFill"></div></div>
+        <div class="progress__text" id="progressText"></div>
+      </div>
+      <ol class="steps" id="steps"></ol>
+    </aside>
+
+    <main class="stage" id="stage">
+      <button type="button" class="nav-btn" id="prevArrow" aria-label="앞 단계">‹</button>
+      <div class="phone">
+        <div class="phone__screen"><img id="shot" src="" alt=""></div>
+      </div>
+      <button type="button" class="nav-btn" id="nextArrow" aria-label="다음 단계">›</button>
+    </main>
+
+    <aside class="narration" aria-label="설명">
+      <div class="n__count" id="count"></div>
+      <h2 class="n__title" id="title"></h2>
+      <div class="n__tags" id="tags"></div>
+      <div class="box">
+        <p class="box__label">사용자가 하는 일</p>
+        <p class="box__text" id="action"></p>
+      </div>
+      <p class="n__narration" id="narration" aria-live="polite"></p>
+      <p class="n__note" id="note"></p>
+      <p class="n__path" id="path"></p>
+      <div class="n__nav">
+        <button type="button" id="prevBtn">← 앞으로</button>
+        <button type="button" class="is-main" id="nextBtn">다음 →</button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    /*
+     * 흐름 데이터
+     * - 화면 사이 이동은 prototype/테스트결과.md 4장 "화면간 연결성" 66건과 uiux.md 3장에서 가져옴
+     * - 캡처는 http://127.0.0.1:8765/ 프로토타입을 390 x 844로 실제로 열어 찍은 것 (screenshots/raw 원본)
+     * - next: 'v11' = 다음 버전(v1.1) 화면, 'cond' = 먼저 확인할 조건을 통과해야 첫 출시에 들어가는 화면
+     */
+    const flows = [
+      {
+        name: '첫 판 짜기',
+        desc: '처음 온 사람이 가입 벽 없이 한 판을 짜고, 통을 담아 기록하기까지',
+        path: '01 첫 화면 → 02 먹을 날 → 03 통 수 → 04 가입 안내(↔ 05 처리방침) → 08 만든 통 기록(↔ 09 내 메뉴) → 10 오늘',
+        steps: [
+          { image: '01-첫화면.png', screen: '01', title: '첫 화면',
+            action: '"첫 판 둘러보기"를 누름',
+            narration: '처음 앱을 열면 무엇을 하는 곳인지 세 줄로 보여요. 가입부터 하라고 막지 않아요. "첫 판 둘러보기"를 누르면 바로 시작해요.' },
+          { image: '02-먹을날고르기.png', screen: '02', title: '먹을 날 고르기',
+            action: '약속 있는 날(14일, 15일)을 눌러 뺌',
+            narration: '이번 판에 실제로 도시락을 먹을 날을 골라요. 내일부터 일주일이 미리 골라져 있어서, 약속 있는 날만 눌러 빼면 돼요. 이틀을 빼서 5일이 남았어요.' },
+          { image: '03-통수정하기.png', screen: '03', title: '통 수 정하기',
+            action: '권하는 5통을 그대로 두고 "판 시작"을 누름',
+            narration: '몇 통 만들지 정해요. 첫 판이라 먹을 날 수만큼 5통을 먼저 권해요. 더 만들거나 덜 만들고 싶으면 + 와 − 를 누르면 돼요.' },
+          { image: '04-가입안내.png', screen: '04', title: '가입 안내',
+            action: '만 14세 이상에 표시하고, 평소 쓰는 계정으로 가입',
+            narration: '"판 시작"을 누르면 그제서야 가입을 물어요. 판을 저장하려면 딱 한 번만 가입하면 돼요. 앞에서 고른 날과 통 수는 그대로 남아 있어요.' },
+          { image: '05-개인정보처리방침.png', screen: '05', title: '개인정보 처리방침',
+            action: '가입 안내의 "개인정보 처리방침" 글자를 누름',
+            narration: '어떤 정보를 받고, 어디에 쓰고, 언제까지 두는지 표로 보여 줘요. 가입 안내와 내 정보에서 언제든 다시 볼 수 있어요.' },
+          { image: '06-만든통기록.png', screen: '08', title: '만든 통 기록',
+            action: '요리를 마치고 실제로 담은 통 수를 적음',
+            narration: '요리를 마치고 통에 다 담았으면 실제로 만든 통 수를 적어요. 아래에는 보관할 때 지킬 것 세 줄이 함께 나와요.',
+            note: '보관 안내 글은 아직 자리만 잡아 둔 글이에요. 공식 자료를 확인한 뒤 채워요.' },
+          { image: '07-내메뉴이름적기.png', screen: '09', title: '내 메뉴 이름 적기',
+            action: '1번 통을 누르고 "제육볶음"을 적어 저장',
+            narration: '통마다 메뉴 이름을 붙일 수 있어요. 안 붙여도 괜찮아요. 목록에 없는 메뉴는 20자까지 직접 적어요. 적은 이름은 5통에 한꺼번에 붙였어요.' },
+          { image: '08-오늘-첫날.png', screen: '10', title: '오늘 (첫날 아침)',
+            action: '"다 담았어요"를 누르고, 다음 날 아침 앱을 엶',
+            narration: '첫날 아침에는 오늘 먹을 1번째 통과 큰 "먹음" 버튼이 보여요. 이제 매일 한 번만 누르면 돼요.',
+            note: '날이 지나는 것은 프로토타입 안의 오늘 날짜를 바꿔 보여 줬어요.' }
+        ]
+      },
+      {
+        name: '매일 먹음 남기기',
+        desc: '하루 한 번, 10초 안에 오늘 먹은 통을 남기는 흐름',
+        path: '10 오늘 → "먹음" → 10 (되돌리기 띠) / 10 → 14 보관 안내 / 10 → 13 이번 판',
+        steps: [
+          { image: '09-오늘.png', screen: '10', title: '오늘',
+            action: '아침에 앱을 엶',
+            narration: '판 넷째 날 아침이에요. 열자마자 오늘 먹을 4번째 통과 큰 "먹음" 버튼이 바로 보여요. 위 카드에는 5통 중 3통을 먹었다는 숫자가 있어요.' },
+          { image: '10-오늘-먹음누름.png', screen: '10', title: '먹음 누른 뒤',
+            action: '"먹음"을 한 번 누름',
+            narration: '"먹음"을 한 번 누르면 끝. 숫자가 4통, 80%로 바로 올라가요. 잘못 눌렀다면 아래 띠의 "되돌리기"를 5초 안에 누르면 돼요. 10초면 충분해요.' },
+          { image: '11-보관안내다시보기.png', screen: '14', title: '보관 안내 다시 보기',
+            action: '오늘 화면의 "보관 안내 다시 보기"를 누름',
+            narration: '통을 꺼내기 전에 보관 방법이 헷갈리면 여기를 봐요. 공통 보관 안내와 메뉴별 보관 방법이 모여 있어요. 확인되지 않은 메뉴는 "확인 안 됨"이라고 솔직하게 알려요.',
+            note: '보관 안내 글은 아직 자리만 잡아 둔 글이에요. 공식 자료를 확인한 뒤 채워요.' },
+          { image: '12-이번판.png', screen: '13', title: '이번 판',
+            action: '아래 "이번 판"을 누름',
+            narration: '이번 판의 통 5개가 날짜와 함께 줄지어 보여요. 잘못 남긴 통은 그 줄을 눌러 고칠 수 있고, 만든 통 수도 여기서 고쳐요.' },
+          { image: '13-오늘-인터넷끊김.png', screen: '10', title: '인터넷이 끊겼을 때',
+            action: '지하철처럼 인터넷이 안 되는 곳에서 "먹음"을 누름',
+            narration: '인터넷이 끊겨도 먹음은 바로 남아요. 아직 보내지 못한 체크가 있으면 위쪽에 작게 알려 주고, 다시 연결되면 저절로 보내요.' }
+        ]
+      },
+      {
+        name: '못 먹음 · 통 추가',
+        desc: '못 먹은 날과 생각보다 많이 만든 날도 정확히 세는 흐름',
+        path: '10 오늘 → "못 먹음" → 11 아래 창 → 10 / 10 "먹음"(모두 체크함) → 12 → 10',
+        steps: [
+          { image: '14-못먹음고르기.png', screen: '11', title: '못 먹음 고르기',
+            action: '오늘 화면에서 "못 먹음"을 누름',
+            narration: '오늘 못 먹었다면 "못 먹음"을 눌러요. 아래에서 창이 올라와 "못 먹었어요"와 "상해서 버렸어요" 중 하나를 골라요. 잘못 열었으면 "닫기"로 그냥 닫혀요.' },
+          { image: '15-오늘-못먹음남김.png', screen: '10', title: '못 먹음 남긴 뒤',
+            action: '"못 먹었어요"를 고름',
+            narration: '못 먹은 통도 숨기지 않고 숫자에 남아요. 먹음 3, 못 먹음 1, 남은 통 1. 이 기록이 판 끝에 나에게 맞는 양을 찾는 재료가 돼요.' },
+          { image: '16-통더만들었나요.png', screen: '12', title: '통을 더 만들었나요',
+            action: '5통을 모두 남긴 뒤 또 "먹음"을 누름',
+            narration: '모든 통을 이미 남겼는데 또 "먹음"을 누르면, 통을 더 만들었는지 물어요. 생각보다 많이 만든 날도 정확히 셀 수 있어요.' },
+          { image: '17-통더만들었나요-통수고침.png', screen: '12', title: '통 수 고치기',
+            action: '"더 만들었어요"를 누르고 + 로 통 수를 늘림',
+            narration: '더 만든 만큼 + 를 눌러 늘리고 "고치기"를 누르면 오늘 화면으로 돌아가요. 이미 남긴 통보다 적게는 줄일 수 없어요.' }
+        ]
+      },
+      {
+        name: '판 끝 돌아보기와 다음 판',
+        desc: '판이 끝나면 세 단계로 돌아보고, 나만의 기준으로 다음 판을 이어 가는 흐름',
+        path: '15 빈칸 메우기 → 16 까닭과 양 → 17 판 결과 → 18 다음 판 날짜 → 17 → 19 알림 동의 → 10 → 02 → 03',
+        steps: [
+          { image: '18-빈칸메우기.png', screen: '15', title: '빈칸 메우기 (돌아보기 1단계)',
+            action: '판이 끝난 다음 날 앱을 열고, 체크 못 한 통을 채움',
+            narration: '마지막 먹을 날이 지나면 앱을 열 때 돌아보기가 시작돼요. 1단계는 체크 못 한 통만 채우는 것. 기억나는 대로 고르면 되고, "모두 먹음"이나 "지금은 넘어갈게요"로 빨리 지나가도 돼요.' },
+          { image: '19-까닭과양.png', screen: '16', title: '까닭과 양 (돌아보기 2단계)',
+            action: '못 먹은 통의 까닭으로 "양이 많아 남음"을 고름',
+            narration: '못 먹은 통이 왜 남았는지, 양은 어땠는지 한 화면에서 한 번만 답해요. 답하기 싫으면 넘어가도 돼요.' },
+          { image: '20-판결과.png', screen: '17', title: '판 결과 (돌아보기 3단계)',
+            action: '결과와 나만의 기준을 확인',
+            narration: '5통 중 4통, 80%를 먹었어요. 남은 까닭이 "양이 많아서"였으니 다음 판은 4통이 나에게 맞는다는 "나만의 기준"을 보여 줘요.' },
+          { image: '21-다음판날짜.png', screen: '18', title: '다음 판 날짜',
+            action: '"바꾸기"를 눌러 다음 판까지 쉴 날을 정함',
+            narration: '다음 판을 언제 시작할지 정해요. 기본은 7일 뒤이고 1일부터 60일까지 고를 수 있어요. 날짜가 바로 계산돼 보여요.' },
+          { image: '22-알림동의.png', screen: '19', title: '알림 동의',
+            action: '판 결과에서 "확인"을 누르고 "받을래요"를 고름',
+            narration: '예정일 하루 전에 알려 드릴지 딱 한 번만 물어요. 싫으면 "안 받을래요". 나중에 내 정보에서 언제든 바꿀 수 있어요.' },
+          { image: '23-오늘-쉬는중.png', screen: '10', title: '판 사이 쉬는 날',
+            action: '오늘 화면으로 돌아옴',
+            narration: '판과 판 사이에는 오늘 화면에 다음 판 날짜와 "새 판 시작"이 보여요. 쉬는 동안에도 기록은 그대로 남아 있어요.' },
+          { image: '24-통수정하기-다음판.png', screen: '03', title: '다음 판 통 수',
+            action: '"새 판 시작" → 먹을 날을 고르고 "다음"을 누름',
+            narration: '다시 판을 짜면 통 수에 4통이 미리 채워져 있어요. 지난 판에서 배운 나만의 기준이 다음 판을 도와요. 이렇게 한 바퀴가 이어져요.' }
+        ]
+      },
+      {
+        name: '돌아보기 · 내 정보 · 탈퇴',
+        desc: '지난 판을 다시 보고, 내 정보를 관리하고, 떠날 때도 깔끔하게',
+        path: '20 돌아보기 → 17 판 결과(보기만) / 21 내 정보 → 22 탈퇴 확인 → 01 첫 화면',
+        steps: [
+          { image: '25-돌아보기.png', screen: '20', title: '돌아보기',
+            action: '아래 "돌아보기"를 누름',
+            narration: '지난 판 결과, 나만의 기준, 다음 판 예정일을 한곳에서 봐요.' },
+          { image: '26-판결과-다시보기.png', screen: '17', title: '지난 판 결과 보기',
+            action: '지난 판 카드를 누름',
+            narration: '그 판의 결과 화면을 다시 볼 수 있어요. 이때는 보기만 하고 바꾸지는 않아요. "확인"을 누르면 돌아보기로 돌아가요.' },
+          { image: '27-내정보.png', screen: '21', title: '내 정보',
+            action: '아래 "내 정보"를 누름',
+            narration: '어떤 계정으로 가입했는지, 예정일 알림 켜고 끄기, 개인정보 처리방침, 탈퇴하기를 한곳에 모았어요.' },
+          { image: '28-탈퇴확인.png', screen: '22', title: '탈퇴 확인',
+            action: '"탈퇴하기"를 누름',
+            narration: '무엇이 지워지는지 먼저 보여 주고, 되돌릴 수 없다는 것도 분명히 알려요. 빨간색은 이 화면에서만 써요. 마음이 바뀌면 "그만두기"를 누르면 돼요.' },
+          { image: '29-탈퇴확인-끝남.png', screen: '22', title: '탈퇴 끝',
+            action: '빨간 "탈퇴하기"를 한 번 더 누름',
+            narration: '기록을 모두 지우고 "탈퇴가 끝났어요"를 보여 준 뒤 첫 화면으로 돌아가요.' }
+        ]
+      },
+      {
+        name: '다음 버전 미리 보기',
+        tag: '다음 버전',
+        desc: '첫 출시 뒤에 더할 화면. 지금 화면에서는 들어가는 길이 없어 주소로 열어 봤어요',
+        path: '06 레시피 고르기 ↔ 07 레시피 보관 방법 (조건 통과 때) · 23 맛 바꾸기 · 24 반 챌린지',
+        steps: [
+          { image: '30-레시피고르기.png', screen: '06', title: '레시피 고르기', next: 'cond',
+            action: '이번 판에 만들 메뉴를 목록에서 고름',
+            narration: '만들 메뉴를 레시피 목록에서 골라요. 보관 방법이 공식 자료로 확인된 메뉴인지 표시가 붙어 있어요. 고르기 싫으면 "건너뛰기".' },
+          { image: '31-레시피보관방법.png', screen: '07', title: '레시피 보관 방법', next: 'cond',
+            action: '레시피의 "보관 방법 보기"를 누름',
+            narration: '그 메뉴를 냉장, 냉동으로 어떻게 두는지 봐요. "이 레시피 고르기"로 바로 고를 수 있어요.',
+            note: '보관 방법 글은 아직 자리만 잡아 둔 글이에요. 공식 자료를 확인한 뒤 채워요.' },
+          { image: '32-맛바꾸기.png', screen: '23', title: '맛 바꾸기', next: 'v11',
+            action: '남은 통이 질렸을 때 맛 바꾸는 법을 봄',
+            narration: '같은 재료로 다른 한 끼를 만드는 법을 알려 줘요. 질린 통, 얼린 통에 맞는 방법이 따로 있어요. "바꿔 먹었어요"를 누르면 먹음으로 남아요.' },
+          { image: '33-반챌린지.png', screen: '24', title: '반 챌린지', next: 'v11',
+            action: '반 대화방에서 받은 초대로 들어와 "참여"를 누름',
+            narration: '같은 반 사람들과 함께 완주에 도전해요. 몇 명이 체크 중인지만 보이고, 이름이나 순위는 보이지 않아요.' }
+        ]
+      }
+    ];
+
+    const NEXT_LABEL = {
+      v11: '다음 버전 (v1.1)',
+      cond: '다음 버전 · 조건 통과 때 첫 출시'
+    };
+
+    const $ = id => document.getElementById(id);
+    const preloaded = {};
+    const state = { flow: 0, step: 0, visited: flows.map(f => f.steps.map(() => false)) };
+
+    function buildTabs() {
+      const nav = $('flowTabs');
+      nav.innerHTML = '';
+      flows.forEach((f, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'flow-tab';
+        b.setAttribute('role', 'tab');
+        b.dataset.flow = i;
+        b.id = 'tab-' + i;
+        b.innerHTML = '<span class="flow-tab__no">' + (i + 1) + '</span>' + f.name +
+          '<span class="flow-tab__tag">' + f.steps.length + '단계</span>';
+        b.addEventListener('click', () => go(i, 0));
+        nav.appendChild(b);
+      });
+    }
+
+    function buildSteps() {
+      const f = flows[state.flow];
+      const ol = $('steps');
+      ol.innerHTML = '';
+      f.steps.forEach((s, i) => {
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'step';
+        b.dataset.step = i;
+        b.innerHTML = '<span class="step__mark" aria-hidden="true">' + (i + 1) + '</span>' +
+          '<span><span class="step__screen">화면 ' + s.screen + '</span>' + s.title + '</span>';
+        b.addEventListener('click', () => go(state.flow, i));
+        li.appendChild(b);
+        ol.appendChild(li);
+      });
+      $('flowName').textContent = (state.flow + 1) + '. ' + f.name;
+      $('flowDesc').textContent = f.desc;
+    }
+
+    function render() {
+      const f = flows[state.flow];
+      const s = f.steps[state.step];
+      state.visited[state.flow][state.step] = true;
+
+      document.querySelectorAll('.flow-tab').forEach((t, i) => {
+        t.setAttribute('aria-selected', i === state.flow ? 'true' : 'false');
+        t.tabIndex = i === state.flow ? 0 : -1;
+      });
+      document.querySelectorAll('.step').forEach((b, i) => {
+        const v = state.visited[state.flow][i];
+        b.classList.toggle('is-visited', v);
+        b.querySelector('.step__mark').textContent = v && i !== state.step ? '✓' : String(i + 1);
+        if (i === state.step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+        b.setAttribute('aria-label', (i + 1) + '단계 화면 ' + f.steps[i].screen + ' ' + f.steps[i].title + (v ? ', 본 단계' : ''));
+      });
+      const curTab = document.querySelector('.flow-tab[aria-selected="true"]');
+      if (curTab) curTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const cur = document.querySelector('.step[aria-current="step"]');
+      if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+      const seen = state.visited[state.flow].filter(Boolean).length;
+      $('progressFill').style.width = (seen / f.steps.length * 100) + '%';
+      $('progressText').textContent = '본 단계 ' + seen + ' / ' + f.steps.length;
+
+      const img = $('shot');
+      img.src = 'screenshots/' + s.image;
+      img.alt = '화면 ' + s.screen + ' ' + s.title + ' 캡처';
+
+      $('count').innerHTML = '<b>' + (state.step + 1) + '</b> / ' + f.steps.length + '단계 · ' + f.name;
+      $('title').textContent = s.title;
+      const tags = ['<span class="tag">화면 ' + s.screen + '</span>'];
+      if (s.next) tags.push('<span class="tag tag--next">' + NEXT_LABEL[s.next] + '</span>');
+      $('tags').innerHTML = tags.join('');
+      $('action').textContent = s.action;
+      $('narration').textContent = s.narration;
+      $('note').textContent = s.note || '';
+      $('note').hidden = !s.note;
+      $('path').textContent = '흐름 길: ' + f.path;
+
+      const first = state.flow === 0 && state.step === 0;
+      const last = state.flow === flows.length - 1 && state.step === f.steps.length - 1;
+      $('prevBtn').disabled = first; $('prevArrow').disabled = first;
+      $('nextBtn').disabled = last; $('nextArrow').disabled = last;
+      $('nextBtn').textContent = state.step === f.steps.length - 1 && !last ? '다음 흐름 →' : '다음 →';
+
+      // 다음 그림 미리 받기
+      const n = f.steps[state.step + 1] || (flows[state.flow + 1] && flows[state.flow + 1].steps[0]);
+      if (n && !preloaded[n.image]) { const p = new Image(); p.src = 'screenshots/' + n.image; preloaded[n.image] = p; }
+      if (location.hash !== '#' + (state.flow + 1) + '-' + (state.step + 1)) {
+        history.replaceState(null, '', '#' + (state.flow + 1) + '-' + (state.step + 1));
+      }
+    }
+
+    function go(flow, step) {
+      const changed = flow !== state.flow;
+      state.flow = flow;
+      state.step = step;
+      if (changed) buildSteps();
+      render();
+    }
+
+    function next() {
+      const f = flows[state.flow];
+      if (state.step < f.steps.length - 1) go(state.flow, state.step + 1);
+      else if (state.flow < flows.length - 1) go(state.flow + 1, 0);
+    }
+    function prev() {
+      if (state.step > 0) go(state.flow, state.step - 1);
+      else if (state.flow > 0) go(state.flow - 1, flows[state.flow - 1].steps.length - 1);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+      else if (/^[1-9]$/.test(e.key) && Number(e.key) <= flows.length) { go(Number(e.key) - 1, 0); }
+    });
+    $('nextBtn').addEventListener('click', next);
+    $('prevBtn').addEventListener('click', prev);
+    $('nextArrow').addEventListener('click', next);
+    $('prevArrow').addEventListener('click', prev);
+    $('foldBtn').addEventListener('click', () => {
+      const list = $('stepList');
+      const folded = list.classList.toggle('is-folded');
+      $('foldBtn').setAttribute('aria-expanded', folded ? 'false' : 'true');
+      $('foldBtn').textContent = folded ? '단계 목록 펼치기' : '단계 목록 접기';
+    });
+    const mobileMq = window.matchMedia('(max-width: 767px)');
+    const applyFold = () => {
+      $('stepList').classList.toggle('is-folded', mobileMq.matches);
+      $('foldBtn').setAttribute('aria-expanded', mobileMq.matches ? 'false' : 'true');
+      $('foldBtn').textContent = mobileMq.matches ? '단계 목록 펼치기' : '단계 목록 접기';
+    };
+    applyFold();
+    mobileMq.addEventListener('change', applyFold);
+
+    // 휴대폰 폭에서 그림을 옆으로 밀어 넘기기
+    let touchX = null;
+    $('stage').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; }, { passive: true });
+    $('stage').addEventListener('touchend', e => {
+      if (touchX === null) return;
+      const dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 50) (dx < 0 ? next : prev)();
+      touchX = null;
+    });
+
+    // 시작 위치: 주소 끝 #흐름-단계 (예: #2-1)
+    buildTabs();
+    const m = /^#(\d+)-(\d+)$/.exec(location.hash);
+    let f0 = 0, s0 = 0;
+    if (m) {
+      const fi = Number(m[1]) - 1, si = Number(m[2]) - 1;
+      if (flows[fi] && flows[fi].steps[si]) { f0 = fi; s0 = si; }
+    }
+    state.flow = f0; state.step = s0;
+    buildSteps();
+    render();
+  </script>
+</body>
+</html>

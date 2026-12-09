@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>내 메뉴 이름 적기 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .field-help { align-items: flex-start; }
+    .field-help .icon { width: 18px; height: 18px; margin-top: 2px; }
+    .field-help p + p { margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <!-- 뒤 화면(08 만든 통 기록)을 흐리게 보여 줌. 누를 수 없음 -->
+  <div inert aria-hidden="true">
+    <main class="page stack-xxl">
+      <section class="stack-s" style="padding-top:var(--spacing-s)">
+        <p class="t-body2 t-sub" id="bgLine">이번 판</p>
+        <h1 class="t-h1">다 담았나요?</h1>
+        <p class="t-body1">만든 통 수를 적어 주세요.</p>
+      </section>
+      <p class="t-center"><span class="t-num-l" id="bgNum">5</span> <span class="t-h2">통</span></p>
+    </main>
+    <div class="bottom-cta"><span class="btn btn-primary">다 담았어요</span></div>
+  </div>
+
+  <dialog class="sheet" id="sheet-mine" aria-labelledby="sheet-mine-title">
+    <form id="menuForm" onsubmit="return false" novalidate>
+      <h2 class="sheet__title" id="sheet-mine-title"><label for="menuName">내 메뉴 이름</label></h2>
+      <div class="field" id="menuField">
+        <input id="menuName" name="menuName" maxlength="21" aria-describedby="menuHelp menuErr" autocomplete="off" enterkeyhint="done">
+        <span class="field-count" id="menuCount" aria-hidden="true">0/20</span>
+      </div>
+      <!-- 건강 정보 안내: 늘 보임, 지우거나 접을 수 없음 (PRD 8.8 R4, NFR-S1) -->
+      <div class="field-help" id="menuHelp">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        <div>
+          <p>질환·알레르기 같은 건강 정보는 적지 않아요.</p>
+          <p>나만 보는 이름이에요.</p>
+          <p>보관 방법은 "확인 안 됨"으로 보여요.</p>
+        </div>
+      </div>
+      <p class="error-text" id="menuErr" role="alert"></p>
+      <div class="sheet__actions">
+        <button type="submit" class="btn btn-primary" id="saveBtn">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var pd = MP.getPageData() || {};
+      var from = pd.from || '08';
+      var plan = MP.getPlan();
+      if (plan) {
+        document.getElementById('bgLine').textContent = '이번 판 · 먹을 날 ' + plan.먹을날.length + '일';
+        var st = MP.store.get(MP.KEYS.formPrefix + '08');
+        document.getElementById('bgNum').textContent = st ? st.n : plan.통수;
+      }
+      var sheet = document.getElementById('sheet-mine');
+      var input = document.getElementById('menuName');
+      var field = document.getElementById('menuField');
+      var err = document.getElementById('menuErr');
+      var MAX = MP.LIMITS.MENU_MAX;
+
+      MP.openSheet(sheet);
+      MP.restoreFormData('menuForm');
+      input.focus();
+
+      function showErr(msg) {
+        field.classList.add('is-error'); input.setAttribute('aria-invalid', 'true');
+        err.innerHTML = MP.icon('alert') + '<span>' + MP.esc(msg) + '</span>'; MP.shake(field);
+      }
+      function clearErr() { field.classList.remove('is-error'); input.removeAttribute('aria-invalid'); err.innerHTML = ''; }
+      function count() { document.getElementById('menuCount').textContent = Math.min(input.value.length, MAX) + '/' + MAX; }
+      count();
+      input.addEventListener('input', function () {
+        // 21자째: 더 써지지 않고 빨강 글자 (uiux 4-9)
+        if (input.value.length > MAX) { input.value = input.value.slice(0, MAX); showErr(MAX + '자까지 적을 수 있어요'); }
+        else if (err.textContent) clearErr();
+        count(); MP.saveFormData('menuForm');
+      });
+      document.getElementById('menuForm').addEventListener('submit', function () {
+        var r = MP.addMyMenu(input.value);
+        if (!r.ok) { showErr(r.error); input.focus(); return; }
+        clearErr(); MP.clearFormData('menuForm');
+        MP.closeSheet(sheet, 'saved');
+        MP.navigateTo(from, { newMenu: r.name, box: pd.box || null }, { dir: 'fade' });
+      });
+      // 저장하지 않고 닫으면(밖 누르기 · Esc · 아래로 밀기) 온 화면으로 돌아감
+      sheet.addEventListener('mp:sheet-close', function (e) {
+        if (e.detail && e.detail.value === 'saved') return;
+        MP.clearPageData();
+        MP.navigateTo(from, null, { dir: 'fade' });
+      });
+    });
+  </script>
+</body>
+</html>

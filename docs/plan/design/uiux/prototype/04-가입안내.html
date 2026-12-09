@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>가입 안내 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    /* 뒤 화면(03 통 수 정하기)을 흐리게 보여 줌. 누를 수 없음 (inert) */
+    .behind-num { text-align: center; }
+    .behind-num .t-num-l { display: inline-block; }
+    .login-msg { margin-bottom: var(--spacing-m); }
+    .sheet .check-row { margin: var(--spacing-l) 0; }
+    .sheet .card-info { margin-top: var(--spacing-s); }
+    .policy-link { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+    .policy-link .icon { width: 16px; height: 16px; }
+  </style>
+</head>
+<body>
+  <div inert aria-hidden="true">
+    <app-header back="02" step="2 / 2"></app-header>
+    <main class="page stack-xxl">
+      <h1 class="t-h1">몇 통 만들까요?</h1>
+      <div class="card-info t-body1" id="bgGuide"></div>
+      <p class="behind-num"><span class="t-num-l" id="bgNum"></span> <span class="t-h2">통</span></p>
+    </main>
+    <div class="bottom-cta"><span class="btn btn-primary">판 시작</span></div>
+  </div>
+
+  <dialog class="sheet" id="sheet-join" aria-labelledby="sheet-join-title" aria-describedby="sheet-join-sub">
+    <div id="joinBody">
+      <p class="error-text login-msg" id="loginErr" role="alert"></p>
+      <h2 class="sheet__title" id="sheet-join-title">판을 저장하려면<br>한 번만 가입해 주세요</h2>
+      <p class="t-body2 t-sub" id="sheet-join-sub"></p>
+      <label class="check-row">
+        <input type="checkbox" id="age14" name="age14">
+        <span class="check-mark">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+        </span>
+        <span>만 14세 이상이에요 (필수)</span>
+      </label>
+      <div class="card-info t-body2">
+        <p><b>받는 정보: 소셜 계정 고유 번호 하나</b></p>
+        <p>이름·이메일·사진·전화번호는 받지 않아요.</p>
+      </div>
+      <a class="policy-link" href="05-개인정보처리방침.html" data-go="05">개인정보 처리방침 보기
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+      <div class="sheet__actions">
+        <button type="button" class="btn btn-primary" id="loginBtn" aria-disabled="true" aria-describedby="loginWhy">[소셜 로그인 회사]로 계속하기</button>
+        <span class="sr-only" id="loginWhy">누를 수 없음, 만 14세 이상인지 먼저 확인해 주세요</span>
+        <button type="button" class="btn btn-text is-sub" id="under14">만 14세 미만이에요</button>
+      </div>
+    </div>
+    <!-- 만 14세 미만을 누른 뒤 (uiux 4-4 상태) -->
+    <div id="under14Body" hidden>
+      <h2 class="sheet__title" tabindex="-1" id="under14Title">만 14세 미만은 가입하고 이용할 수 없어요</h2>
+      <div class="sheet__actions"><button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>
+    </div>
+  </dialog>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var draft = MP.getDraft() || {};
+      var days = (draft.먹을날 && draft.먹을날.length) ? draft.먹을날 : MP.defaultDays();
+      var guide = MP.guideCount(days.length);
+      var count = draft.통수 || guide.통수;
+      document.getElementById('bgGuide').textContent = guide.문구;
+      document.getElementById('bgNum').textContent = count;
+      document.getElementById('sheet-join-sub').textContent = '고른 먹을 날 ' + days.length + '일 · ' + count + '통은 그대로 이어져요.';
+
+      var sheet = document.getElementById('sheet-join');
+      var age = document.getElementById('age14');
+      var loginBtn = document.getElementById('loginBtn');
+      var loginErr = document.getElementById('loginErr');
+      // 시험용: 주소에 ?login=fail 이 있으면 첫 번째 누름은 로그인 실패로 보여 줌 (uiux 4-4 실패 상태)
+      var failOnce = new URLSearchParams(location.search).get('login') === 'fail';
+
+      // 이 화면은 아래 창 자체라 열면서 보여 줌 (03의 "판 시작"을 누른 결과)
+      MP.openSheet(sheet);
+
+      age.addEventListener('change', function () {
+        loginBtn.setAttribute('aria-disabled', String(!age.checked));
+        document.getElementById('loginWhy').textContent = age.checked ? '' : '누를 수 없음, 만 14세 이상인지 먼저 확인해 주세요';
+      });
+
+      loginBtn.addEventListener('click', function () {
+        if (!age.checked) { MP.announce('만 14세 이상인지 먼저 확인해 주세요'); return; }
+        if (failOnce) {
+          failOnce = false;
+          loginErr.innerHTML = MP.icon('alert') + '<span>로그인이 되지 않았어요. 고른 내용은 그대로 있어요. 다시 눌러 주세요</span>';
+          return;
+        }
+        loginBtn.classList.add('is-busy');
+        // 가입 성공 → 03의 "판 시작"을 이어서 처리 (판 시작 확인 → 08)
+        MP.saveUser({ 가입: true, 로그인회사: '[소셜 로그인 회사]', 만14세: true, 알림동의: null, 예정일알림: false, 저녁알림: false });
+        var r = MP.startPlan(days, count, guide);
+        MP.closeSheet(sheet, 'joined');
+        if (!r.ok) { MP.navigateTo('10'); return; }
+        MP.showDone('판을 시작했어요', '08');
+      });
+
+      document.getElementById('under14').addEventListener('click', function () {
+        document.getElementById('joinBody').hidden = true;
+        document.getElementById('under14Body').hidden = false;
+        document.getElementById('under14Title').focus();
+      });
+
+      // 창을 닫으면(닫기 · 밖 누르기 · Esc · 아래로 밀기) 03으로 돌아감
+      sheet.addEventListener('mp:sheet-close', function (e) {
+        if (e.detail && e.detail.value === 'joined') return;
+        MP.navigateTo('03', null, { dir: 'fade' });
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>마이페이지</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+button,input{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; display: flex; flex-direction: column">
+  <div style="flex: 1; padding: 40px 20px 12px; display: flex; flex-direction: column; gap: 16px">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">마이페이지</h1>
+    <div style="display: flex; align-items: center; gap: 14px">
+      <div style="width: 56px; height: 56px; border-radius: 28px; background: #B4E33F; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800" aria-hidden="true">밀</div>
+      <div style="flex: 1"><div style="font-size: 17px; font-weight: 800">밀프렙러</div><div style="font-size: 13px; color: #6E6E6E; margin-top: 2px">밀프렙 6주 차 · 카카오 로그인</div></div>
+      <a href="SignupInfo.dc.html" style="font-size: 13px; color: #6E6E6E; text-decoration: none; padding: 12px 0 12px 12px">편집</a>
+    </div>
+    <div style="background: #2A2A2A; color: #FFFFFF; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 12px; background: #FFFFFF; color: #2A2A2A">무료 이용 중</span>
+        <a href="Plan.dc.html" style="font-size: 13px; font-weight: 700; color: #B4E33F; text-decoration: none; padding: 6px 0">업그레이드 ›</a>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr))">
+        <div><div style="font-size: 11px; color: #B9B9B9">이번 주 소진율</div><div style="font-size: 32px; font-weight: 300; line-height: 1.2">88<span style="font-size: 14px; color: #B9B9B9">%</span></div></div>
+        <div><div style="font-size: 11px; color: #B9B9B9">누적 절약 (추정)</div><div style="font-size: 15px; font-weight: 700; line-height: 1.2; margin-top: 10px; color: #B9B9B9">유료에서 확인</div></div>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column">
+      <div style="font-size: 12px; font-weight: 700; color: #6E6E6E; padding-bottom: 4px">계산 · 알림 설정</div>
+      <a href="SignupInfo.dc.html" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #EDEDED; text-decoration: none; color: #2A2A2A; font-size: 15px"><span>외식 1끼 비용</span><span style="color: #6E6E6E; font-size: 14px">9,000원 ›</span></a>
+      <a href="SignupInfo.dc.html" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #EDEDED; text-decoration: none; color: #2A2A2A; font-size: 15px"><span>'오늘 먹을 것' 알림</span><span style="color: #6E6E6E; font-size: 14px">오전 8시 ›</span></a>
+      <a href="Register.dc.html" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #EDEDED; text-decoration: none; color: #2A2A2A; font-size: 15px"><span>보관 기한 기준</span><span style="color: #6E6E6E; font-size: 14px">냉장 3일 ›</span></a>
+    </div>
+    <div style="display: flex; flex-direction: column">
+      <div style="font-size: 12px; font-weight: 700; color: #6E6E6E; padding-bottom: 4px">계정</div>
+      <a href="Plan.dc.html" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #EDEDED; text-decoration: none; color: #2A2A2A; font-size: 15px"><span>요금제 · 구독 관리</span><span style="color: #6E6E6E">›</span></a>
+      <a href="MyPage.dc.html" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #EDEDED; text-decoration: none; color: #2A2A2A; font-size: 15px"><span>문의하기</span><span style="color: #6E6E6E">›</span></a>
+      <a href="Login.dc.html" style="padding: 12px 0; text-decoration: none; color: #6E6E6E; font-size: 14px">로그아웃</a>
+    </div>
+  </div>
+  <nav style="height: 72px; background: #FFFFFF; border-top: 1px solid #EDEDED; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 8px; box-sizing: border-box">
+    <a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10l8-6 8 6v10H4z"></path></svg>오늘</a>
+    <a href="Ingredients.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>등록</a>
+    <a href="Recap.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #6E6E6E; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M9 3v4M15 3v4"></path></svg>리캡</a>
+    <a href="MyPage.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 700; color: #2A2A2A; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>마이</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

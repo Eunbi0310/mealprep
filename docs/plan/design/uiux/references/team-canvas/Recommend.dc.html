@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>추천 메뉴</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Pretendard';font-weight:300;font-display:swap;src:url(/_blob/9928e0da80507c2cd07a02e68c0c97b9) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:400;font-display:swap;src:url(/_blob/9b2c08012ae7feddcdb3caeffe745301) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:500;font-display:swap;src:url(/_blob/5b048496d5b441b0ab2c41a885d7ba46) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:700;font-display:swap;src:url(/_blob/72a7ae76d2fee91f7e21d82c14061fd4) format('woff2')}
+@font-face{font-family:'Pretendard';font-weight:800;font-display:swap;src:url(/_blob/e784ef8a9d3c5b3a8fd428eaedfb0117) format('woff2')}
+body{margin:0;font-family:'Pretendard',sans-serif}
+a{color:#2A2A2A}a:hover{color:#000}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FFFFFF; color: #2A2A2A; padding: 44px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <a href="Ingredients.dc.html" aria-label="뒤로" style="width: 44px; height: 44px; margin-left: -10px; display: flex; align-items: center; justify-content: center; color: #2A2A2A"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></a>
+    <span style="font-size: 13px; color: #6E6E6E">2 / 3</span>
+  </div>
+  <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">이런 메뉴는 어때요?</h1>
+  <div style="display: flex; flex-wrap: wrap; gap: 6px">
+    <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+      <button onClick="{{c.remove}}" aria-label="{{c.aria}}" style="height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: #B4E33F; color: #2A2A2A; font-size: 13px; font-weight: 700">{{c.label}} ×</button>
+    </sc-for>
+    <button onClick="{{toggleAdd}}" aria-expanded="{{addOpen}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed #343434; background: #FFFFFF; color: #2A2A2A; font-size: 13px; font-weight: 700">+ 재료 추가</button>
+  </div>
+  <sc-if value="{{showAdd}}" hint-placeholder-val="{{ false }}">
+    <div style="background: #F5F5F5; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px">
+      <div style="height: 40px; border-radius: 10px; background: #FFFFFF; display: flex; align-items: center; padding: 0 12px; gap: 8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2A2A2A" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+        <input aria-label="추가할 재료 검색" value="{{q}}" onChange="{{onQ}}" placeholder="추가할 재료 검색" style="flex: 1; min-width: 0; border: 0; background: none; font-size: 14px; color: #2A2A2A; outline: none; font-family: inherit">
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{extras}}" as="x" hint-placeholder-count="5">
+          <button onClick="{{x.add}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #B9B9B9; background: #FFFFFF; color: #2A2A2A; font-size: 13px">+ {{x.label}}</button>
+        </sc-for>
+        <sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{addCustom}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px dashed #343434; background: #FFFFFF; color: #2A2A2A; font-size: 13px; font-weight: 700">+ '{{q}}' 직접 추가</button>
+        </sc-if>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{showLast}}" hint-placeholder-val="{{ true }}">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="font-size: 13px; font-weight: 800">지난주에 만든 메뉴 · 다시 만들기</div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <a href="Recipe.dc.html" style="background: #2A2A2A; color: #FFFFFF; border-radius: 14px; padding: 12px; text-decoration: none; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 11px; color: #B4E33F; font-weight: 700">소진율 100%</span><span style="font-size: 14px; font-weight: 700">닭가슴살 채소볶음</span><span style="font-size: 11px; color: #B9B9B9">2끼 · 다 먹었어요</span></a>
+      <a href="Recipe.dc.html" style="background: #2A2A2A; color: #FFFFFF; border-radius: 14px; padding: 12px; text-decoration: none; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 11px; color: #B4E33F; font-weight: 700">소진율 100%</span><span style="font-size: 14px; font-weight: 700">계란 장조림</span><span style="font-size: 11px; color: #B9B9B9">2끼 · 다 먹었어요</span></a>
+    </div>
+  </div>
+  </sc-if>
+  <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 800">고른 재료로 만들 수 있어요 <span style="font-weight: 400; color: #6E6E6E">· 상위 3개</span></span><a href="Plan.dc.html" style="font-size: 12px; font-weight: 700; text-decoration: none; display: flex; align-items: center; gap: 4px; padding: 6px 0">전체 보기 <span style="font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 8px; background: #B4E33F">유료</span></a></div>
+  <sc-for list="{{menus}}" as="m" hint-placeholder-count="3">
+    <a href="Recipe.dc.html" style="background: #F5F5F5; border-radius: 16px; padding: 12px; text-decoration: none; color: #2A2A2A; display: flex; gap: 12px; align-items: center">
+      <div style="width: 52px; height: 52px; border-radius: 12px; background: #2A2A2A; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; padding: 7px; box-sizing: border-box; flex-shrink: 0" aria-hidden="true">
+        <sc-for list="{{m.cells}}" as="cell" hint-placeholder-count="4"><i style="border-radius: 4px; background: {{cell.bg}}; border: {{cell.border}}; box-sizing: border-box"></i></sc-for>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column; gap: 3px">
+        <div style="font-size: 12px; display: flex; align-items: center; gap: 6px"><i style="width: 8px; height: 8px; border-radius: 4px; background: {{m.dot}}"></i>재료 {{m.have}}/{{m.total}} 보유</div>
+        <div style="font-size: 15px; font-weight: 800">{{m.name}}</div>
+        <div style="font-size: 12px; color: #6E6E6E">{{m.meta}}</div>
+      </div>
+    </a>
+  </sc-for>
+  <a href="Register.dc.html" style="margin-top: auto; display: block; text-align: center; background: #F5F5F5; color: #2A2A2A; text-decoration: none; font-weight: 700; font-size: 15px; padding: 16px; border-radius: 14px">원하는 메뉴가 없어요 · 직접 입력</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: ['돼지고기', '양파', '대파', '계란'], addOpen: false, q: '' }; }
+  renderVals() {
+    const st = this.state;
+    const q = (st.q || '').trim();
+    const all = ['돼지고기', '닭가슴살', '소고기', '계란', '두부', '참치캔', '양파', '대파', '애호박', '브로콜리', '양배추', '버섯', '당근', '현미', '고구마', '김치', '감자'];
+    const M = [
+      { name: '제육볶음 + 현미밥', need: ['돼지고기', '양파', '대파', '현미', '고추장'], meta: '4끼 · 냉장 3일(예시) · 30분' },
+      { name: '돼지고기 계란 덮밥', need: ['돼지고기', '계란', '양파', '대파'], meta: '3끼 · 냉장 3일 · 25분' },
+      { name: '닭가슴살 애호박 볶음', need: ['닭가슴살', '애호박', '양파'], meta: '3끼 · 냉장 3일 · 20분' },
+      { name: '김치 두부 조림', need: ['김치', '두부', '대파'], meta: '반찬 · 냉장 · 25분' },
+      { name: '소고기 버섯 덮밥', need: ['소고기', '버섯', '양파'], meta: '3끼 · 냉장 3일 · 25분' }
+    ];
+    const menus = M.map((m) => {
+      const have = m.need.filter((x) => st.sel.includes(x)).length;
+      const ratio = have / m.need.length;
+      return { ...m, have, total: m.need.length, ratio, dot: ratio === 1 ? '#B4E33F' : '#B9B9B9',
+        cells: [0, 1, 2, 3].map((i) => i < Math.round(ratio * 4) ? { bg: '#B4E33F', border: '0' } : { bg: 'transparent', border: '1.5px dashed #B9B9B9' }) };
+    }).filter((m) => m.have > 0).sort((a, b) => b.ratio - a.ratio || b.have - a.have).slice(0, st.addOpen ? 2 : 3);
+    return {
+      chips: st.sel.map((label) => ({ label, aria: label + ' 빼기', remove: () => this.setState({ sel: st.sel.filter((x) => x !== label) }) })),
+      extras: all.filter((x) => !st.sel.includes(x) && (!q || x.includes(q))).slice(0, 6).map((label) => ({ label, add: () => this.setState({ sel: st.sel.concat([label]), q: '' }) })),
+      q: st.q, onQ: (e) => this.setState({ q: e.target.value }),
+      noMatch: !!q && !all.concat(st.sel).some((x) => x === q),
+      addCustom: () => this.setState({ sel: st.sel.concat([q]), q: '' }),
+      addOpen: st.addOpen ? 'true' : 'false', showAdd: st.addOpen,
+      toggleAdd: () => this.setState({ addOpen: !st.addOpen }),
+      showLast: !st.addOpen,
+      menus
+    };
+  }
+}
+</script>
+</body>
+</html>

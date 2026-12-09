@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>레시피 고르기 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    /* 조건부 화면 (0단계 실험 통과 때 v1.0, 기본 v1.1 첫 묶음) */
+    .recipe { display: flex; align-items: center; gap: var(--spacing-s); padding: var(--spacing-s) var(--spacing-s) var(--spacing-s) var(--spacing-l); }
+    .recipe__open { flex: 1; text-align: left; min-height: 72px; display: flex; flex-direction: column; justify-content: center;
+      align-items: flex-start; gap: var(--spacing-s); padding: var(--spacing-s) 0; }
+    .recipe__name { font-size: var(--font-size-h3); font-weight: var(--fw-bold); }
+    .recipe__pick { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
+    .pick-mark { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--c-gray-text); display: inline-flex; align-items: center; justify-content: center; }
+    .pick-mark .icon { width: 16px; height: 16px; stroke-width: 3; opacity: 0; color: var(--c-white); }
+    .recipe__pick[aria-pressed="true"] .pick-mark { background: var(--c-dark); border-color: var(--c-dark); }
+    .recipe__pick[aria-pressed="true"] .pick-mark .icon { opacity: 1; }
+    .add-mine { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 48px; font-weight: var(--fw-bold); }
+    .add-mine .icon { width: 20px; height: 20px; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="레시피 고르기" back="history" right-text="건너뛰기" right-href="08"></app-header>
+  <main id="main" role="main" class="page stack-xxl">
+    <section>
+      <h2 class="t-h2">이번 판에 만들 메뉴를 골라 주세요</h2>
+      <p class="t-body2 t-sub" style="margin-top:var(--spacing-s)">공식 자료로 보관 방법을 확인한 메뉴에 표시가 있어요</p>
+    </section>
+    <ul class="stack-m" id="list" aria-label="레시피 목록"></ul>
+    <!-- 레시피안내가 멈췄을 때 (시험: 주소 뒤 ?paused=1) -->
+    <p class="paused-note" id="paused" hidden>지금은 목록을 볼 수 없어요</p>
+    <a class="add-mine" href="09-내메뉴이름적기.html" id="addMine">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>내 메뉴 이름 적기</a>
+  </main>
+  <div class="bottom-cta">
+    <button type="button" class="btn btn-primary" id="confirmBtn">건너뛰기</button>
+  </div>
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      // 프로토타입 레시피 목록 (내용 파일 자리). 추천·순위 없음, 목록에서 고르기만 (UFR-RCP-010)
+      var RECIPES = [
+        { id: 'jeyuk', 이름: '제육볶음', 협찬: false, 확인: true },
+        { id: 'teriyaki', 이름: '데리야끼 닭다리살', 협찬: true, 확인: true },
+        { id: 'tofu', 이름: '두부조림', 협찬: false, 확인: false }
+      ];
+      var KEY = MP.KEYS.formPrefix + '06';
+      var picked = MP.store.get(KEY, []);
+      var list = document.getElementById('list');
+      var btn = document.getElementById('confirmBtn');
+      var paused = new URLSearchParams(location.search).get('paused') === '1';
+
+      if (paused) {
+        list.hidden = true;
+        document.getElementById('paused').hidden = false;
+        var a = document.getElementById('addMine');
+        a.className = 'btn btn-secondary';
+      } else {
+        list.innerHTML = RECIPES.map(function (r) {
+          var title = (r.협찬 ? '<span class="sponsor-mark">협찬 · </span>' : '') + MP.esc(r.이름);
+          var spoken = (r.협찬 ? '협찬, ' : '') + r.이름;
+          return '<li class="card-recipe recipe">' +
+            '<button type="button" class="recipe__open" data-open="' + r.id + '" aria-label="' + MP.esc(spoken) + ', ' + (r.확인 ? '보관 방법 확인됨' : '보관 방법 확인 안 됨') + ', 보관 방법 보기">' +
+            '<span class="recipe__name">' + title + '</span>' +
+            '<mp-storage-chip' + (r.확인 ? ' ok' : '') + '></mp-storage-chip></button>' +
+            '<button type="button" class="recipe__pick" data-pick="' + r.id + '" aria-label="' + MP.esc(spoken) + ' 고르기">' +
+            '<span class="pick-mark">' + MP.icon('check') + '</span></button></li>';
+        }).join('');
+      }
+
+      function render() {
+        Array.prototype.forEach.call(list.querySelectorAll('[data-pick]'), function (b) {
+          b.setAttribute('aria-pressed', String(picked.indexOf(b.dataset.pick) >= 0));
+        });
+        // 하나도 고르지 않으면 아래 버튼이 "건너뛰기"
+        btn.textContent = picked.length ? '이번 판 레시피로 정하기 · ' + picked.length + '개' : '건너뛰기';
+        MP.store.set(KEY, picked);
+      }
+
+      list.addEventListener('click', function (e) {
+        var p = e.target.closest('[data-pick]');
+        if (p) {
+          var i = picked.indexOf(p.dataset.pick);
+          if (i >= 0) picked.splice(i, 1); else picked.push(p.dataset.pick);
+          render(); return;
+        }
+        var o = e.target.closest('[data-open]');
+        if (o) { MP.navigateTo('07?r=' + o.dataset.open); }
+      });
+      document.getElementById('addMine').addEventListener('click', function (e) {
+        e.preventDefault(); MP.navigateTo('09', { from: '06' });
+      });
+
+      btn.addEventListener('click', function () {
+        var plan = MP.getPlan();
+        if (plan && picked.length) {
+          plan.레시피 = RECIPES.filter(function (r) { return picked.indexOf(r.id) >= 0; }).map(function (r) { return r.이름; });
+          MP.savePlan(plan);
+        }
+        MP.store.remove(KEY);
+        MP.navigateTo('08');
+      });
+      // 09에서 내 메뉴 이름을 저장하고 돌아옴
+      var pd = MP.getPageData();
+      if (pd && pd.newMenu) { MP.clearPageData(); MP.toast('"' + pd.newMenu + '"을 내 메뉴에 저장했어요'); }
+      render();
+    });
+  </script>
+</body>
+</html>

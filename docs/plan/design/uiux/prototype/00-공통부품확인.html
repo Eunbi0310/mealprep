@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>공통 부품 확인 - 밀프렙 완주 챌린지 프로토타입</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .demo-label { font-size: var(--font-size-caption); color: var(--color-text-secondary); font-weight: var(--fw-bold); margin-bottom: var(--spacing-s); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: var(--spacing-s); }
+    .today-card .menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
+    .today-card .btn-secondary { margin-top: var(--spacing-s); }
+    .skel-a { height: 120px; }
+    .skel-b { height: 48px; margin-top: var(--spacing-s); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="오늘" big show-date show-pending></app-header>
+
+  <main id="main" role="main" class="page stack-xxl">
+    <p class="t-body2 t-sub">공통 파일(common.css · common.js) 확인용 화면이에요. 화면 목록에는 들지 않아요.</p>
+
+    <!-- 요약 카드 + 오늘의 통 카드 (10 오늘과 같은 짜임) -->
+    <section aria-labelledby="demo-today">
+      <h2 id="demo-today" class="demo-label">요약 카드 · 오늘의 통 카드</h2>
+      <div class="stack">
+        <mp-summary-card source="plan"></mp-summary-card>
+        <section class="card today-card" aria-labelledby="today-box-title" id="todayCard">
+          <p class="t-body2 t-sub" id="today-box-title">오늘의 통 · <span data-bind="no"></span>번째 통</p>
+          <p class="t-h3 menu" data-bind="menu"></p>
+          <button type="button" class="btn btn-eat" id="eatBtn">먹음</button>
+          <button type="button" class="btn btn-secondary" id="missBtn" data-sheet-open="sheet-miss">못 먹음</button>
+        </section>
+      </div>
+    </section>
+
+    <!-- 버튼 -->
+    <section aria-labelledby="demo-btn">
+      <h2 id="demo-btn" class="demo-label">버튼</h2>
+      <div class="stack-s">
+        <button type="button" class="btn btn-primary" id="doneBtn">완료 확인 보기</button>
+        <button type="button" class="btn btn-primary" disabled aria-describedby="why-disabled">다음 (흐림)</button>
+        <p id="why-disabled" class="sr-only">누를 수 없음, 먹을 날을 하루 이상 골라 주세요</p>
+        <button type="button" class="btn btn-primary is-busy" aria-label="저장하는 중">저장</button>
+        <button type="button" class="btn btn-secondary" id="toastBtn">알림 띠(안내) 보기</button>
+        <div class="row" style="justify-content:center">
+          <button type="button" class="btn btn-text">나중에 적을게요</button>
+          <button type="button" class="btn btn-text is-sub">넘어가기</button>
+        </div>
+        <button type="button" class="btn btn-danger">탈퇴하기</button>
+      </div>
+    </section>
+
+    <!-- 수 맞추기 -->
+    <section aria-labelledby="demo-stepper">
+      <h2 id="demo-stepper" class="demo-label">수 맞추기 (1 ~ 28통)</h2>
+      <mp-stepper id="boxCount" label="만든 통 수" min="1" max="28" value="5" unit="통" range-text="1통부터 28통까지"></mp-stepper>
+    </section>
+
+    <!-- 상태 칩 -->
+    <section aria-labelledby="demo-chips">
+      <h2 id="demo-chips" class="demo-label">통 상태 칩 · 보관 확인 칩 · 보내기 대기 칩</h2>
+      <div class="chip-row">
+        <mp-status-chip status="먹음"></mp-status-chip>
+        <mp-status-chip status="못 먹음"></mp-status-chip>
+        <mp-status-chip status="상해서 버림"></mp-status-chip>
+        <mp-status-chip status="안 정함"></mp-status-chip>
+        <mp-storage-chip ok></mp-storage-chip>
+        <mp-storage-chip></mp-storage-chip>
+        <span class="pending-chip"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>보내는 중</span>
+      </div>
+    </section>
+
+    <!-- 칩 고르기 · 원형 체크 · 스위치 · 입력칸 -->
+    <section aria-labelledby="demo-input">
+      <h2 id="demo-input" class="demo-label">칩 고르기 · 원형 체크 · 스위치 · 입력칸</h2>
+      <div class="chip-group" role="group" aria-label="양은 어땠나요?" id="amountChips">
+        <button type="button" class="chip" aria-pressed="true">딱 맞음</button>
+        <button type="button" class="chip" aria-pressed="false">모자랐음</button>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="age14">
+        <span class="check-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <span>만 14세 이상이에요 (필수)</span>
+      </label>
+      <div class="switch-row">
+        <span id="sw-label">예정일 하루 전 알림</span>
+        <label class="switch">
+          <input type="checkbox" role="switch" id="notifySwitch" aria-labelledby="sw-label" checked>
+          <span class="switch__track" aria-hidden="true"></span>
+          <span class="switch__text" aria-hidden="true">켬</span>
+        </label>
+      </div>
+      <form id="menuForm" onsubmit="return false">
+        <label class="field-label" for="menuName">내 메뉴 이름</label>
+        <div class="field" id="menuField">
+          <input id="menuName" name="menuName" maxlength="20" aria-describedby="menuHelp menuErr" autocomplete="off">
+          <span class="field-count" id="menuCount" aria-hidden="true">0/20</span>
+        </div>
+        <p class="field-help" id="menuHelp">질환·알레르기 같은 건강 정보는 적지 않아요. 나만 보는 이름이에요.</p>
+        <p class="error-text" id="menuErr" role="alert"></p>
+        <button type="submit" class="btn btn-secondary" id="menuSave" style="margin-top:var(--spacing-m)">저장</button>
+      </form>
+    </section>
+
+    <!-- 카드 -->
+    <section aria-labelledby="demo-cards">
+      <h2 id="demo-cards" class="demo-label">입구 카드 · 기준 카드 · 보관 안내 카드 · 안내 카드</h2>
+      <div class="stack">
+        <a class="card-entry" href="#main">
+          <span class="card-entry__body"><span class="t-h3">요리 다 했나요?</span><br><span class="t-body2">만든 통 수를 적어 주세요</span></span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </a>
+        <div class="card-lime">
+          <p class="t-body2">나만의 기준이 정해졌어요</p>
+          <p class="t-h2">다음 판 4통</p>
+          <p class="t-body2 t-sub">양이 많아 남은 통 1개 → 4통</p>
+        </div>
+        <div class="card-storage">
+          <p class="t-h3">보관할 때 함께 봐 주세요</p>
+          <ul class="t-body2 stack-s" style="margin-top:var(--spacing-s)">
+            <li>[공통 보관 안내 1줄: 내용 파일 문구]</li>
+            <li>[공통 보관 안내 2줄: 내용 파일 문구]</li>
+          </ul>
+          <p class="source-line">출처 [자료 이름] · 자료 발행일 [ ] · 확인한 날짜 [ ]</p>
+        </div>
+        <div class="card-info t-body2">알림은 하루에 한 번까지만 보내요.</div>
+        <div class="row-list">
+          <a class="row-btn" href="#main"><span class="row-btn__label">보관 안내 다시 보기</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+          <a class="row-btn is-danger" href="#main"><span class="row-btn__label">탈퇴하기</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 뼈대 화면 · 그림 자리 -->
+    <section aria-labelledby="demo-skel">
+      <h2 id="demo-skel" class="demo-label">뼈대 화면 · 그림 자리 G2</h2>
+      <div aria-hidden="true"><div class="skeleton skel-a"></div><div class="skeleton skel-b"></div></div>
+      <div class="empty-state">
+        <img class="illust illust--small" id="g2" alt="">
+        <p class="t-body1">쉬어도 기록은 그대로 남아요.</p>
+      </div>
+    </section>
+
+    <!-- 샘플 장면 바꾸기 -->
+    <section aria-labelledby="demo-scn">
+      <h2 id="demo-scn" class="demo-label">샘플 장면 바꾸기 (지금: <span id="scnNow"></span>)</h2>
+      <div class="row-list" id="scnList"></div>
+    </section>
+  </main>
+
+  <!-- 아래 창: 11 못 먹음 고르기와 같은 짜임 -->
+  <dialog class="sheet" id="sheet-miss" aria-labelledby="sheet-miss-title">
+    <h2 class="sheet__title" id="sheet-miss-title"><span data-bind="no"></span>번째 통을 어떻게 남길까요?</h2>
+    <div class="row-list">
+      <button type="button" class="row-btn" data-miss="못 먹음">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+        <span class="row-btn__label"><span class="t-h3">못 먹었어요</span><br><span class="t-body2 t-sub">약속이 생겼거나 손이 안 갔을 때</span></span>
+      </button>
+      <button type="button" class="row-btn" data-miss="상해서 버림">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 15 15 9"/></svg>
+        <span class="row-btn__label"><span class="t-h3">상해서 버렸어요</span><br><span class="t-body2 t-sub">상태가 의심되어 버렸을 때</span></span>
+      </button>
+    </div>
+    <div class="sheet__actions"><button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>
+  </dialog>
+
+  <app-tabbar active="today"></app-tabbar>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      // 오늘의 통 카드 채우기
+      function renderToday() {
+        var b = MP.todayBox();
+        var no = b ? b.번호 : '-';
+        document.querySelectorAll('[data-bind="no"]').forEach(function (el) { el.textContent = no; });
+        document.querySelector('[data-bind="menu"]').textContent = b ? MP.menuName(b) : '모든 통을 정했어요';
+        var eat = document.getElementById('eatBtn');
+        eat.setAttribute('aria-label', b ? no + '번째 통, ' + MP.menuName(b) + ', 먹음으로 남기기' : '먹음');
+      }
+      renderToday();
+      document.addEventListener('mp:plan-change', renderToday);
+
+      // 먹음: 누르기 1번 → 칸 채움 + 알림 띠(되돌리기 5초) + 화면 읽기 알림
+      document.getElementById('eatBtn').addEventListener('click', function () {
+        var b = MP.todayBox();
+        var r = MP.eatToday();
+        if (!r.ok) { MP.toast('이 판은 모든 통을 체크했어요'); return; }
+        MP.vibrate();
+        MP.toast(b.번호 + '번째 통을 먹음으로 남겼어요', {
+          actionText: '되돌리기',
+          onAction: function () { MP.undoCheck(r.undo); MP.announce('되돌렸어요. ' + MP.speakStats()); }
+        });
+        MP.announce(MP.speakStats());
+      });
+
+      // 못 먹음 아래 창: 줄 하나 누르면 바로 남고 창이 내려감 (누르기 2번)
+      document.querySelectorAll('[data-miss]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var b = MP.todayBox(); if (!b) return;
+          var st = btn.getAttribute('data-miss');
+          var r = MP.checkBox(b.번호, st);
+          MP.closeSheet('sheet-miss');
+          MP.toast(b.번호 + '번째 통을 ' + st + '으로 남겼어요', { actionText: '되돌리기', onAction: function () { MP.undoCheck(r.undo); } });
+        });
+      });
+
+      document.getElementById('doneBtn').addEventListener('click', function () { MP.showDone('통 5개를 기록했어요'); });
+      document.getElementById('toastBtn').addEventListener('click', function () { MP.toast('판이 끝났어요. 다음 판 통 수에서 +/- 로 맞춰 주세요'); });
+
+      // 칩 하나만 고르기
+      var chips = document.querySelectorAll('#amountChips .chip');
+      chips.forEach(function (c) {
+        c.addEventListener('click', function () { chips.forEach(function (x) { x.setAttribute('aria-pressed', String(x === c)); }); });
+      });
+
+      // 스위치 켬/끔 글자
+      var sw = document.getElementById('notifySwitch');
+      sw.addEventListener('change', function () { sw.parentNode.querySelector('.switch__text').textContent = sw.checked ? '켬' : '끔'; });
+
+      // 입력칸: 글자 수, 오류, 폼 자동 저장
+      var input = document.getElementById('menuName'), field = document.getElementById('menuField'), err = document.getElementById('menuErr');
+      MP.restoreFormData('menuForm');
+      function count() { document.getElementById('menuCount').textContent = input.value.length + '/20'; }
+      count();
+      input.addEventListener('input', function () { count(); MP.saveFormData('menuForm'); });
+      document.getElementById('menuForm').addEventListener('submit', function () {
+        var r = MP.addMyMenu(input.value);
+        if (!r.ok) {
+          field.classList.add('is-error'); input.setAttribute('aria-invalid', 'true');
+          err.innerHTML = MP.icon('alert') + '<span>' + MP.esc(r.error) + '</span>'; MP.shake(field); return;
+        }
+        field.classList.remove('is-error'); input.removeAttribute('aria-invalid'); err.innerHTML = '';
+        MP.toast('"' + r.name + '"을 내 메뉴에 저장했어요');
+      });
+
+      // 그림 자리
+      document.getElementById('g2').src = MP.IMAGES.G2;
+
+      // 샘플 장면 목록
+      var cur = MP.store.get(MP.KEYS.scenario);
+      document.getElementById('scnNow').textContent = MP.SCENARIOS[cur] ? MP.SCENARIOS[cur].name : '-';
+      var list = document.getElementById('scnList');
+      Object.keys(MP.SCENARIOS).forEach(function (id) {
+        var a = document.createElement('a');
+        a.className = 'row-btn';
+        a.href = '00-공통부품확인.html?scenario=' + id;
+        a.innerHTML = '<span class="row-btn__label">' + MP.esc(MP.SCENARIOS[id].name) + '<br><span class="t-caption t-sub">' + id + '</span></span>' + MP.icon('chevronRight');
+        list.appendChild(a);
+      });
+    });
+  </script>
+</body>
+</html>

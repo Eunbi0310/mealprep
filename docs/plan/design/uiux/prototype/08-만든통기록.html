@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>만든 통 기록 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .top-line { padding-top: var(--spacing-s); }
+    .sec-title { font-size: var(--font-size-h3); font-weight: var(--fw-bold); }
+    .sec-title small { font-size: var(--font-size-body2); font-weight: var(--fw-regular); color: var(--color-text-secondary); }
+    .box-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--spacing-s); margin-top: var(--spacing-m); }
+    .box-btn { min-height: 64px; border-radius: var(--radius-input); border: 1.5px dashed var(--c-gray-text); background: var(--c-white);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: var(--spacing-xs); min-width: 0; }
+    .box-btn.has-menu { border-style: solid; border-color: var(--c-dark); background: var(--c-card); }
+    .box-btn__no { font-weight: var(--fw-bold); font-size: var(--font-size-body1); }
+    .box-btn__menu { font-size: var(--font-size-caption); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .box-btn .icon { width: 16px; height: 16px; color: var(--c-gray-text); }
+    .mine-notes { margin-top: var(--spacing-m); display: flex; flex-direction: column; gap: var(--spacing-s); }
+    .mine-note { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-s); font-size: var(--font-size-body2); }
+    .add-mine { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 48px; font-weight: var(--fw-bold); margin-top: var(--spacing-s); }
+    .add-mine .icon { width: 20px; height: 20px; }
+    .bottom-cta .btn-text { align-self: center; }
+    .sheet .row-list { margin-top: var(--spacing-m); }
+    .sheet .check-row { min-height: 48px; }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <main id="main" role="main" class="page stack-xxl">
+    <section class="stack-s top-line">
+      <p class="t-body2 t-sub" id="planLine"></p>
+      <h1 class="t-h1">다 담았나요?</h1>
+      <p class="t-body1">만든 통 수를 적어 주세요.</p>
+    </section>
+    <mp-stepper id="boxCount" label="만든 통 수" min="1" max="28" value="5" unit="통" error-text="1통부터 28통까지 넣을 수 있어요"></mp-stepper>
+    <hr class="divider">
+    <section aria-labelledby="menu-title">
+      <h2 class="sec-title" id="menu-title">통마다 메뉴 붙이기 <small>(안 해도 돼요)</small></h2>
+      <div class="box-grid" id="boxGrid"></div>
+      <div class="mine-notes" id="mineNotes"></div>
+      <a class="add-mine" href="09-내메뉴이름적기.html" id="addMine">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>내 메뉴 이름 적기</a>
+    </section>
+    <hr class="divider">
+    <section aria-labelledby="st-title" id="storageSec">
+      <div class="card-storage" id="storageCard">
+        <h2 class="t-h3" id="st-title">보관할 때 함께 봐 주세요</h2>
+        <div id="storageBody"></div>
+      </div>
+    </section>
+  </main>
+  <div class="bottom-cta">
+    <button type="button" class="btn btn-primary" id="doneBtn">다 담았어요</button>
+    <button type="button" class="btn btn-text" id="laterBtn">나중에 적을게요</button>
+  </div>
+
+  <!-- 메뉴 고르기 아래 창 (08 안의 창, 화면 번호 없음) -->
+  <dialog class="sheet" id="sheet-menu" aria-labelledby="sheet-menu-title">
+    <h2 class="sheet__title" id="sheet-menu-title"></h2>
+    <div id="menuStep1">
+      <div class="row-list" id="menuList"></div>
+    </div>
+    <div id="menuStep2" hidden>
+      <p class="t-body2 t-sub" id="step2Sub"></p>
+      <div class="stack-s" id="targetList" role="group" aria-labelledby="sheet-menu-title" style="margin-top:var(--spacing-m)"></div>
+      <div class="sheet__actions">
+        <button type="button" class="btn btn-primary" id="applyBtn">붙이기</button>
+      </div>
+    </div>
+    <div class="sheet__actions" style="margin-top:var(--spacing-s)"><button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>
+  </dialog>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var plan = MP.getPlan();
+      var ph = MP.planPhase();
+      // 진행 중인 판이 없으면 오늘 화면(새 판 시작)으로
+      if (!plan || ph === 'done' || ph === 'review') { location.replace(MP.SCREENS['10'].file); return; }
+
+      var KEY = MP.KEYS.formPrefix + '08';
+      var stepper = document.getElementById('boxCount');
+      var grid = document.getElementById('boxGrid');
+      var recipes = plan.레시피 || [];
+      var myMenus = MP.getMyMenus();
+
+      // 고치는 중인 값 (09에 다녀와도 남도록 기기에 둠)
+      var st = MP.store.get(KEY);
+      if (!st) {
+        st = plan.통기록
+          ? { n: plan.통들.length, menus: plan.통들.map(function (b) { return b.메뉴 ? { 메뉴: b.메뉴, 내메뉴: !!b.내메뉴 } : null; }) }
+          : { n: plan.통수, menus: [] };
+      }
+      function saveSt() { MP.store.set(KEY, st); }
+
+      document.getElementById('planLine').textContent = '이번 판 · 먹을 날 ' + plan.먹을날.length + '일';
+      // 안내 통 수 한 줄 (03의 확정 통 수가 미리 채워짐)
+      stepper.querySelector('.stepper__range') || (function () {
+        var p = document.createElement('p'); p.className = 'stepper__range'; p.id = 'boxCount-range';
+        p.textContent = '안내 ' + (plan.안내통수 || plan.통수) + '통 · 다르게 적어도 돼요';
+        var hid = stepper.querySelector('#boxCount-range'); if (hid) hid.replaceWith(p);
+      })();
+      stepper.value = st.n;
+      stepper.setValidator(function (n) { return MP.validateBoxCount(n); });
+      stepper.addEventListener('mp:change', function (e) { st.n = e.detail.value; st.menus.length = Math.min(st.menus.length, st.n); saveSt(); renderBoxes(); });
+
+      function menuAt(i) { return st.menus[i] || null; }
+      function renderBoxes() {
+        var html = '';
+        for (var i = 0; i < st.n; i++) {
+          var m = menuAt(i);
+          html += '<button type="button" class="box-btn' + (m ? ' has-menu' : '') + '" data-box="' + (i + 1) + '" aria-label="' + (i + 1) + '번 통, ' +
+            (m ? MP.esc(m.메뉴) + ', 메뉴 바꾸기' : '메뉴 붙이기') + '">' +
+            '<span class="box-btn__no" aria-hidden="true">' + (i + 1) + '</span>' +
+            (m ? '<span class="box-btn__menu" aria-hidden="true">' + MP.esc(m.메뉴) + '</span>' : MP.icon('plus')) + '</button>';
+        }
+        grid.innerHTML = html;
+        // 내 메뉴를 붙인 통은 "보관 방법 확인 안 됨" (UFR-PREP-155)
+        var groups = {};
+        st.menus.forEach(function (m, i) { if (m && m.내메뉴 && i < st.n) (groups[m.메뉴] = groups[m.메뉴] || []).push(i + 1); });
+        document.getElementById('mineNotes').innerHTML = Object.keys(groups).map(function (k) {
+          return '<p class="mine-note"><span>' + groups[k].join(', ') + '번 통 · ' + MP.esc(k) + '</span><mp-storage-chip></mp-storage-chip></p>';
+        }).join('');
+      }
+
+      // 공통 보관 안내 3줄 (내용 파일 자리). 확인한 날짜가 빠진 줄은 숨기고 "보관 방법 확인 안 됨" 한 줄로
+      var COMMON = [
+        { 문구: '[공통 보관 안내 1줄: 내용 파일 문구]', 확인일: '[ ]' },
+        { 문구: '[공통 보관 안내 2줄: 내용 파일 문구]', 확인일: '[ ]' },
+        { 문구: '[공통 보관 안내 3줄: 내용 파일 문구]', 확인일: '[ ]' }
+      ];
+      var body = document.getElementById('storageBody');
+      if (new URLSearchParams(location.search).get('paused') === '1') {
+        body.innerHTML = '<p class="paused-note" style="margin-top:var(--spacing-s)">지금은 볼 수 없어요</p>';
+      } else {
+        var ok = COMMON.filter(function (c) { return c.확인일; });
+        body.innerHTML = '<ul class="t-body2 stack-s" style="margin-top:var(--spacing-s)">' +
+          ok.map(function (c) { return '<li>' + MP.esc(c.문구) + '</li>'; }).join('') +
+          (ok.length < COMMON.length ? '<li>보관 방법 확인 안 됨</li>' : '') + '</ul>' +
+          '<p class="source-line">출처 [자료 이름] · 자료 발행일 [ ] · 확인한 날짜 [ ]</p>' + MP.draftNote();
+      }
+
+      /* ---- 메뉴 고르기 아래 창 ---- */
+      var sheet = document.getElementById('sheet-menu');
+      var curBox = 1, curMenu = null;
+      function allMenus() {
+        var out = [];
+        recipes.forEach(function (r) { out.push({ 메뉴: r, 내메뉴: false }); });
+        st.menus.forEach(function (m) { if (m && !out.some(function (o) { return o.메뉴 === m.메뉴; })) out.push({ 메뉴: m.메뉴, 내메뉴: m.내메뉴 }); });
+        MP.getMyMenus().forEach(function (n) { if (!out.some(function (o) { return o.메뉴 === n; })) out.push({ 메뉴: n, 내메뉴: true }); });
+        return out;
+      }
+      function openStep1(no) {
+        curBox = no;
+        document.getElementById('sheet-menu-title').textContent = no + '번 통 메뉴 고르기';
+        document.getElementById('menuStep1').hidden = false;
+        document.getElementById('menuStep2').hidden = true;
+        var html = allMenus().map(function (m, i) {
+          return '<button type="button" class="row-btn" data-menu-idx="' + i + '"><span class="row-btn__label">' + MP.esc(m.메뉴) + '</span>' + MP.icon('chevronRight') + '</button>';
+        }).join('');
+        html += '<button type="button" class="row-btn" id="sheetAddMine">' + MP.icon('plus') + '<span class="row-btn__label">내 메뉴 이름 적기</span></button>';
+        document.getElementById('menuList').innerHTML = html;
+        MP.openSheet(sheet);
+      }
+      function openStep2(menu) {
+        curMenu = menu;
+        document.getElementById('sheet-menu-title').textContent = '같은 메뉴를 붙일 통';
+        document.getElementById('step2Sub').textContent = menu.메뉴;
+        document.getElementById('menuStep1').hidden = true;
+        document.getElementById('menuStep2').hidden = false;
+        var html = '';
+        for (var i = 0; i < st.n; i++) {
+          var m = menuAt(i);
+          var on = (i + 1 === curBox) || !m; // 기본: 누른 통 + 아직 메뉴 없는 통 모두
+          html += '<label class="check-row"><input type="checkbox" value="' + (i + 1) + '"' + (on ? ' checked' : '') + '>' +
+            '<span class="check-mark">' + MP.icon('check') + '</span><span>' + (i + 1) + '번 통' + (m ? ' · ' + MP.esc(m.메뉴) : '') + '</span></label>';
+        }
+        document.getElementById('targetList').innerHTML = html;
+        if (!sheet.open) MP.openSheet(sheet);
+      }
+      grid.addEventListener('click', function (e) { var b = e.target.closest('[data-box]'); if (b) openStep1(Number(b.dataset.box)); });
+      document.getElementById('menuList').addEventListener('click', function (e) {
+        var r = e.target.closest('[data-menu-idx]');
+        if (r) { openStep2(allMenus()[Number(r.dataset.menuIdx)]); return; }
+        if (e.target.closest('#sheetAddMine')) { saveSt(); MP.navigateTo('09', { from: '08', box: curBox }); }
+      });
+      document.getElementById('applyBtn').addEventListener('click', function () {
+        var picked = Array.prototype.map.call(document.querySelectorAll('#targetList input:checked'), function (x) { return Number(x.value); });
+        picked.forEach(function (no) { st.menus[no - 1] = { 메뉴: curMenu.메뉴, 내메뉴: curMenu.내메뉴 }; });
+        saveSt(); renderBoxes(); MP.closeSheet(sheet);
+        if (picked.length) MP.announce(picked.join(', ') + '번 통에 ' + curMenu.메뉴 + '를 붙였어요');
+      });
+      document.getElementById('addMine').addEventListener('click', function (e) {
+        e.preventDefault(); saveSt(); MP.navigateTo('09', { from: '08' });
+      });
+
+      // 09에서 메뉴 이름을 저장하고 돌아옴 → 그 메뉴로 붙일 통 고르기를 이어서 보여 줌
+      var pd = MP.getPageData();
+      if (pd && pd.newMenu) {
+        MP.clearPageData();
+        if (pd.box) { curBox = pd.box; openStep2({ 메뉴: pd.newMenu, 내메뉴: true }); }
+      }
+
+      /* ---- 아래 버튼 ---- */
+      document.getElementById('doneBtn').addEventListener('click', function () {
+        var n = stepper.value;
+        var r = MP.setBoxCount(n);
+        if (!r.ok) { stepper.showError(r.error); return; }
+        var groups = {};
+        st.menus.forEach(function (m, i) {
+          if (!m || i >= n) return;
+          var k = m.메뉴 + '|' + (m.내메뉴 ? 1 : 0);
+          (groups[k] = groups[k] || { m: m, nos: [] }).nos.push(i + 1);
+        });
+        Object.keys(groups).forEach(function (k) { MP.assignMenu(groups[k].nos, groups[k].m.메뉴, groups[k].m.내메뉴); });
+        MP.store.remove(KEY);
+        MP.showDone('통 ' + n + '개를 기록했어요', '10');
+      });
+      // 요리하러 가는 사람: 10 오늘에 "만든 통 수 적기" 입구가 생김
+      document.getElementById('laterBtn').addEventListener('click', function () { saveSt(); MP.navigateTo('10'); });
+
+      renderBoxes();
+    });
+  </script>
+</body>
+</html>

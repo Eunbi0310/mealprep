@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>오늘 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .today-card__head { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+    .today-card__menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
+    .today-card .btn-secondary { margin-top: var(--spacing-s); }
+    .today-card .btn-eat .icon { margin-right: var(--spacing-xs); }
+    .today-card.is-swap .today-card__head, .today-card.is-swap .today-card__menu { animation: mp-fade-in 200ms var(--ease); }
+    .card-entry__body .t-h3 { display: block; margin-bottom: 2px; }
+    .rest .t-h2 { margin-top: var(--spacing-xl); }
+    .rest .btn-primary { margin-top: var(--spacing-xxl); }
+    .rest { padding-top: var(--spacing-xxl); padding-bottom: 0; }
+    /* 글꼴을 크게 키운 기기: 먹음 버튼이 첫 화면에 남도록 요약 카드를 먼저 줄임 (NFR-PREP-070) */
+    @media (max-height: 700px) {
+      mp-summary-card .summary__big.is-l { font-size: var(--font-size-num-m); }
+      mp-summary-card .summary__nums { margin: var(--spacing-s) 0 var(--spacing-m); }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="오늘" big show-date show-pending></app-header>
+  <main id="main" role="main" class="page stack-xxl">
+
+    <!-- 상태 A: 판 진행 중 (기본) · 상태 D: 인터넷 끊김도 같은 짜임 -->
+    <div id="stateA" class="stack-xxl" hidden>
+      <mp-summary-card source="plan"></mp-summary-card>
+      <section class="card today-card" id="todayCard" aria-labelledby="todayHead">
+        <p class="today-card__head" id="todayHead"></p>
+        <p class="t-h2 today-card__menu" id="todayMenu"></p>
+        <button type="button" class="btn btn-eat" id="eatBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</button>
+        <button type="button" class="btn btn-secondary" id="missBtn">못 먹음</button>
+      </section>
+      <div class="row-list" id="storageRow">
+        <a class="row-btn" href="14-보관안내다시보기.html" data-go="14"><span class="row-btn__label">보관 안내 다시 보기</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+      </div>
+    </div>
+
+    <!-- 상태 B: 판은 시작했지만 통을 아직 안 적음 -->
+    <div id="stateB" class="stack" hidden>
+      <a class="card-entry" href="08-만든통기록.html" data-go="08">
+        <span class="card-entry__body"><span class="t-h3">요리 다 했나요?</span><span class="t-body2">만든 통 수를 적어 주세요</span></span>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+      </a>
+    </div>
+
+    <!-- 상태 C: 진행 중인 판 없음 (다음 판 전) -->
+    <div id="stateC" hidden>
+      <div class="card-info t-body1" id="tomorrowCard" hidden>내일 새 판을 시작해 볼까요?</div>
+      <div class="empty-state rest">
+        <img class="illust illust--small" id="g2" alt="" width="200" height="160">
+        <p class="t-h2" id="nextDate"></p>
+        <p class="t-body1 t-sub">쉬어도 기록은 그대로 남아요.</p>
+        <button type="button" class="btn btn-primary" id="newPlanBtn">새 판 시작</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 11 못 먹음 고르기 (아래 창): 누르기 2번 안에 끝남. 따로 보기: 11-못먹음고르기.html -->
+  <dialog class="sheet" id="sheet-miss" aria-labelledby="sheet-miss-title">
+    <h2 class="sheet__title" id="sheet-miss-title"><span data-bind="no"></span>번째 통을 어떻게 남길까요?</h2>
+    <div class="row-list">
+      <button type="button" class="row-btn" data-miss="못 먹음">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+        <span class="row-btn__label"><span class="t-h3">못 먹었어요</span><br><span class="t-body2 t-sub">약속이 생겼거나 손이 안 갔을 때</span></span>
+      </button>
+      <button type="button" class="row-btn" data-miss="상해서 버림">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 15 15 9"/></svg>
+        <span class="row-btn__label"><span class="t-h3">상해서 버렸어요</span><br><span class="t-body2 t-sub">상태가 의심되어 버렸을 때</span></span>
+      </button>
+    </div>
+    <div class="sheet__actions"><button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>
+  </dialog>
+
+  <app-tabbar active="today"></app-tabbar>
+
+  <script src="common.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var ph = MP.planPhase();
+      // 마지막 먹을 날 다음 날 0시가 지나면 판 끝 돌아보기로 넘김 (uiux 3-1)
+      var cur = MP.getPlan();
+      if (ph === 'active' && cur.먹을날 && cur.먹을날.length && MP.diffDays(cur.먹을날[cur.먹을날.length - 1], MP.today()) > 0) {
+        MP.markReview(); ph = 'review';
+      }
+      // 판 끝 돌아보기 전이면 앱 첫 화면 규칙대로 15 또는 16 (uiux 2-2)
+      if (ph === 'review') { location.replace(MP.SCREENS[MP.entryScreen()].file); return; }
+
+      var A = document.getElementById('stateA'), B = document.getElementById('stateB'), C = document.getElementById('stateC');
+      var eatBtn = document.getElementById('eatBtn'), missBtn = document.getElementById('missBtn');
+      var card = document.getElementById('todayCard');
+
+      function show(el) { [A, B, C].forEach(function (x) { x.hidden = x !== el; }); }
+
+      // 오늘의 통 카드: 번호가 가장 작은 "안 정함" 통이 저절로 골라짐 (NFR-P3)
+      function renderToday(animate) {
+        var b = MP.todayBox();
+        var head = document.getElementById('todayHead'), menu = document.getElementById('todayMenu');
+        if (b) {
+          head.textContent = '오늘의 통 · ' + b.번호 + '번째 통';
+          menu.textContent = MP.menuName(b);
+          eatBtn.setAttribute('aria-label', b.번호 + '번째 통, ' + MP.menuName(b) + ', 먹음으로 남기기');
+          missBtn.setAttribute('aria-label', b.번호 + '번째 통, 못 먹음');
+          document.querySelectorAll('[data-bind="no"]').forEach(function (el) { el.textContent = b.번호; });
+        } else {
+          // 다른 기기에서 이미 다 체크된 판 (uiux 4-10 상태 E): 누르면 12 아래 창
+          head.textContent = '오늘의 통';
+          menu.textContent = '이 판은 ' + MP.stats().통수 + '통 모두 체크했어요.';
+          eatBtn.setAttribute('aria-label', '먹음');
+          missBtn.setAttribute('aria-label', '못 먹음');
+        }
+        if (animate && !MP.reducedMotion()) { card.classList.remove('is-swap'); void card.offsetWidth; card.classList.add('is-swap'); }
+      }
+
+      function renderRest() {
+        var r = MP.getResult(), u = MP.getUser();
+        var nd = document.getElementById('nextDate');
+        document.getElementById('g2').src = MP.IMAGES.G2;
+        if (r && r.다음판) {
+          nd.textContent = '다음 판은 ' + MP.formatDate(r.다음판.예정일);
+          // 알림을 못 받는 기기·알림을 끈 사람: 예정일 하루 전부터 같은 자리 위에 안내 카드 (UFR-PREP-420)
+          var left = MP.diffDays(MP.today(), r.다음판.예정일);
+          document.getElementById('tomorrowCard').hidden = !(left <= 1 && !u.예정일알림);
+        } else nd.hidden = true;
+      }
+
+      if (ph === 'active') { show(A); renderToday(false); }
+      else if (ph === 'before-record') { show(B); }
+      else { show(C); renderRest(); }
+
+      // 체크 뒤 알림 띠 + 되돌리기 5초 + 화면 읽기 알림 (UFR-PREP-180 · 210)
+      function afterCheck(no, status, undo) {
+        MP.announce(MP.speakStats());
+        if (MP.isAllChecked()) {
+          // 상태 E: 칸이 다 채워진 뒤 0.8초 확인 → 판 끝 돌아보기 (빈칸 없음이므로 16)
+          setTimeout(function () {
+            MP.showDone(MP.stats().통수 + '통 모두 정했어요', function () { MP.markReview(); MP.navigateTo('16'); });
+          }, MP.reducedMotion() ? 0 : 450);
+          return;
+        }
+        renderToday(true);
+        MP.toast(no + '번째 통을 ' + status + '으로 남겼어요', {
+          actionText: '되돌리기',
+          onAction: function () { MP.undoCheck(undo); renderToday(true); MP.announce('되돌렸어요. ' + MP.speakStats()); }
+        });
+      }
+
+      // 먹음: 누르기 1번으로 끝 (기기에 먼저 남김. 인터넷이 끊겨도 화면은 바로 바뀜, UFR-PREP-220)
+      eatBtn.addEventListener('click', function () {
+        var b = MP.todayBox();
+        if (!b) { MP.navigateTo('12', { from: '10' }, { dir: 'fade' }); return; }
+        var r = MP.eatToday({ offline: navigator.onLine === false });
+        if (!r.ok) return;
+        MP.vibrate(); // 누르기 전이면 공통 함수가 저절로 건너뜀
+        afterCheck(b.번호, '먹음', r.undo);
+      });
+
+      // 못 먹음: 11 아래 창 (누르기 2번 안)
+      missBtn.addEventListener('click', function () {
+        if (!MP.todayBox()) { MP.navigateTo('12', { from: '10' }, { dir: 'fade' }); return; }
+        MP.openSheet('sheet-miss');
+      });
+      document.querySelectorAll('[data-miss]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var b = MP.todayBox(); if (!b) return;
+          var st = btn.getAttribute('data-miss');
+          var r = MP.checkBox(b.번호, st, { offline: navigator.onLine === false });
+          MP.closeSheet('sheet-miss');
+          if (r.ok) afterCheck(b.번호, st, r.undo);
+        });
+      });
+
+      // 11 · 12 따로 보기 화면에서 남기고 돌아옴 → 같은 알림 띠
+      var pd = MP.getPageData();
+      if (pd && pd.toast) {
+        MP.clearPageData();
+        if (MP.isAllChecked()) {
+          // 11에서 마지막 통을 남김 → 상태 E와 같게 16으로
+          MP.showDone(MP.stats().통수 + '통 모두 정했어요', function () { MP.markReview(); MP.navigateTo('16'); });
+          return;
+        }
+        MP.toast(pd.toast.msg, pd.toast.undo ? {
+          actionText: '되돌리기',
+          onAction: function () { MP.undoCheck(pd.toast.undo); renderToday(true); MP.announce('되돌렸어요. ' + MP.speakStats()); }
+        } : undefined);
+      }
+
+      // 새 판 시작 → 02 → 03 (나만의 기준이 미리 채워짐, UFR-PREP-430)
+      document.getElementById('newPlanBtn').addEventListener('click', function () {
+        MP.saveDraft(null);
+        MP.navigateTo('02');
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>개인정보 처리방침 - 밀프렙 완주 챌린지</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="common.css">
+  <style>
+    .policy { font-size: var(--font-size-body1); line-height: 1.6; }
+    .policy h2 { font-size: var(--font-size-h2); margin-bottom: var(--spacing-m); }
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--c-line); border-radius: var(--radius-input); }
+    .tbl { width: 100%; border-collapse: collapse; font-size: var(--font-size-body1); line-height: 1.6; }
+    .tbl caption { text-align: left; }
+    .tbl th, .tbl td { padding: var(--spacing-m) var(--spacing-s); text-align: left; vertical-align: top; border-bottom: 1px solid var(--c-line); }
+    .tbl thead th { background: var(--c-card); font-weight: var(--fw-bold); white-space: nowrap; }
+    .tbl tbody th { font-weight: var(--fw-bold); width: 42%; }
+    .tbl tr:last-child th, .tbl tr:last-child td { border-bottom: 0; }
+    .not-taken { margin-top: var(--spacing-l); }
+    .placeholder { color: var(--color-text-secondary); }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <app-header title="개인정보 처리방침" back="history"></app-header>
+  <main id="main" role="main" class="page stack-xxl policy">
+    <section aria-labelledby="tbl-title">
+      <h2 id="tbl-title">받는 정보와 두는 기간</h2>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr><th scope="col">받는 정보</th><th scope="col">어디에 씀</th><th scope="col">두는 기간</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">소셜 계정 고유 번호 (이름·이메일·사진·전화번호는 받지 않음)</th><td>같은 사람인지 알아봄</td><td>탈퇴할 때까지</td></tr>
+            <tr><th scope="row">판·통·끼니 기록, 까닭·양 답, 나만의 기준, 통 수 안내 기록</th><td>소비 완료율, 통 수 안내</td><td>탈퇴할 때까지</td></tr>
+            <tr><th scope="row">체크한 시각·화면을 연 시각</th><td>하루 체크 걸린 시간</td><td>탈퇴할 때까지</td></tr>
+            <tr><th scope="row">내 메뉴 이름</th><td>통 이름, 메뉴 짝</td><td>탈퇴할 때까지</td></tr>
+            <tr><th scope="row">반 소속 (챌린지 번호)</th><td>반 진행 숫자, 반 참여율</td><td>탈퇴할 때까지</td></tr>
+            <tr><th scope="row">알림 받을 기기 정보, 알림 동의</th><td>예정일·저녁·3일 쉼 알림</td><td>알림을 끄거나 탈퇴할 때까지</td></tr>
+            <tr><th scope="row">복사본</th><td>사고 때 되살리기</td><td>14일</td></tr>
+            <tr><th scope="row">운영자 열람 기록</th><td>열람 기록 남기기</td><td>법률 검토 때 정함</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="not-taken"><b>받지 않는 것:</b> 건강 정보, 위치, 연락처, 사진</p>
+    </section>
+    <section aria-label="처리방침 본문">
+      <p class="placeholder">[처리방침 본문: 법률 검토 뒤 확정되는 글]</p>
+    </section>
+  </main>
+  <script src="common.js" defer></script>
+</body>
+</html>
