@@ -42,3 +42,8 @@ Thumbs.db
 
 # 브라우저 도구(Playwright MCP) 기록
 .playwright-mcp/
+
+# 배포 도구 (Netlify 사이트 연결 정보, Supabase 임시 파일)
+.netlify/
+supabase/.temp/
+supabase/.branches/

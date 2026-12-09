@@ -6,6 +6,7 @@
 디자인 시스템 미리보기와 같은 본문을 쓰고, 그림·버튼 주소만 바꿈.
 쓰는 법: python docs/plan/design/landing/build.py
 """
+import json
 import re
 import shutil
 from pathlib import Path
@@ -74,6 +75,21 @@ def head(extra: str) -> str:
 """
 
 
+def track() -> str:
+    """버튼 누른 수 기록 코드 (공유용만). supabase.json이 없으면 넣지 않음.
+    supabase.json의 key는 공개용(publishable) 키만 씀. 비밀(secret) 키는 절대 넣지 않음."""
+    cfg_path = HERE / "supabase.json"
+    if not cfg_path.exists():
+        print("supabase.json 없음 → 버튼 기록 코드 넣지 않음")
+        return ""
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    if cfg["key"].startswith("sb_secret_"):
+        raise SystemExit("supabase.json에 비밀 키가 들어 있음 → 공개용 키로 바꿈")
+    js = (HERE / "track.js").read_text(encoding="utf-8")
+    js = js.replace("__SUPABASE_URL__", cfg["url"].rstrip("/")).replace("__SUPABASE_KEY__", cfg["key"])
+    return f"<script>\n{js}</script>\n"
+
+
 def build_local() -> None:
     html = swap(body(), {**IMAGES, **LINKS})
     if "/_blob/" in html:
@@ -101,7 +117,7 @@ def build_dist() -> None:
     tokens = tokens.replace("--font-sans: Pretendard,", '--font-sans: "Pretendard Variable", Pretendard,')
     css = tokens + (HERE / "project" / "components" / "bundle.css").read_text(encoding="utf-8")
     extra = f'  <link rel="stylesheet" href="{FONT_CDN}">\n  <style>\n{css}\n  </style>\n'
-    (DIST / "index.html").write_text(head(extra) + html + "</body>\n</html>\n", encoding="utf-8")
+    (DIST / "index.html").write_text(head(extra) + html + track() + "</body>\n</html>\n", encoding="utf-8")
     used = set(re.findall(r'src="(images/[^"]+)"', html))
     missing = [u for u in used if not (DIST / u).exists()]
     if missing:
