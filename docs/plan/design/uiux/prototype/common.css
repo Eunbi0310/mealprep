@@ -699,3 +699,32 @@ body.has-cta .toast-wrap { bottom: calc(56px + 32px + var(--safe-bottom) + 16px)
     transition-duration: 0ms !important; scroll-behavior: auto !important;
   }
 }
+
+/* 23. 판 돌아보기 입구 · 먹음 사진 (2026-12-09 사용자 팀 피드백) ------------------------- */
+/* 판이 끝난 상태의 입구 카드 (10 상태 E · 13 · 20 · 21) */
+.review-entry > * + * { margin-top: var(--spacing-s); }
+.review-entry .btn-primary { margin-top: var(--spacing-l); }
+/* 10 오늘: 오늘의 통 카드 바로 아래 "방금 먹은 통" 줄. 먹음 버튼 위치를 밀지 않도록 카드 아래에 둠 */
+.photo-row {
+  display: flex; align-items: center; gap: var(--spacing-m); flex-wrap: wrap;
+  padding: var(--spacing-m) var(--spacing-l); border: 1px solid var(--c-line); border-radius: var(--radius-card);
+  background: var(--c-white); color: var(--c-dark);
+}
+.photo-row__text { flex: 1 1 140px; min-width: 0; font-size: var(--font-size-body2); }
+.photo-row__text b { font-weight: var(--fw-bold); }
+.photo-row__text small { display: block; color: var(--c-gray-text); font-size: var(--font-size-caption); }
+.photo-row__actions { display: flex; align-items: center; gap: var(--spacing-s); flex-wrap: wrap; }
+.photo-btn {
+  display: inline-flex; align-items: center; gap: var(--spacing-xs);
+  min-height: var(--hit); padding: 0 var(--spacing-m); border-radius: var(--radius-input);
+  border: 1.5px solid var(--c-dark); background: var(--c-white); color: var(--c-dark);
+  font-size: var(--font-size-body2); font-weight: var(--fw-bold); white-space: nowrap;
+}
+.photo-btn .icon { width: 20px; height: 20px; }
+.photo-thumb { width: 48px; height: 48px; border-radius: var(--radius-input); object-fit: cover; flex: none; background: var(--c-card); }
+/* 13 이번 판: 통 줄의 작은 사진, 기록 보기 아래 창의 큰 사진 */
+.box-photo { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; background: var(--c-card); }
+.photo-big { display: block; width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--radius-input); background: var(--c-card); }
+.photo-part { margin: var(--spacing-l) 0; }
+.photo-part > * + * { margin-top: var(--spacing-s); }
+.photo-part .photo-row__actions .btn-text { min-height: 44px; }

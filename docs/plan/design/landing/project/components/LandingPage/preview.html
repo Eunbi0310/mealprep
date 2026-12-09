@@ -1,0 +1,664 @@
+<!-- @dsCard group="Pages" height=4000 width=1280 subtitle="서비스 홍보 랜딩페이지 2판 — 움직임 포함 (휴대폰 680px · 태블릿 1024px 경계)" page -->
+<div class="lp" id="lp">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3"/></symbol>
+    <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-quiet" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0M3 3l18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6M3 13a9 9 0 1 0 3-7.7L3 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M4 6l16 12M20 6 4 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-fire" viewBox="0 0 24 24"><path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-5 5-5 8-1-1-2-2-2-4-2 2-2 5-2 8 0 4 3 7 7 7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="lp-progress" aria-hidden="true"></div>
+
+  <!-- 위 줄 -->
+  <header class="lp-nav">
+    <div class="lp-wrap">
+      <a class="lp-brand" href="#top" aria-label="밀프렙 트레이너 처음으로">
+        <svg class="lp-brand__mark" viewBox="0 0 30 30" aria-hidden="true">
+          <rect width="30" height="30" rx="9" style="fill:var(--ink)"/>
+          <rect x="6" y="6" width="8" height="8" rx="2.5" style="fill:var(--lime)"/>
+          <rect x="16" y="6" width="8" height="8" rx="2.5" style="fill:var(--lime)"/>
+          <rect x="6" y="16" width="8" height="8" rx="2.5" style="fill:var(--lime)"/>
+          <rect class="c4" x="16" y="16" width="8" height="8" rx="2.5" style="fill:var(--gray)"/>
+        </svg>
+        밀프렙 트레이너 <span class="lp-tag">가칭</span>
+      </a>
+      <nav class="lp-nav__links" aria-label="페이지 안 이동">
+        <a href="#how">이렇게 써요</a>
+        <a href="#result">판 결과</a>
+        <a href="#keep">보관 안내</a>
+        <a href="#together">함께하기</a>
+      </nav>
+      <a class="lp-btn lp-btn--primary lp-btn--sm" href="#start" data-cta>첫 판 둘러보기</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- 1. 첫 화면 -->
+    <section class="lp-hero" aria-labelledby="hero-title">
+      <div class="lp-wrap">
+        <div class="lp-hero__copy">
+          <p class="lp-who rv">
+            <span class="lp-roll" aria-hidden="true"><span class="is-now">자취생</span><span>교육생</span><span>취준생</span><span>직장인</span></span>
+            <span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">자취생·교육생·취준생·직장인</span>
+            <span>의 도시락 완주 챌린지</span>
+          </p>
+          <h1 id="hero-title" class="lp-display rv-lines">
+            <span class="lp-line"><span>만든 도시락,</span></span>
+            <span class="lp-line"><span><strong>마지막 통까지.</strong></span></span>
+          </h1>
+          <p class="lp-lead rv" style="--d:.3s">먹을 날을 고르면 몇 통 만들지 알려 드려요.<br>그다음엔 끼니마다 한 번, 먹은 통만 누르면 돼요.</p>
+          <div class="lp-btns rv" style="--d:.45s">
+            <a class="lp-btn lp-btn--primary lp-btn--shine" href="#start" data-cta>첫 판 둘러보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="lp-btn lp-btn--ghost" href="#how">어떻게 쓰나요</a>
+          </div>
+          <ul class="lp-facts rv" style="--d:.6s" aria-label="시작 조건">
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>가입 없이 바로</li>
+            <li><svg aria-hidden="true"><use href="#i-clock"/></svg>하루 10초</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>쓰는 사람은 늘 무료</li>
+          </ul>
+        </div>
+
+        <div class="lp-stage rv rv--scale" style="--d:.2s">
+          <span class="lp-blob lp-blob--b" aria-hidden="true"></span>
+          <span class="lp-orbit" aria-hidden="true"></span>
+          <span class="lp-blob lp-blob--a" aria-hidden="true"></span>
+          <div class="lp-parallax" data-py="-0.08" style="position:absolute;inset:0" aria-hidden="true">
+            <img class="lp-obj lp-obj--g1" src="/_blob/faf2cf85dac77e99c266579fb098a555" alt="" width="800" height="529">
+          </div>
+          <div class="lp-parallax" data-py="0.06" style="position:absolute;inset:0" aria-hidden="true">
+            <img class="lp-obj lp-obj--g4" src="/_blob/48785e168e2a0679c60d978ad21fb450" alt="" width="636" height="527">
+          </div>
+
+          <div class="lp-phone" id="heroPhone" role="img" aria-label="오늘 화면 예시: 먹음을 누르면 통 칸이 채워지고 숫자가 올라감">
+            <div class="lp-phone__screen">
+              <div class="lp-phone__notch"></div>
+              <div class="lp-phone__top"><b>오늘</b><span class="lp-caption">12월 12일 (금)</span></div>
+              <div class="lp-tally">
+                <p class="lp-tally__label">이번 판 · 12월 9일 ~ 12월 13일</p>
+                <p class="lp-tally__row"><span class="lp-tally__num" data-k="num">3</span><span class="lp-tally__unit">/ 5통 먹음</span><span class="lp-tally__pct" data-k="pct">60%</span></p>
+                <div class="lp-cells" data-k="cells">
+                  <span class="lp-cell is-eat"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell is-eat"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell is-eat"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                </div>
+              </div>
+              <div class="lp-today">
+                <p class="lp-caption" data-k="nth">오늘의 통 · 4번째 통</p>
+                <p class="lp-today__name" data-k="menu">제육볶음</p>
+                <div class="lp-eatrow">
+                  <span class="lp-eat lp-eat--yes" data-k="yes"><svg><use href="#i-check"/></svg>먹음</span>
+                  <span class="lp-eat lp-eat--no"><svg><use href="#i-x"/></svg>못 먹음</span>
+                </div>
+              </div>
+              <div class="lp-toast" data-k="toast"><span data-k="toastText">4번째 통을 먹음으로 남겼어요</span><b>되돌리기</b></div>
+              <span class="lp-tap" data-k="tap"></span>
+              <div class="lp-phone__tabs" aria-hidden="true"><span><i></i>오늘</span><span><i></i>이번 판</span><span><i></i>돌아보기</span><span><i></i>내 정보</span></div>
+            </div>
+          </div>
+
+          <span class="lp-sticker lp-sticker--1" aria-hidden="true"><span class="lp-sticker__dot"><svg><use href="#i-check"/></svg></span>먹음 한 번이면 끝</span>
+          <span class="lp-sticker lp-sticker--dark lp-sticker--2" aria-hidden="true"><svg><use href="#i-clock"/></svg>하루 10초</span>
+          <span class="lp-sticker lp-sticker--3" aria-hidden="true">다음 판 4통 어때요?</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 흘러가는 한 주 메뉴 -->
+    <div class="lp-marquee" aria-hidden="true">
+      <div class="lp-marquee__row" data-dup>
+        <span class="lp-pill"><i>월</i>제육볶음</span>
+        <span class="lp-pill lp-pill--lime"><i>화</i>닭가슴살 덮밥</span>
+        <span class="lp-pill"><i>수</i>계란말이 도시락</span>
+        <span class="lp-pill lp-pill--ink"><i>목</i>소불고기</span>
+        <span class="lp-pill"><i>금</i>참치 김밥</span>
+        <span class="lp-pill"><i>월</i>두부조림</span>
+        <span class="lp-pill lp-pill--lime"><i>화</i>카레라이스</span>
+        <span class="lp-pill"><i>수</i>닭갈비</span>
+      </div>
+      <div class="lp-marquee__row" data-dup>
+        <span class="lp-pill lp-pill--ink"><i>5</i>통 만들면 돼요</span>
+        <span class="lp-pill"><i>✓</i>3번째 통 먹음</span>
+        <span class="lp-pill"><i>4</i>다음 판 4통</span>
+        <span class="lp-pill lp-pill--lime"><i>✓</i>판 완주</span>
+        <span class="lp-pill"><i>7</i>다음 판은 7일 뒤</span>
+        <span class="lp-pill lp-pill--ink"><i>✓</i>보관 방법 확인됨</span>
+        <span class="lp-pill"><i>1</i>끼니마다 한 번</span>
+      </div>
+    </div>
+
+    <!-- 3. 이런 적 있죠 -->
+    <section class="lp-section lp-section--card" aria-labelledby="pain-title">
+      <div class="lp-wrap">
+        <p class="lp-eyebrow rv">도시락 싸 본 사람이라면</p>
+        <h2 id="pain-title" class="lp-say" data-say style="margin-top:var(--space-xxl)">주말에 다섯 통을 담았는데, <span class="w--hl">금요일 통은</span> 아직 냉장고 안쪽에 그대로 있어요.</h2>
+        <ul class="lp-pains">
+          <li class="lp-pain rv" style="--d:0s">
+            <div class="lp-pain__art"><svg class="lp-art lp-art--same" viewBox="0 0 120 90" aria-hidden="true"><rect class="b ink" x="4" y="40" width="34" height="30" rx="8"/><rect class="b ink" x="43" y="40" width="34" height="30" rx="8"/><rect class="b ink" x="82" y="40" width="34" height="30" rx="8"/><rect class="lime" x="10" y="46" width="22" height="8" rx="3"/><rect class="lime" x="49" y="46" width="22" height="8" rx="3"/><rect class="lime" x="88" y="46" width="22" height="8" rx="3"/><text x="60" y="26" text-anchor="middle" style="font:800 15px var(--font-sans);fill:var(--ink)">또 제육?</text></svg></div>
+            <span class="lp-pain__no">01 · 질림</span>
+            <p class="lp-pain__q">같은 메뉴 사흘째, 손이 잘 안 가요</p>
+            <p class="lp-pain__a"><svg aria-hidden="true"><use href="#i-arrow"/></svg>소스로 맛 바꾸는 법을 함께 알려 드려요</p>
+          </li>
+          <li class="lp-pain rv" style="--d:.1s">
+            <div class="lp-pain__art"><svg class="lp-art lp-art--think" viewBox="0 0 120 90" aria-hidden="true"><rect class="card" x="0" y="20" width="70" height="60" rx="12"/><path class="st" d="M14 40h42M14 52h30M14 64h36"/><g class="q"><circle class="lime" cx="90" cy="28" r="22"/><text x="90" y="36" text-anchor="middle" style="font:800 24px var(--font-sans);fill:var(--ink)">?</text></g></svg></div>
+            <span class="lp-pain__no">02 · 메뉴 고민</span>
+            <p class="lp-pain__q">이번 주엔 뭘, 몇 통 만들지 막막해요</p>
+            <p class="lp-pain__a"><svg aria-hidden="true"><use href="#i-arrow"/></svg>먹을 날만 고르면 통 수가 나와요</p>
+          </li>
+          <li class="lp-pain rv" style="--d:.2s">
+            <div class="lp-pain__art"><svg class="lp-art lp-art--fridge" viewBox="0 0 120 90" aria-hidden="true"><rect class="ink" x="4" y="4" width="56" height="82" rx="10"/><rect class="card" x="10" y="12" width="44" height="66" rx="6"/><rect class="lime" x="16" y="56" width="20" height="14" rx="4"/><rect class="gray" x="16" y="38" width="30" height="12" rx="4"/><rect class="door ink" x="4" y="4" width="56" height="82" rx="10" style="opacity:.92"/><circle class="lime" cx="92" cy="40" r="20"/><text x="92" y="48" text-anchor="middle" style="font:800 22px var(--font-sans);fill:var(--ink)">?</text></svg></div>
+            <span class="lp-pain__no">03 · 보관</span>
+            <p class="lp-pain__q">냉장고 안쪽 통, 꺼낼 때마다 망설여져요</p>
+            <p class="lp-pain__a"><svg aria-hidden="true"><use href="#i-arrow"/></svg>확인된 보관 방법만 출처와 함께 보여요</p>
+          </li>
+          <li class="lp-pain rv" style="--d:.3s">
+            <div class="lp-pain__art"><svg class="lp-art lp-art--count" viewBox="0 0 120 90" aria-hidden="true"><rect class="card" x="0" y="10" width="120" height="70" rx="14"/><path class="st t" d="M24 28v34"/><path class="st t" d="M40 28v34"/><path class="st t" d="M56 28v34"/><path class="st t" d="M72 28v34"/><path class="st" d="M16 56 82 32" style="stroke:var(--gray)"/><circle class="lime" cx="100" cy="45" r="10"/></svg></div>
+            <span class="lp-pain__no">04 · 세지 않음</span>
+            <p class="lp-pain__q">몇 통 먹었는지 따로 세 본 적이 없어요</p>
+            <p class="lp-pain__a"><svg aria-hidden="true"><use href="#i-arrow"/></svg>끼니마다 한 번 누르면 저절로 세져요</p>
+          </li>
+        </ul>
+        <div class="lp-insight rv" data-inview>
+          <div class="lp-insight__icon" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <p>도시락을 쉬게 되는 건 <span class="lp-strike">의지</span> 탓이 아니에요.<br><span class="lp-mark">나한테 딱 맞는 한 판의 기준</span>이 아직 없을 뿐이에요.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 이렇게 써요 (고정 휴대폰) -->
+    <section id="how" class="lp-section" aria-labelledby="how-title">
+      <div class="lp-wrap">
+        <div class="lp-head">
+          <p class="lp-eyebrow rv">이렇게 써요</p>
+          <h2 id="how-title" class="lp-title rv-lines"><span class="lp-line"><span>짜고, 먹고, 돌아보면</span></span><span class="lp-line"><span><em>한 판이 끝나요.</em></span></span></h2>
+        </div>
+        <div class="lp-how">
+          <ol class="lp-how__steps">
+            <li class="lp-how__step is-on" data-step="0" tabindex="0">
+              <p class="lp-how__no"><b>1</b><span class="lp-chip">가입 없이 바로</span></p>
+              <h3 class="lp-how__title">먹을 날만 고르면<br>몇 통 만들지 알려 드려요</h3>
+              <p class="lp-body2">달력에서 도시락을 먹을 날을 누르면 통 수가 바로 나와요. 레시피도 함께 고를 수 있어요.</p>
+            </li>
+            <li class="lp-how__step" data-step="1" tabindex="0">
+              <p class="lp-how__no"><b>2</b><span class="lp-chip">하루 10초</span></p>
+              <h3 class="lp-how__title">끼니마다<br>'먹음' 한 번이면 끝</h3>
+              <p class="lp-body2">열면 오늘의 통이 이미 골라져 있어요. 잘못 눌렀다면 바로 되돌릴 수 있어요.</p>
+            </li>
+            <li class="lp-how__step" data-step="2" tabindex="0">
+              <p class="lp-how__no"><b>3</b><span class="lp-chip">판 끝에 한 번</span></p>
+              <h3 class="lp-how__title">돌아보면<br>다음 판 통 수가 정해져요</h3>
+              <p class="lp-body2">못 먹은 까닭을 고르면 다음 판에 몇 통이 맞을지 함께 정해 드려요. 이게 나만의 기준이 돼요.</p>
+            </li>
+          </ol>
+          <div class="lp-how__dev">
+            <div class="lp-phone" role="img" aria-label="단계별 앱 화면 예시">
+              <div class="lp-phone__screen">
+                <div class="lp-scr is-on" data-scr="0">
+                  <p class="lp-caption">새 판 · 1단계</p>
+                  <h4>언제 먹을까요?</h4>
+                  <p class="lp-caption">12월 둘째 주</p>
+                  <div class="lp-days" data-k="days">
+                    <span class="lp-day">일</span><span class="lp-day" data-pick>월</span><span class="lp-day" data-pick>화</span><span class="lp-day" data-pick>수</span><span class="lp-day" data-pick>목</span><span class="lp-day" data-pick>금</span><span class="lp-day">토</span>
+                  </div>
+                  <div class="lp-answer"><b data-k="dayCount">0</b><span>통 만들면 돼요</span></div>
+                  <span class="lp-chip lp-chip--ink"><svg aria-hidden="true"><use href="#i-check"/></svg>레시피도 고를 수 있어요</span>
+                </div>
+                <div class="lp-scr" data-scr="1">
+                  <p class="lp-caption">오늘 · 12월 12일 (금)</p>
+                  <div class="lp-tally">
+                    <p class="lp-tally__row"><span class="lp-tally__num" data-k="n2">2</span><span class="lp-tally__unit">/ 5통 먹음</span></p>
+                    <div class="lp-cells" data-k="c2">
+                      <span class="lp-cell is-eat"><svg><use href="#i-check"/></svg></span>
+                      <span class="lp-cell is-eat"><svg><use href="#i-check"/></svg></span>
+                      <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                      <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                      <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                    </div>
+                  </div>
+                  <div class="lp-today">
+                    <p class="lp-caption">오늘의 통 · 3번째 통</p>
+                    <p class="lp-today__name">계란말이 도시락</p>
+                    <div class="lp-eatrow">
+                      <span class="lp-eat lp-eat--yes" data-k="y2"><svg><use href="#i-check"/></svg>먹음</span>
+                      <span class="lp-eat lp-eat--no"><svg><use href="#i-x"/></svg>못 먹음</span>
+                    </div>
+                  </div>
+                  <span class="lp-chip"><svg aria-hidden="true"><use href="#i-undo"/></svg>잘못 눌렀다면 되돌리기</span>
+                </div>
+                <div class="lp-scr" data-scr="2">
+                  <p class="lp-caption">판 돌아보기 · 5통 중 4통 먹음</p>
+                  <h4>못 먹은 1통, 까닭은요?</h4>
+                  <div class="lp-reasons" data-k="reasons">
+                    <span class="lp-reason"><i></i>양이 많았어요</span>
+                    <span class="lp-reason"><i></i>약속이 생겼어요</span>
+                    <span class="lp-reason"><i></i>질렸어요</span>
+                  </div>
+                  <div class="lp-rule" data-k="rule" style="opacity:0">
+                    <p class="lp-rule__label">나만의 기준이 정해졌어요</p>
+                    <p class="lp-rule__value">다음 판 4통</p>
+                    <p class="lp-rule__why">양이 많아 남은 통 1개 → 4통</p>
+                  </div>
+                </div>
+                <div class="lp-bar" aria-hidden="true"><i data-k="bar"></i></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 숫자 띠 -->
+    <section class="lp-section lp-dark" aria-labelledby="num-title">
+      <div class="lp-wrap">
+        <div class="lp-head lp-head--center">
+          <p class="lp-eyebrow rv">가볍게</p>
+          <h2 id="num-title" class="lp-title rv-lines"><span class="lp-line"><span>기록은 짧게,</span></span><span class="lp-line"><span><em>도시락은 끝까지.</em></span></span></h2>
+        </div>
+        <div class="lp-stats">
+          <div class="lp-stat rv" style="--d:0s"><p class="lp-stat__num"><span class="lp-count" data-to="10">0</span><small>초</small></p><p class="lp-stat__label">하루에 드는 시간<span>오늘 화면을 열고 한 번 누르기까지 (목표)</span></p></div>
+          <div class="lp-stat rv" style="--d:.12s"><p class="lp-stat__num"><span class="lp-count" data-to="1">0</span><small>번</small></p><p class="lp-stat__label">먹었으면 누르기 한 번<span>통 번호를 고르지 않아도 오늘의 통이 골라져 있어요</span></p></div>
+          <div class="lp-stat rv" style="--d:.24s"><p class="lp-stat__num"><span class="lp-count" data-to="0" data-from="9">9</span><small>개</small></p><p class="lp-stat__label">저절로 뜨는 창<span>가입과 알림은 필요해질 때만 물어요</span></p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. 판 결과 -->
+    <section id="result" class="lp-section" aria-labelledby="first-title">
+      <div class="lp-wrap lp-split">
+        <div>
+          <div class="lp-head">
+            <p class="lp-eyebrow rv">판 결과</p>
+            <h2 id="first-title" class="lp-title rv-lines"><span class="lp-line"><span>남긴 통보다</span></span><span class="lp-line"><span><em>먹은 통을 먼저, 크게.</em></span></span></h2>
+            <p class="lp-lead rv">한 판이 끝나면 끝까지 먹은 통 수를 가장 크게 보여 드려요. 그리고 다음 판이 조금 더 나한테 맞도록 통 수를 함께 맞춰요.</p>
+          </div>
+          <ul class="lp-points">
+            <li class="rv" style="--d:.05s"><span><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>먹은 끼니 먼저</b><p>"5통 중 4통 먹음"처럼 해낸 것부터 말해요</p></div></li>
+            <li class="rv" style="--d:.15s"><span><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>다음 판 통 수</b><p>못 먹은 까닭을 보고 내게 맞는 양을 찾아요</p></div></li>
+            <li class="rv" style="--d:.25s"><span><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>쉬어도 그대로</b><p>쉬었다 와도 기록과 도시락 싼 날 수는 남아 있어요</p></div></li>
+          </ul>
+        </div>
+        <div class="lp-result rv rv--right" data-inview id="resultCard">
+          <span class="lp-result__deco" aria-hidden="true"></span>
+          <img class="lp-obj lp-obj--g4" src="/_blob/48785e168e2a0679c60d978ad21fb450" alt="" width="636" height="527">
+          <div class="lp-result__card" role="img" aria-label="판 결과 예시: 5통 중 4통 먹음, 80%, 다음 판 4통">
+            <p class="lp-caption">이번 판 결과 · 12월 9일 ~ 12월 13일</p>
+            <div class="lp-result__top">
+              <div class="lp-ring">
+                <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-k="ring"/></svg>
+                <div class="lp-ring__txt"><b class="lp-count" data-to="4">0</b><span>/ 5통 먹음</span></div>
+              </div>
+              <div style="flex:1;min-width:0">
+                <div class="lp-cells" data-k="rcells">
+                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
+                  <span class="lp-cell" data-miss><svg><use href="#i-minus"/></svg></span>
+                </div>
+                <p class="lp-caption" style="margin-top:8px">먹음 4 · 못 먹음 1 · 80%</p>
+              </div>
+            </div>
+            <p class="lp-result__cheer">4통을 끝까지 먹었어요. 다음 판도 함께해요.</p>
+            <div class="lp-rule">
+              <p class="lp-rule__label">나만의 기준이 정해졌어요</p>
+              <p class="lp-rule__value">다음 판 4통</p>
+              <p class="lp-rule__why">양이 많아 남은 통 1개 → 4통</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. 보관 안내 -->
+    <section id="keep" class="lp-section lp-section--card" aria-labelledby="keep-title">
+      <div class="lp-wrap">
+        <div class="lp-head">
+          <p class="lp-eyebrow rv">보관 안내</p>
+          <h2 id="keep-title" class="lp-title rv-lines"><span class="lp-line"><span>확인된 것만,</span></span><span class="lp-line"><span><em>출처와 함께.</em></span></span></h2>
+          <p class="lp-lead rv">메뉴 이름을 적으면 공식 자료로 확인된 보관 방법을 출처와 함께 보여 드려요. 확인되지 않은 메뉴는 그렇다고 솔직하게 말해요.</p>
+        </div>
+        <div class="lp-keep">
+          <article class="lp-keepcard rv rv--left">
+            <span class="lp-chip lp-chip--ink" style="align-self:flex-start"><svg class="lp-check-draw" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>보관 방법 확인됨</span>
+            <p class="lp-keepcard__menu">레시피에서 고른 메뉴</p>
+            <ul class="lp-keepcard__list">
+              <li><svg aria-hidden="true"><use href="#i-snow"/></svg>냉장·냉동 중 어디에 둘지</li>
+              <li><svg aria-hidden="true"><use href="#i-fire"/></svg>다시 데우는 방법</li>
+              <li><svg aria-hidden="true"><use href="#i-doc"/></svg>자료 이름 · 발행일 · 확인한 날짜</li>
+            </ul>
+            <p class="lp-src">판 도중에도 '보관 안내 다시 보기'에서 언제든 다시 볼 수 있어요</p>
+          </article>
+          <article class="lp-keepcard rv rv--right">
+            <span class="lp-chip lp-chip--gray" style="align-self:flex-start"><svg aria-hidden="true"><use href="#i-circle"/></svg>보관 방법 확인 안 됨</span>
+            <p class="lp-keepcard__menu">직접 이름을 적은 메뉴</p>
+            <ul class="lp-keepcard__list">
+              <li><svg aria-hidden="true"><use href="#i-circle"/></svg>짐작으로 날짜를 말하지 않아요</li>
+              <li><svg aria-hidden="true"><use href="#i-circle"/></svg>확인 안 됐다는 사실을 그대로 보여요</li>
+              <li><svg aria-hidden="true"><use href="#i-check"/></svg>체크는 막지 않아요</li>
+            </ul>
+            <p class="lp-src">먹을지 말지는 늘 내가 정해요. 우리는 판정하지 않아요</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. 약속 -->
+    <section class="lp-section" aria-labelledby="promise-title">
+      <div class="lp-wrap">
+        <div class="lp-head">
+          <p class="lp-eyebrow rv">우리의 약속</p>
+          <h2 id="promise-title" class="lp-title rv-lines"><span class="lp-line"><span>가볍게 쓰고,</span></span><span class="lp-line"><span><em>끝까지 든든하게.</em></span></span></h2>
+        </div>
+        <ul class="lp-promises">
+          <li class="lp-promise rv" style="--d:0s">
+            <span class="lp-promise__icon" aria-hidden="true"><svg><use href="#i-hand"/></svg></span>
+            <h3 class="lp-h3">탓하지 않아요</h3>
+            <ul><li>못 먹은 통에 빨간색을 쓰지 않아요</li><li>상해서 버린 통도 기록의 하나일 뿐이에요</li></ul>
+            <div class="lp-promise__demo" aria-hidden="true"><span class="lp-chip">먹음 4</span><span class="lp-chip lp-chip--gray">못 먹음 1</span></div>
+          </li>
+          <li class="lp-promise rv" style="--d:.1s">
+            <span class="lp-promise__icon" aria-hidden="true"><svg><use href="#i-quiet"/></svg></span>
+            <h3 class="lp-h3">끼어들지 않아요</h3>
+            <ul><li>저절로 뜨는 창이 없어요</li><li>가입과 알림은 필요해질 때만 물어요</li></ul>
+            <div class="lp-promise__demo" aria-hidden="true"><span class="lp-chip">가입은 판을 저장할 때만</span></div>
+          </li>
+          <li class="lp-promise rv" style="--d:.2s">
+            <span class="lp-promise__icon" aria-hidden="true"><svg><use href="#i-undo"/></svg></span>
+            <h3 class="lp-h3">언제든 고칠 수 있어요</h3>
+            <ul><li>잘못 눌렀다면 바로 되돌리기</li><li>판 도중에도 달력에서 고칠 수 있어요</li></ul>
+            <div class="lp-promise__demo" aria-hidden="true"><span class="lp-chip lp-chip--ink">4번째 통 먹음 · <b style="color:var(--lime)">되돌리기</b></span></div>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 9. 함께하기 -->
+    <section id="together" class="lp-section lp-section--card" aria-labelledby="together-title">
+      <div class="lp-wrap lp-together">
+        <div class="lp-together__visual rv rv--left" data-inview id="feed">
+          <div class="lp-together__img"><img src="/_blob/8cf71c640d3650ba1254b185e6df1bbf" alt="서로 다른 도시락 여섯 개" width="1536" height="1024" loading="lazy" decoding="async"></div>
+          <div class="lp-feed" aria-hidden="true">
+            <div class="lp-feed__item"><i class="l">가</i>3번째 통 먹음<b>방금</b></div>
+            <div class="lp-feed__item"><i class="d">나</i>이번 판 완주<b>1분 전</b></div>
+            <div class="lp-feed__item"><i>다</i>새 판 시작 · 4통<b>3분 전</b></div>
+          </div>
+        </div>
+        <div>
+          <div class="lp-head">
+            <span class="lp-soon rv">다음 버전</span>
+            <h2 id="together-title" class="lp-title rv-lines"><span class="lp-line"><span>혼자 하던 밀프렙,</span></span><span class="lp-line"><span><em>함께 완주해요.</em></span></span></h2>
+            <p class="lp-lead rv">같은 반 친구들과 한 판을 함께 도는 반 챌린지를 준비하고 있어요. 서로의 체크가 다음 끼니를 붙잡아 줘요.</p>
+          </div>
+          <div class="lp-classbar rv" aria-hidden="true">
+            <p>우리 반 오늘 체크 <span><b data-k="classN">0</b> / 12명</span></p>
+            <div class="lp-dots" data-k="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <p class="lp-caption rv" style="margin-top:var(--space-m)">화면은 다음 버전 예시예요. 이름 대신 글자로 표시했어요.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. 마지막 권유 -->
+    <section id="start" class="lp-final" aria-labelledby="final-title">
+      <div class="lp-wrap">
+        <div class="lp-final__box rv rv--scale">
+          <span class="lp-final__ring" aria-hidden="true"></span>
+          <div>
+            <h2 id="final-title" class="lp-title rv-lines"><span class="lp-line"><span>이번 주 도시락,</span></span><span class="lp-line"><span>마지막 통까지 함께해요.</span></span></h2>
+            <p class="lp-final__sub">먹을 날만 고르면 시작이에요. 가입은 판을 저장할 때만 해요.</p>
+            <div class="lp-btns">
+              <a class="lp-btn lp-btn--primary lp-btn--shine" href="#start" data-cta>첫 판 둘러보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            </div>
+            <p class="lp-final__note">지금은 미리 보기 버전이에요. 써 보고 느낀 점을 들려주시면 다음 판에 담을게요.</p>
+          </div>
+          <div class="lp-final__art lp-parallax" data-py="-0.05" aria-hidden="true">
+            <img class="lp-obj lp-obj--g3" src="/_blob/564e7534ff90396de5ee223a3e541385" alt="" width="646" height="773">
+            <img class="lp-obj lp-obj--g1s" src="/_blob/faf2cf85dac77e99c266579fb098a555" alt="" width="800" height="529">
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lp-foot">
+    <div class="lp-wrap">
+      <p class="lp-caption">밀프렙 트레이너 (가칭) · 밀프렙 완주 챌린지<br>그림과 화면은 이해를 돕기 위한 예시예요.</p>
+      <nav class="lp-foot__links" aria-label="아래 링크">
+        <a href="#privacy" data-privacy>개인정보 처리방침</a>
+        <a href="#top">맨 위로</a>
+      </nav>
+    </div>
+  </footer>
+</div>
+<script>
+(function () {
+  var root = document.getElementById('lp');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (s, el) { return (el || root).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || root).querySelectorAll(s)); };
+  var k = function (name, el) { return $('[data-k="' + name + '"]', el); };
+  var timers = [];
+  var later = function (fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; };
+  var canScroll = function () { return document.documentElement.scrollHeight > window.innerHeight + 80; };
+
+  /* 흘러가는 띠: 내용을 두 번 이어 붙여 끊김 없이 돎 */
+  $$('[data-dup]').forEach(function (row) { row.innerHTML += row.innerHTML; });
+
+  /* 스크롤 문장: 낱말마다 감쌈 */
+  $$('[data-say]').forEach(function (el) {
+    var out = '';
+    Array.prototype.forEach.call(el.childNodes, function (n) {
+      var hl = n.nodeType === 1;
+      (n.textContent || '').split(/(\s+)/).forEach(function (w) {
+        out += /^\s+$/.test(w) || !w ? w : '<span class="w' + (hl ? ' w--hl' : '') + '">' + w + '</span>';
+      });
+    });
+    el.innerHTML = out;
+  });
+
+  if (reduce) {
+    $$('.lp-count').forEach(function (c) { c.textContent = c.dataset.to; });
+    $$('[data-say] .w').forEach(function (w) { w.classList.add('is-lit'); });
+    $$('.rv-lines, .rv, [data-inview]').forEach(function (e) { e.classList.add('is-in'); });
+    return;
+  }
+  root.classList.add('lp-motion');
+
+  /* 숫자 올라가기 */
+  function countUp(el, dur) {
+    var to = +el.dataset.to, from = el.dataset.from ? +el.dataset.from : 0, t0 = null;
+    dur = dur || 1200;
+    function step(t) {
+      if (!t0) t0 = t;
+      var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.round(from + (to - from) * e);
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* 화면에 들어오면 한 번 실행 */
+  var onIn = new Map();
+  onIn.set('resultCard', function (el) {
+    var ring = k('ring', el); ring.style.strokeDashoffset = String(314 * (1 - 0.8));
+    k('rcells', el).querySelectorAll('.lp-cell').forEach(function (c, i) {
+      later(function () { c.classList.add(c.hasAttribute('data-miss') ? 'is-miss' : 'is-eat'); }, 400 + i * 160);
+    });
+  });
+  onIn.set('feed', function (el) {
+    var items = $$('.lp-feed__item', el), dots = $$('.lp-dots i'), n = k('classN');
+    function run() {
+      items.forEach(function (it) { it.classList.remove('is-on'); });
+      dots.forEach(function (d) { d.classList.remove('is-on'); });
+      n.textContent = '0';
+      items.forEach(function (it, i) { later(function () { it.classList.add('is-on'); }, 300 + i * 700); });
+      [0, 3, 5, 1, 8, 10, 2, 6].forEach(function (d, i) {
+        later(function () { dots[d].classList.add('is-on'); n.textContent = String(i + 1); }, 500 + i * 380);
+      });
+      later(run, 7000);
+    }
+    run();
+  });
+
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (ents) {
+    ents.forEach(function (en) {
+      if (!en.isIntersecting) return;
+      var el = en.target;
+      el.classList.add('is-in');
+      if (el.classList.contains('lp-count')) countUp(el);
+      var fn = el.id && onIn.get(el.id); if (fn) fn(el);
+      io.unobserve(el);
+    });
+  }, { threshold: 0.18, rootMargin: '0px 0px -8% 0px' }) : null;
+  var watch = $$('.rv, .rv-lines, [data-inview], .lp-count');
+  if (io) watch.forEach(function (e) { io.observe(e); });
+  else watch.forEach(function (e) { e.classList.add('is-in'); if (e.classList.contains('lp-count')) e.textContent = e.dataset.to; });
+
+  /* 굴러가는 낱말 */
+  $$('.lp-roll').forEach(function (roll) {
+    var words = $$(':scope > span', roll), i = 0;
+    setInterval(function () {
+      var cur = words[i]; i = (i + 1) % words.length; var nx = words[i];
+      cur.classList.remove('is-now'); cur.classList.add('is-out');
+      nx.classList.remove('is-out'); nx.classList.add('is-now');
+      setTimeout(function () { cur.classList.remove('is-out'); }, 650);
+    }, 2200);
+  });
+
+  /* 첫 화면 휴대폰: 먹음 누르기 시연 (되풀이) */
+  (function heroDemo() {
+    var ph = document.getElementById('heroPhone'); if (!ph) return;
+    var menus = ['제육볶음', '닭가슴살 덮밥', '계란말이 도시락'];
+    var cells = $$('.lp-cell', k('cells', ph)), num = k('num', ph), pct = k('pct', ph), menu = k('menu', ph), nth = k('nth', ph);
+    var yes = k('yes', ph), toast = k('toast', ph), tt = k('toastText', ph), tap = k('tap', ph);
+    var eaten = 3;
+    function place() {
+      var a = yes.getBoundingClientRect(), b = ph.querySelector('.lp-phone__screen').getBoundingClientRect();
+      tap.style.left = (a.left - b.left + a.width / 2 - 17) + 'px';
+      tap.style.top = (a.top - b.top + a.height / 2 - 17) + 'px';
+    }
+    function set(n) {
+      cells.forEach(function (c, i) { c.classList.toggle('is-eat', i < n); });
+      num.textContent = n; pct.textContent = Math.round(n / 5 * 100) + '%';
+      var next = Math.min(n, 4);
+      menu.textContent = menus[next % menus.length]; nth.textContent = '오늘의 통 · ' + (next + 1) + '번째 통';
+    }
+    function cycle() {
+      place();
+      tap.classList.add('is-on');
+      later(function () { yes.classList.add('is-press'); }, 450);
+      later(function () {
+        yes.classList.remove('is-press'); tap.classList.remove('is-on');
+        eaten += 1;
+        cells[eaten - 1].classList.add('is-eat');
+        num.textContent = eaten; num.classList.remove('is-bump'); void num.offsetWidth; num.classList.add('is-bump');
+        pct.textContent = Math.round(eaten / 5 * 100) + '%';
+        tt.textContent = eaten + '번째 통을 먹음으로 남겼어요';
+        toast.classList.add('is-on');
+      }, 650);
+      later(function () {
+        toast.classList.remove('is-on');
+        if (eaten < 5) {
+          menu.textContent = menus[eaten % menus.length]; menu.classList.remove('is-swap'); void menu.offsetWidth; menu.classList.add('is-swap');
+          nth.textContent = '오늘의 통 · ' + (eaten + 1) + '번째 통';
+        }
+      }, 2700);
+      later(function () {
+        if (eaten >= 5) { eaten = 3; set(3); }
+        cycle();
+      }, eaten >= 4 ? 4600 : 3600);
+    }
+    set(3);
+    later(cycle, 1400);
+  })();
+
+  /* 이렇게 써요: 단계와 휴대폰 화면 */
+  (function how() {
+    var steps = $$('.lp-how__step'), scrs = $$('.lp-scr'), bar = k('bar');
+    if (!steps.length) return;
+    var cur = -1, auto = null, playT = [];
+    function clearPlay() { playT.forEach(clearTimeout); playT = []; }
+    function p(fn, ms) { playT.push(setTimeout(fn, ms)); }
+    function play(i) {
+      clearPlay();
+      var s = scrs[i];
+      if (i === 0) {
+        var days = $$('[data-pick]', s), cnt = k('dayCount', s);
+        days.forEach(function (d) { d.classList.remove('is-on'); }); cnt.textContent = '0';
+        days.forEach(function (d, j) { p(function () { d.classList.add('is-on'); cnt.textContent = String(j + 1); }, 350 + j * 320); });
+      } else if (i === 1) {
+        var cs = $$('.lp-cell', k('c2', s)), n = k('n2', s), y = k('y2', s);
+        cs.forEach(function (c, j) { c.classList.toggle('is-eat', j < 2); }); n.textContent = '2';
+        p(function () { y.classList.add('is-press'); }, 900);
+        p(function () { y.classList.remove('is-press'); cs[2].classList.add('is-eat'); n.textContent = '3'; n.classList.remove('is-bump'); void n.offsetWidth; n.classList.add('is-bump'); }, 1100);
+      } else {
+        var rs = $$('.lp-reason', k('reasons', s)), rule = k('rule', s);
+        rs.forEach(function (r) { r.classList.remove('is-on'); }); rule.style.opacity = '0'; rule.classList.remove('is-pop');
+        p(function () { rs[0].classList.add('is-on'); }, 800);
+        p(function () { rule.style.opacity = '1'; rule.classList.add('is-pop'); }, 1500);
+      }
+    }
+    function go(i) {
+      if (i === cur) return; cur = i;
+      steps.forEach(function (s, j) { s.classList.toggle('is-on', j === i); });
+      scrs.forEach(function (s, j) { s.classList.toggle('is-on', j === i); });
+      play(i);
+      bar.classList.remove('is-run'); void bar.offsetWidth;
+      if (auto) bar.classList.add('is-run');
+    }
+    function startAuto() {
+      if (auto) return;
+      auto = setInterval(function () { go((cur + 1) % steps.length); }, 4200);
+      bar.style.setProperty('--t', '4.2s'); bar.classList.add('is-run');
+    }
+    steps.forEach(function (s, j) {
+      s.addEventListener('click', function () { go(j); });
+      s.addEventListener('focus', function () { go(j); });
+    });
+    var small = window.matchMedia('(max-width: 680px)');
+    if (!canScroll() || small.matches || !('IntersectionObserver' in window)) { go(0); startAuto(); return; }
+    var sio = new IntersectionObserver(function (ents) {
+      ents.forEach(function (en) { if (en.isIntersecting) go(+en.target.dataset.step); });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    steps.forEach(function (s) { sio.observe(s); });
+    go(0);
+  })();
+
+  /* 스크롤 문장 진해짐 · 진행 띠 · 위 줄 · 겹쳐 움직임 */
+  var say = $('[data-say]'), words = say ? $$('.w', say) : [];
+  var bar = $('.lp-progress'), nav = $('.lp-nav'), par = $$('[data-py]');
+  function lightWords(r) { var n = Math.round(words.length * r); words.forEach(function (w, i) { w.classList.toggle('is-lit', i < n); }); }
+  if (!canScroll()) {
+    /* 미리보기처럼 스크롤이 없으면 시간에 맞춰 한 번 진해짐 */
+    words.forEach(function (w, i) { later(function () { w.classList.add('is-lit'); }, 600 + i * 120); });
+  }
+  var ticking = false;
+  function onScroll() {
+    ticking = false;
+    var h = document.documentElement, max = h.scrollHeight - innerHeight;
+    if (bar) bar.style.setProperty('--p', max > 0 ? (scrollY / max).toFixed(4) : 0);
+    if (nav) nav.classList.toggle('is-stuck', scrollY > 10);
+    if (say && canScroll()) {
+      var r = say.getBoundingClientRect();
+      lightWords(Math.max(0, Math.min(1, (innerHeight * 0.85 - r.top) / (innerHeight * 0.55))));
+    }
+    par.forEach(function (el) {
+      var r = el.parentNode.getBoundingClientRect();
+      el.style.setProperty('--py', ((r.top + r.height / 2 - innerHeight / 2) * +el.dataset.py).toFixed(1) + 'px');
+    });
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+})();
+</script>

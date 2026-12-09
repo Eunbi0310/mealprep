@@ -30,7 +30,7 @@
   </main>
 
   <dialog class="sheet" id="sheet-next" aria-labelledby="sheet-next-title">
-    <h2 class="sheet__title" id="sheet-next-title">다음 판은 언제 시작할까요?</h2>
+    <h2 class="sheet__title" id="sheet-next-title" tabindex="-1">다음 판은 언제 시작할까요?</h2>
     <div id="nextBody" style="margin-top:var(--spacing-xl)">
       <mp-stepper id="nextDays" label="다음 판까지 일수" min="1" max="60" value="7" unit="일 뒤"
         range-text="1일부터 60일 사이로 정해 주세요." error-text="1일부터 60일 사이로 정해 주세요"></mp-stepper>
@@ -41,8 +41,16 @@
       <p class="t-body1">아직 마친 판이 없어요.</p>
       <p class="t-body2" style="margin-top:var(--spacing-s)"><a href="18-다음판날짜.html?scenario=rest" style="text-decoration:underline">판 결과 확인 뒤 장면으로 보기</a></p>
     </div>
-    <div class="sheet__actions">
+    <div class="sheet__actions" id="decideActions">
       <button type="button" class="btn btn-primary" id="decideBtn">정하기</button>
+    </div>
+    <!-- 판 돌아보기 흐름(17 확인)에서 정한 뒤: 바로 새 판 짜기 또는 그날 시작 (2026-12-09 사용자 팀 피드백) -->
+    <div id="nextPart" hidden>
+      <p class="t-body1" style="margin-top:var(--spacing-s)">기다리지 않고 지금 짜도 돼요.<br>지난 판 결과로 통 수를 알려 드려요.</p>
+      <div class="sheet__actions">
+        <button type="button" class="btn btn-primary" id="newPlanBtn">새 판 짜기</button>
+        <button type="button" class="btn btn-text" id="laterBtn">그날 시작할게요</button>
+      </div>
     </div>
   </dialog>
 
@@ -53,6 +61,11 @@
       var sheet = document.getElementById('sheet-next');
       var stepper = document.getElementById('nextDays');
       var decided = false;
+      // 어디서 왔는지: 'flow' = 17 확인(판 돌아보기 흐름), '17' = 17 바꾸기
+      var pd = MP.getPageData();
+      var from = pd && pd.from ? pd.from : null;
+      if (pd) MP.clearPageData();
+      var leaving = false;
 
       if (!r) {
         document.getElementById('nextBody').hidden = true;
@@ -78,14 +91,39 @@
         var res = MP.setNextDays(stepper.value);
         if (!res.ok) { stepper.showError(res.error); return; }
         decided = true;
+        if (from === 'flow') { showNextPart(); return; }
         MP.closeSheet(sheet);
       });
+
+      // 흐름: 정한 날을 보여 주고 "새 판 짜기" 또는 "그날 시작할게요"
+      function showNextPart() {
+        bgNext();
+        var t = document.getElementById('sheet-next-title');
+        t.textContent = '다음 판은 ' + MP.formatDate(MP.getResult().다음판.예정일) + '이에요';
+        document.getElementById('nextBody').hidden = true;
+        document.getElementById('decideActions').hidden = true;
+        document.getElementById('nextPart').hidden = false;
+        t.focus();
+      }
+      function later() {
+        leaving = true;
+        var u = MP.getUser();
+        if (u.알림동의 === null || u.알림동의 === undefined) MP.navigateTo('19', { from: '18' });
+        else MP.navigateTo('10');
+      }
+      document.getElementById('newPlanBtn').addEventListener('click', function () {
+        leaving = true;
+        MP.saveDraft(null);
+        MP.navigateTo('02');
+      });
+      document.getElementById('laterBtn').addEventListener('click', later);
       // 정하지 않고 닫으면 지금 값(기본 7일) 그대로 두고 17로 돌아감
       sheet.addEventListener('mp:sheet-close', function () {
         bgNext();
-        var pd = MP.getPageData();
-        MP.clearPageData();
-        if (pd && pd.from === '17') MP.navigateTo('17', null, { dir: 'back' });
+        if (leaving) return;
+        // 흐름에서 닫으면 지금 값 그대로 "그날 시작할게요"와 같게
+        if (from === 'flow') { later(); return; }
+        if (from === '17') MP.navigateTo('17', null, { dir: 'back' });
         else if (decided) MP.toast('다음 판은 ' + MP.formatDate(MP.getResult().다음판.예정일) + '이에요');
       });
 

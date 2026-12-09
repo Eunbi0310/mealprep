@@ -1,0 +1,36 @@
+<!-- @dsCard group="Cards" height=360 subtitle="먹은 통을 먼저, 크게 — 진행 중 · 판 결과" -->
+<div class="lp" style="padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:16px;background:var(--white)">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="t-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="t-minus" viewBox="0 0 24 24"><path d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  </svg>
+  <div class="lp-tally" role="img" aria-label="5통 중 3통 먹음, 남은 통 2개">
+    <p class="lp-tally__label">이번 판 · 12월 9일 ~ 12월 13일</p>
+    <p class="lp-tally__row"><span class="lp-tally__num">3</span><span class="lp-tally__unit">/ 5통 먹음</span><span class="lp-tally__pct">60%</span></p>
+    <div class="lp-cells">
+      <span class="lp-cell lp-cell--eat"><svg><use href="#t-check"/></svg></span>
+      <span class="lp-cell lp-cell--eat"><svg><use href="#t-check"/></svg></span>
+      <span class="lp-cell lp-cell--eat"><svg><use href="#t-check"/></svg></span>
+      <span class="lp-cell lp-cell--open"></span>
+      <span class="lp-cell lp-cell--open"></span>
+    </div>
+    <p class="lp-tally__sum">먹음 3 · 못 먹음 0 · 남은 통 2개</p>
+  </div>
+  <div class="lp-tally lp-tally--lg" role="img" aria-label="판 결과 5통 중 4통 먹음">
+    <p class="lp-tally__label">이번 판 결과 · 5통 중</p>
+    <p class="lp-tally__row"><span class="lp-tally__num">4</span><span class="lp-tally__unit">통 먹음</span><span class="lp-tally__pct">80%</span></p>
+    <div class="lp-cells">
+      <span class="lp-cell lp-cell--eat"><svg><use href="#t-check"/></svg></span>
+      <span class="lp-cell lp-cell--eat"><svg><use href="#t-check"/></svg></span>
+      <span class="lp-cell lp-cell--eat"><svg><use href="#t-check"/></svg></span>
+      <span class="lp-cell lp-cell--eat"><svg><use href="#t-check"/></svg></span>
+      <span class="lp-cell lp-cell--miss"><svg><use href="#t-minus"/></svg></span>
+    </div>
+    <p class="lp-tally__sum">먹음 4 · 못 먹음 1</p>
+  </div>
+  <div class="lp-rule" style="grid-column:1 / -1">
+    <p class="lp-rule__label">나만의 기준이 정해졌어요</p>
+    <p class="lp-rule__value">다음 판 4통</p>
+    <p class="lp-rule__why">양이 많아 남은 통 1개 → 4통</p>
+  </div>
+</div>

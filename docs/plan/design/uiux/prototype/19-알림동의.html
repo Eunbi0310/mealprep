@@ -71,7 +71,7 @@
       sheet.addEventListener('mp:sheet-close', function () {
         var pd = MP.getPageData();
         MP.clearPageData();
-        if (answered || (pd && pd.from === '17')) MP.navigateTo('10');
+        if (answered || (pd && (pd.from === '17' || pd.from === '18'))) MP.navigateTo('10');
       });
 
       MP.openSheet(sheet);

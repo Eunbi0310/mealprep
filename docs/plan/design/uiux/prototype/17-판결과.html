@@ -118,13 +118,12 @@
         '다음 판은 ' + r.다음판.일수 + '일 뒤 · ' + MP.formatDate(r.다음판.예정일);
       document.getElementById('changeBtn').addEventListener('click', function () { MP.navigateTo('18', { from: '17' }); });
 
-      // 확인: 예정일 확정 → 알림 동의를 안 물었으면 19 → 10 오늘 상태 C
+      // 확인: 18 다음 판 날짜 → 새 판 짜기(02) 또는 그날 시작(19 알림 동의 → 10 오늘 상태 C)
       document.getElementById('okBtn').addEventListener('click', function () {
         if (!flow) { MP.goBack('20'); return; }
         ss(FLOW_KEY, null); ss('mp.reviewSteps', null);
-        var u = MP.getUser();
-        if (u.알림동의 === null || u.알림동의 === undefined) MP.navigateTo('19', { from: '17' });
-        else MP.navigateTo('10');
+        // 다음 판 날짜를 정하고 바로 새 판을 짤 수 있게 18로 (2026-12-09 사용자 팀 피드백). 19 알림 동의는 18의 "그날 시작할게요" 쪽에서 물음
+        MP.navigateTo('18', { from: 'flow' });
       });
     });
   </script>

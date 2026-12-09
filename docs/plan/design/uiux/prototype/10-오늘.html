@@ -37,11 +37,28 @@
           <button type="button" class="btn btn-miss" id="missBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>못 먹음</button>
         </div>
       </section>
+      <!-- 방금 먹은 통 줄: 오늘의 통 카드 바로 아래 (먹음 버튼 위치를 밀지 않음). 사진은 선택 -->
+      <div id="photoSlotA"></div>
       <div class="row-list" id="storageRow">
         <a class="row-btn" href="14-보관안내다시보기.html" data-go="14"><span class="row-btn__label">보관 안내 다시 보기</span>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
       </div>
     </div>
+
+    <!-- 상태 E: 마지막 통까지 정함 · 판 기간이 끝남 → 판 돌아보기로 (2026-12-09 사용자 팀 피드백) -->
+    <div id="stateE" class="stack-xxl" hidden>
+      <mp-summary-card source="plan"></mp-summary-card>
+      <section class="card review-entry" aria-labelledby="doneTitle">
+        <p class="t-h2" id="doneTitle"></p>
+        <p class="t-body1" id="doneDesc"></p>
+        <button type="button" class="btn btn-primary" id="reviewBtn">판 돌아보기</button>
+        <button type="button" class="btn btn-text is-sub btn-block" id="moreBoxBtn" hidden>통을 더 만들었어요</button>
+      </section>
+      <div id="photoSlotE"></div>
+    </div>
+
+    <!-- 방금 먹은 통 줄 (상태 A · E의 자리로 옮겨 씀) -->
+    <div class="photo-row" id="photoRow" hidden></div>
 
     <!-- 상태 B: 판은 시작했지만 통을 아직 안 적음 -->
     <div id="stateB" class="stack" hidden>
@@ -90,14 +107,14 @@
       if (ph === 'active' && cur.먹을날 && cur.먹을날.length && MP.diffDays(cur.먹을날[cur.먹을날.length - 1], MP.today()) > 0) {
         MP.markReview(); ph = 'review';
       }
-      // 판 끝 돌아보기 전이면 앱 첫 화면 규칙대로 15 또는 16 (uiux 2-2)
-      if (ph === 'review') { location.replace(MP.SCREENS[MP.entryScreen()].file); return; }
-
       var A = document.getElementById('stateA'), B = document.getElementById('stateB'), C = document.getElementById('stateC');
+      var E = document.getElementById('stateE');
       var eatBtn = document.getElementById('eatBtn'), missBtn = document.getElementById('missBtn');
       var card = document.getElementById('todayCard');
+      var photoRow = document.getElementById('photoRow');
+      var lastEaten = null; // 방금 먹은 통 번호 (사진 남기기 줄)
 
-      function show(el) { [A, B, C].forEach(function (x) { x.hidden = x !== el; }); }
+      function show(el) { [A, B, C, E].forEach(function (x) { x.hidden = x !== el; }); placePhotoRow(); }
 
       // 오늘의 통 카드: 번호가 가장 작은 "안 정함" 통이 저절로 골라짐 (NFR-P3)
       function renderToday(animate) {
@@ -109,14 +126,29 @@
           eatBtn.setAttribute('aria-label', b.번호 + '번째 통, ' + MP.menuName(b) + ', 먹음으로 남기기');
           missBtn.setAttribute('aria-label', b.번호 + '번째 통, 못 먹음');
           document.querySelectorAll('[data-bind="no"]').forEach(function (el) { el.textContent = b.번호; });
-        } else {
-          // 다른 기기에서 이미 다 체크된 판 (uiux 4-10 상태 E): 누르면 12 아래 창
-          head.textContent = '오늘의 통';
-          menu.textContent = '이 판은 ' + MP.stats().통수 + '통 모두 체크했어요.';
-          eatBtn.setAttribute('aria-label', '먹음');
-          missBtn.setAttribute('aria-label', '못 먹음');
         }
         if (animate && !MP.reducedMotion()) { card.classList.remove('is-swap'); void card.offsetWidth; card.classList.add('is-swap'); }
+      }
+
+      // 상태 E: 마지막 통까지 정했거나 판 기간이 끝남 → "판 돌아보기" 큰 단추 (저절로 넘어가지 않음)
+      function renderDone() {
+        var r = MP.reviewReady();
+        if (!r) return false;
+        document.getElementById('doneTitle').textContent = r.제목;
+        document.getElementById('doneDesc').textContent = r.설명;
+        // 판 기간 안에 다 정했으면 12 "통을 더 만들었나요"로 가는 길도 남김
+        document.getElementById('moreBoxBtn').hidden = !r.기간안;
+        show(E);
+        return true;
+      }
+
+      // 화면 상태 다시 정하기
+      function renderState(animate) {
+        var ph = MP.planPhase();
+        if ((ph === 'active' || ph === 'review') && renderDone()) return;
+        if (ph === 'active') { show(A); renderToday(animate); }
+        else if (ph === 'before-record') { show(B); }
+        else { show(C); renderRest(); }
       }
 
       function renderRest() {
@@ -131,28 +163,79 @@
         } else nd.hidden = true;
       }
 
-      if (ph === 'active') { show(A); renderToday(false); }
-      else if (ph === 'before-record') { show(B); }
-      else { show(C); renderRest(); }
+      /* ---- 방금 먹은 통 줄 · 사진 남기기 (선택) ---- */
+      // 화면을 다시 열어도 오늘 먹음으로 남긴 가장 최근 통을 보여 줌
+      function findLastEaten() {
+        var p = MP.getPlan();
+        if (!p || !p.통기록 || !p.이력) return null;
+        for (var i = p.이력.length - 1; i >= 0; i--) {
+          var h = p.이력[i];
+          if (h.되돌림 || h.후 !== '먹음') continue;
+          var b = p.통들.filter(function (x) { return x.번호 === h.번호; })[0];
+          if (b && b.상태 === '먹음' && b.체크한날 === MP.today()) return b.번호;
+          return null;
+        }
+        return null;
+      }
+      function placePhotoRow() {
+        var slot = !E.hidden ? document.getElementById('photoSlotE') : !A.hidden ? document.getElementById('photoSlotA') : null;
+        if (slot && photoRow.parentNode !== slot) slot.appendChild(photoRow);
+        renderPhotoRow();
+      }
+      function renderPhotoRow() {
+        var slotShown = !E.hidden || !A.hidden;
+        var p = MP.getPlan();
+        var b = lastEaten && p && p.통들 ? p.통들.filter(function (x) { return x.번호 === lastEaten; })[0] : null;
+        if (!slotShown || !b || b.상태 !== '먹음') { photoRow.hidden = true; photoRow.innerHTML = ''; return; }
+        var ph = MP.getPhoto(b.번호);
+        var name = b.번호 + '번째 통';
+        if (ph) {
+          photoRow.innerHTML = '<img class="photo-thumb" alt="' + name + ' 사진">' +
+            '<p class="photo-row__text"><b>' + name + '</b> 사진을 남겼어요<small>기기 안에만 둬요</small></p>' +
+            '<div class="photo-row__actions"><button type="button" class="btn btn-text" id="photoRemove" aria-label="' + name + ' 사진 빼기">사진 빼기</button></div>';
+          photoRow.querySelector('img').src = ph;
+          photoRow.querySelector('#photoRemove').addEventListener('click', function () {
+            MP.removePhoto(b.번호); renderPhotoRow(); MP.announce(name + ' 사진을 뺐어요');
+            var btn = document.getElementById('photoAdd'); if (btn) btn.focus();
+          });
+        } else {
+          photoRow.innerHTML = '<p class="photo-row__text"><b>' + name + '</b> 먹음<small>사진은 안 남겨도 돼요</small></p>' +
+            '<div class="photo-row__actions"><button type="button" class="photo-btn" id="photoAdd" aria-label="' + name + ' 사진 남기기, 선택">' +
+            MP.icon('camera') + '사진 남기기 (선택)</button></div>';
+          photoRow.querySelector('#photoAdd').addEventListener('click', function () {
+            MP.pickPhoto(b.번호, function (r) {
+              if (!r.ok) { MP.toast(r.error); MP.announce(r.error + '. 먹음 기록은 그대로예요'); return; }
+              renderPhotoRow(); MP.announce(name + ' 사진을 남겼어요');
+              var rm = document.getElementById('photoRemove'); if (rm) rm.focus();
+            });
+          });
+        }
+        photoRow.hidden = false;
+      }
+
+      lastEaten = findLastEaten();
+      renderState(false);
+      document.addEventListener('mp:photo-change', renderPhotoRow);
+
+      // 되돌리기: 방금 붙인 사진도 같이 뺌 (먹음이 아니게 된 통)
+      function undoWith(undo) {
+        MP.undoCheck(undo);
+        if (undo && undo.prev && undo.prev.상태 !== '먹음') MP.removePhoto(undo.번호);
+        lastEaten = findLastEaten();
+        renderState(true);
+        MP.announce('되돌렸어요. ' + MP.speakStats());
+      }
 
       // 체크 뒤 알림 띠 + 되돌리기 5초 + 화면 읽기 알림 (UFR-PREP-180 · 210)
       function afterCheck(no, status, undo) {
-        MP.announce(MP.speakStats());
-        if (MP.isAllChecked()) {
-          // 상태 E: 칸이 다 채워진 뒤 0.8초 확인 → 판 끝 돌아보기 (빈칸 없음이므로 16)
-          setTimeout(function () {
-            MP.showDone(MP.stats().통수 + '통 모두 정했어요', function () { MP.markReview(); MP.navigateTo('16'); });
-          }, MP.reducedMotion() ? 0 : 450);
-          return;
-        }
-        renderToday(true);
-        MP.toast(no + '번째 통을 ' + status + '으로 남겼어요', {
-          actionText: '되돌리기',
-          onAction: function () { MP.undoCheck(undo); renderToday(true); MP.announce('되돌렸어요. ' + MP.speakStats()); }
-        });
+        lastEaten = status === '먹음' ? no : findLastEaten();
+        renderState(true);
+        var rr = MP.reviewReady();
+        MP.announce(MP.speakStats() + (rr ? '. ' + rr.제목 + '. 판 돌아보기 단추가 있어요' : ''));
+        MP.toast(no + '번째 통을 ' + status + '으로 남겼어요', { actionText: '되돌리기', onAction: function () { undoWith(undo); } });
       }
 
-      // 먹음: 누르기 1번으로 끝 (기기에 먼저 남김. 인터넷이 끊겨도 화면은 바로 바뀜, UFR-PREP-220)
+      // 먹음: 누르기 1번으로 끝 (기기에 먼저 남김. 인터넷이 끊겨도 화면은 바로 바뀜, UFR-PREP-220). 사진은 묻지 않음
       eatBtn.addEventListener('click', function () {
         var b = MP.todayBox();
         if (!b) { MP.navigateTo('12', { from: '10' }, { dir: 'fade' }); return; }
@@ -177,19 +260,15 @@
         });
       });
 
-      // 11 · 12 따로 보기 화면에서 남기고 돌아옴 → 같은 알림 띠
+      // 판 돌아보기: 빈칸이 있으면 15, 없으면 16 (마지막 통 뒤에도, 판 기간이 끝난 뒤에도 같은 길)
+      document.getElementById('reviewBtn').addEventListener('click', function () { MP.startReview(); });
+      document.getElementById('moreBoxBtn').addEventListener('click', function () { MP.navigateTo('12', { from: '10' }, { dir: 'fade' }); });
+
+      // 11 · 12 따로 보기 화면에서 남기고 돌아옴 → 같은 알림 띠 (마지막 통이면 상태 E)
       var pd = MP.getPageData();
       if (pd && pd.toast) {
         MP.clearPageData();
-        if (MP.isAllChecked()) {
-          // 11에서 마지막 통을 남김 → 상태 E와 같게 16으로
-          MP.showDone(MP.stats().통수 + '통 모두 정했어요', function () { MP.markReview(); MP.navigateTo('16'); });
-          return;
-        }
-        MP.toast(pd.toast.msg, pd.toast.undo ? {
-          actionText: '되돌리기',
-          onAction: function () { MP.undoCheck(pd.toast.undo); renderToday(true); MP.announce('되돌렸어요. ' + MP.speakStats()); }
-        } : undefined);
+        MP.toast(pd.toast.msg, pd.toast.undo ? { actionText: '되돌리기', onAction: function () { undoWith(pd.toast.undo); } } : undefined);
       }
 
       // 새 판 시작 → 02 → 03 (나만의 기준이 미리 채워짐, UFR-PREP-430)

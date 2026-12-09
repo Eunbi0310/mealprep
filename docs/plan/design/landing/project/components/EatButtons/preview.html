@@ -1,0 +1,26 @@
+<!-- @dsCard group="Actions" height=260 subtitle="먹음 · 못 먹음 (같은 크기·모양, 색으로만 구분) + 기본 버튼" -->
+<div class="lp" style="padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;background:var(--white)">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="e-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="e-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+  </svg>
+  <div class="lp-today">
+    <p class="lp-caption">오늘의 통 · 4번째 통</p>
+    <p class="lp-today__name">제육볶음</p>
+    <div class="lp-eatrow">
+      <button type="button" class="lp-eat lp-eat--yes" style="border:0;cursor:pointer;font:inherit;font-size:18px;font-weight:700"><svg aria-hidden="true"><use href="#e-check"/></svg>먹음</button>
+      <button type="button" class="lp-eat lp-eat--no" style="border:0;cursor:pointer;font:inherit;font-size:18px;font-weight:700"><svg aria-hidden="true"><use href="#e-x"/></svg>못 먹음</button>
+    </div>
+  </div>
+  <div style="display:grid;gap:12px">
+    <div class="lp-btns">
+      <a class="lp-btn lp-btn--primary" href="#">첫 판 둘러보기</a>
+      <a class="lp-btn lp-btn--ghost" href="#">어떻게 쓰나요</a>
+    </div>
+    <div class="lp-btns">
+      <a class="lp-btn lp-btn--primary lp-btn--sm" href="#">위 줄 버튼</a>
+      <span class="lp-step__time">하루 10초</span>
+      <span class="lp-soon">다음 버전</span>
+    </div>
+  </div>
+</div>

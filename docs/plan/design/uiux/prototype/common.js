@@ -24,8 +24,11 @@
     history: 'mp.history',     // [v1.1] 지난 판 목록
     firstStart: 'mp.firstStart', // 첫 판을 시작한 날 (YYYY-MM-DD). 달력은 이 날이 든 주부터 보임 (2026-12-09)
     pageData: 'mp.pageData',   // navigateTo로 넘긴 값
-    formPrefix: 'mp.form.'     // saveFormData 저장 앞머리
+    formPrefix: 'mp.form.',    // saveFormData 저장 앞머리
+    photoPrefix: 'mp.photo.'   // 먹음 사진 (선택). mp.photo.{판번호}.{통번호} = 작게 줄인 JPG 글자(dataURL). 기기 안에만 둠
   };
+  var PHOTO_MAX = 320;          // 사진 긴 쪽 픽셀
+  var PHOTO_QUALITY = 0.8;      // JPG 품질
   var SAMPLE_VERSION = '2'; // 2: 첫 판 시작일(mp.firstStart) 더함
 
   // uiux.md 2-3 화면 목록 그대로 (파일 이름 규칙: {2자리번호}-{한글화면명}.html)
@@ -99,6 +102,7 @@
     chevronLeft: '<path d="m15 18-6-6 6-6"/>',
     chevronRight: '<path d="m9 18 6-6-6-6"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
     swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>'
   };
   function icon(name, cls) {
@@ -554,6 +558,90 @@
     store.set(KEYS.result, r);
     return { ok: true, 다음판: r.다음판 };
   }
+  /* ------------------------------------------------------------------------
+     6-1. 판 끝 돌아보기로 가는 길 (2026-12-09 사용자 팀 피드백: 마지막 통 뒤 새 판으로 이어지게)
+     - 마지막 통을 남기면 저절로 넘어가지 않고 10 오늘에 "다 먹었어요" 상태 + "판 돌아보기" 단추
+     - 판 기간이 끝났는데 남은 통이 있어도 같은 길 (15 빈칸 메우기부터)
+     ------------------------------------------------------------------------ */
+  // 돌릴 수 있으면 {kind, 통수, 먹음, 빈칸, 제목, 설명}, 아니면 null
+  function reviewReady(plan) {
+    plan = plan || getPlan();
+    var ph = planPhase(plan);
+    if (ph !== 'review' && ph !== 'active') return null;
+    var s = stats(plan);
+    var lastDay = plan.먹을날 && plan.먹을날.length ? plan.먹을날[plan.먹을날.length - 1] : null;
+    var periodOver = !!lastDay && diffDays(lastDay, today()) > 0;
+    var all = isAllChecked(plan);
+    if (ph === 'active' && !all && !periodOver) return null;
+    var kind = all ? (s.먹음 === s.통수 ? 'all-eaten' : 'all-checked') : 'period-over';
+    var title = kind === 'all-eaten' ? '이번 판 다 먹었어요' : kind === 'all-checked' ? '이번 판 통을 다 정했어요' : '이번 판 기간이 끝났어요';
+    var desc = kind === 'period-over' && s.안정함 > 0
+      ? '체크 안 된 통 ' + s.안정함 + '개는 돌아보기에서 정해요.'
+      : '돌아보면 다음 판에 몇 통 만들지 알려 드려요.';
+    return { kind: kind, 통수: s.통수, 먹음: s.먹음, 빈칸: s.안정함, 제목: title, 설명: desc, 기간안: ph === 'active' && !periodOver };
+  }
+  // "판 돌아보기" 단추: 판을 돌아보기 전으로 넘기고 빈칸이 있으면 15, 없으면 16
+  function startReview() {
+    if (planPhase() === 'active') markReview();
+    if (planPhase() !== 'review') return false;
+    if (stats().안정함 > 0) navigateTo('15');
+    else navigateTo('16', { from: '10' });
+    return true;
+  }
+
+  /* ------------------------------------------------------------------------
+     6-2. 먹음 사진 (선택). 먹음은 사진 없이 끝남. 사진은 기기 안(localStorage)에만 두고 바깥으로 보내지 않음
+     ------------------------------------------------------------------------ */
+  function photoKey(no, planNo) {
+    if (planNo === undefined) { var p = getPlan(); planNo = p ? p.판번호 : 0; }
+    return KEYS.photoPrefix + planNo + '.' + no;
+  }
+  function getPhoto(no, planNo) {
+    var v = store.get(photoKey(no, planNo));
+    return typeof v === 'string' && v.indexOf('data:image/') === 0 ? v : null;
+  }
+  function removePhoto(no, planNo) { store.remove(photoKey(no, planNo)); emit('mp:photo-change', { 번호: no }); }
+  // 사진 파일 → 긴 쪽 320px JPG로 줄여 저장. 돌려줌: Promise {ok, error}
+  function savePhotoFile(no, file) {
+    return new Promise(function (resolve) {
+      if (!file || !/^image\//.test(file.type || '')) { resolve({ ok: false, error: '사진 파일만 넣을 수 있어요' }); return; }
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, PHOTO_MAX / Math.max(w, h));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        var data = c.toDataURL('image/jpeg', PHOTO_QUALITY);
+        try {
+          if (!canStore) throw new Error('no-storage');
+          window.localStorage.setItem(photoKey(no), JSON.stringify(data));
+        } catch (e) {
+          // 용량이 넘쳐도 먹음 기록은 그대로 (사진만 못 남김)
+          resolve({ ok: false, error: '사진을 저장하지 못했어요' }); return;
+        }
+        emit('mp:photo-change', { 번호: no });
+        resolve({ ok: true, data: data });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve({ ok: false, error: '사진을 열지 못했어요' }); };
+      img.src = url;
+    });
+  }
+  // 휴대폰 사진 고르기·찍기 창을 열고 고르면 저장. done({ok, error}) / 고르지 않으면 부르지 않음
+  function pickPhoto(no, done) {
+    var input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*'; input.hidden = true;
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      input.remove();
+      if (!f) return;
+      savePhotoFile(no, f).then(function (r) { if (done) done(r); });
+    });
+    document.body.appendChild(input);
+    input.click();
+  }
+
   // 화면 읽기용 한 줄: "5통 중 3통 먹음, 60퍼센트, 남은 통 2개"
   function speakStats(s) {
     s = s || stats();
@@ -1098,6 +1186,26 @@
     set value(v) { this._value = this.clamp(Number(v)); if (this.input) this.sync(); }
   }
 
+  // <mp-review-entry> 판이 끝난 상태(다 정함 · 기간 끝남)일 때만 "판 돌아보기" 입구를 보임 (13 · 20 · 21)
+  class MpReviewEntry extends HTMLElement {
+    connectedCallback() {
+      this.render();
+      if (!this._on) { this._on = this.render.bind(this); }
+      document.addEventListener('mp:plan-change', this._on);
+    }
+    disconnectedCallback() { document.removeEventListener('mp:plan-change', this._on); }
+    render() {
+      var r = reviewReady();
+      if (!r) { this.innerHTML = ''; this.hidden = true; return; }
+      this.hidden = false;
+      this.innerHTML = '<section class="card review-entry" aria-labelledby="review-entry-title">' +
+        '<p class="t-h3" id="review-entry-title">' + esc(r.제목) + '</p>' +
+        '<p class="t-body2 t-sub">' + esc(r.설명) + '</p>' +
+        '<button type="button" class="btn btn-primary review-entry__btn">판 돌아보기</button></section>';
+      this.querySelector('.review-entry__btn').addEventListener('click', startReview);
+    }
+  }
+
   // 장면(?scenario=)을 먼저 깔고 나서 부품을 정의함. 정의하는 순간 이미 있는 부품이 그려지므로 순서가 중요함
   ensureSample();
   function define(name, cls) { if (!customElements.get(name)) customElements.define(name, cls); }
@@ -1108,6 +1216,7 @@
   define('mp-status-chip', MpStatusChip);
   define('mp-storage-chip', MpStorageChip);
   define('mp-stepper', MpStepper);
+  define('mp-review-entry', MpReviewEntry);
 
   /* ------------------------------------------------------------------------
      11. 화면이 열릴 때 공통 처리
@@ -1159,6 +1268,9 @@
     validateDays: validateDays, defaultDays: defaultDays, guideCount: guideCount,
     startPlan: startPlan, markReview: markReview, computeResult: computeResult, finishPlan: finishPlan,
     setNextDays: setNextDays, speakStats: speakStats,
+    // 판 끝 돌아보기로 가는 길 · 먹음 사진 (2026-12-09)
+    reviewReady: reviewReady, startReview: startReview,
+    getPhoto: getPhoto, removePhoto: removePhoto, savePhotoFile: savePhotoFile, pickPhoto: pickPhoto,
     // 이동
     fileOf: fileOf, navigateTo: navigateTo, goBack: goBack, getPageData: getPageData, clearPageData: clearPageData,
     saveFormData: saveFormData, restoreFormData: restoreFormData, clearFormData: clearFormData,

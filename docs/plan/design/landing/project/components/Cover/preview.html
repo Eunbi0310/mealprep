@@ -1,0 +1,45 @@
+<!-- @dsCard height=288 -->
+<style>
+  html, body { margin: 0; background: var(--white); }
+  .cv { position: relative; width: 960px; height: 288px; overflow: hidden; background: var(--white); font-family: var(--font-sans); }
+  .cv svg { position: absolute; left: 0; top: 0; }
+  .cv .lime { fill: var(--lime); }
+  .cv .ink { fill: var(--ink); }
+  .cv .gray { fill: var(--gray); }
+  .cv .tint { fill: var(--surface-card); }
+  .cv .ground { fill: var(--white); }
+  .cv .open { fill: none; stroke: var(--gray); stroke-width: 2; stroke-dasharray: 4 4; }
+  .cv .card { rx: var(--radius-card); }
+  .cv .sheet { rx: var(--radius-sheet); }
+  .cv .input { rx: var(--radius-input); }
+  .cv .box { rx: var(--radius-box); }
+  .cv__text { position: absolute; left: 40px; bottom: 32px; max-width: 440px; }
+  .cv__name { margin: 0; font-size: 96px; font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; color: var(--ink); }
+  .cv__tag { margin: 16px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-sub); }
+</style>
+<div class="cv">
+  <!--
+    blocks: lime 200×224 (통, radius-card), ink 248×168 (bleeds top·right, radius-sheet), gray 120×96 (radius-card), surface-card 112×152 (bleeds bottom·right, radius-card)
+    arrangement: one tall lime slab with satellites to its right, x ≥ 520, nothing crosses the name
+    pattern: literal motif — 도시락 칸(ground cut from the lime slab, radius-input) + 통 칸 진행 표시(5 cells, radius-box, 3 lime · 2 dashed gray); chosen because the README's whole idea is "몇 통 만들고 몇 통 먹었나"
+    scales: space-xs 4 (cell gap), space-l 16, space-xxl 24, space-3xl 32; radius-box 4, radius-input 12, radius-card 20, radius-sheet 24
+  -->
+  <svg width="960" height="288" viewBox="0 0 960 288" aria-hidden="true">
+    <rect class="lime card" x="520" y="32" width="200" height="224"/>
+    <rect class="ground input" x="536" y="48" width="168" height="96"/>
+    <rect class="ground input" x="536" y="160" width="76" height="80"/>
+    <rect class="ground input" x="628" y="160" width="76" height="80"/>
+    <rect class="ink sheet" x="736" y="-24" width="248" height="168"/>
+    <rect class="lime box" x="760" y="96" width="32" height="20"/>
+    <rect class="lime box" x="796" y="96" width="32" height="20"/>
+    <rect class="lime box" x="832" y="96" width="32" height="20"/>
+    <rect class="open box" x="869" y="97" width="30" height="18"/>
+    <rect class="open box" x="905" y="97" width="30" height="18"/>
+    <rect class="gray card" x="736" y="160" width="120" height="96"/>
+    <rect class="tint card" x="872" y="160" width="112" height="152"/>
+  </svg>
+  <div class="cv__text">
+    <p class="cv__name">밀프렙<br>트레이너</p>
+    <p class="cv__tag">만든 도시락, 마지막 통까지.</p>
+  </div>
+</div>

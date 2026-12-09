@@ -37,6 +37,8 @@
   <app-header title="이번 판" big show-pending></app-header>
 
   <main id="main" role="main" class="page stack-xxl">
+    <!-- 판이 끝난 상태(다 정함 · 기간 끝남)면 판 돌아보기 입구 (2026-12-09) -->
+    <mp-review-entry></mp-review-entry>
     <!-- 판 있음 -->
     <div id="planView" class="stack-xxl" hidden>
       <section aria-labelledby="days-title">
@@ -78,8 +80,10 @@
 
   <!-- 아래 창: 통 상태 고치기 -->
   <dialog class="sheet" id="sheet-edit" aria-labelledby="sheet-edit-title">
-    <h2 class="sheet__title" id="sheet-edit-title"><span data-bind="no"></span>번째 통 상태 고치기</h2>
-    <p class="t-body2 t-sub">하나를 누르면 바로 바뀌어요.</p>
+    <h2 class="sheet__title" id="sheet-edit-title"></h2>
+    <!-- 먹음 통: 사진 크게 보기 · 남기기 · 빼기 (선택) -->
+    <div class="photo-part" id="photoPart" hidden></div>
+    <p class="t-body2 t-sub" id="editSub">하나를 누르면 바로 바뀌어요.</p>
     <div class="row-list sheet-state" id="stateList"></div>
     <div class="sheet__actions"><button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>
   </dialog>
@@ -208,6 +212,7 @@
           btn.className = 'row-btn box-row';
           btn.id = 'box-' + b.번호;
           var menu = MP.menuName(b);
+          var photo = b.상태 === '먹음' ? MP.getPhoto(b.번호) : null;
           var html = '<span class="box-no" aria-hidden="true">' + b.번호 + '</span>' +
             '<span class="row-btn__label">' +
             '<span class="box-line"><span class="box-menu">' + MP.esc(menu) + '</span>' +
@@ -215,25 +220,64 @@
             '<span class="box-date">' + (b.체크한날 ? MP.formatShort(b.체크한날) : '') + '</span></span>';
           if (b.내메뉴) html += '<span><mp-storage-chip></mp-storage-chip></span>';
           if (b.보내기대기) html += '<span><span class="pending-chip">' + MP.icon('cloud') + '보내는 중</span></span>';
-          html += '</span>' + MP.icon('chevronRight');
+          html += '</span>' + (photo ? '<img class="box-photo" src="' + photo + '" alt="' + b.번호 + '번째 통 사진">' : '') + MP.icon('chevronRight');
           btn.innerHTML = html;
           var spoken = b.번호 + '번째 통, ' + menu + ', ' + b.상태 +
             (b.체크한날 ? ', ' + MP.formatDate(b.체크한날, { weekday: false }) + ' 체크' : '') +
-            (b.내메뉴 ? ', 보관 방법 확인 안 됨' : '') + (b.보내기대기 ? ', 보내는 중' : '') +
-            (editable() ? ', 상태 고치기' : '');
+            (b.내메뉴 ? ', 보관 방법 확인 안 됨' : '') + (b.보내기대기 ? ', 보내는 중' : '') + (photo ? ', 사진 있음' : '') +
+            (editable() ? (b.상태 === '먹음' ? ', 기록 보기와 상태 고치기' : ', 상태 고치기') : (b.상태 === '먹음' ? ', 기록 보기' : ''));
           btn.setAttribute('aria-label', spoken);
           btn.addEventListener('click', function () { openEdit(b.번호); });
           list.appendChild(btn);
         });
       }
 
+      // 먹음 통 사진 (선택): 크게 보기 · 남기기 · 바꾸기 · 빼기. 사진은 기기 안에만 둠
+      function renderPhotoPart(b) {
+        var part = document.getElementById('photoPart');
+        if (!b || b.상태 !== '먹음') { part.hidden = true; part.innerHTML = ''; return; }
+        var ph = MP.getPhoto(b.번호), name = b.번호 + '번째 통';
+        part.innerHTML = ph
+          ? '<img class="photo-big" alt="' + name + ' 사진">' +
+            '<div class="photo-row__actions"><button type="button" class="photo-btn" data-photo="add" aria-label="' + name + ' 사진 바꾸기">' + MP.icon('camera') + '사진 바꾸기</button>' +
+            '<button type="button" class="btn btn-text" data-photo="remove" aria-label="' + name + ' 사진 빼기">사진 빼기</button></div>'
+          : '<p class="t-body2 t-sub">사진은 안 남겨도 돼요.</p>' +
+            '<div class="photo-row__actions"><button type="button" class="photo-btn" data-photo="add" aria-label="' + name + ' 사진 남기기, 선택">' + MP.icon('camera') + '사진 남기기 (선택)</button></div>';
+        if (ph) part.querySelector('img').src = ph;
+        part.hidden = false;
+      }
+      document.getElementById('photoPart').addEventListener('click', function (e) {
+        var t = e.target.closest('[data-photo]'); if (!t || editNo === null) return;
+        var no = editNo, name = no + '번째 통';
+        if (t.getAttribute('data-photo') === 'remove') {
+          MP.removePhoto(no); MP.announce(name + ' 사진을 뺐어요');
+          var add = document.querySelector('#photoPart [data-photo="add"]'); if (add) add.focus();
+          return;
+        }
+        MP.pickPhoto(no, function (r) {
+          if (!r.ok) { MP.toast(r.error); MP.announce(r.error + '. 먹음 기록은 그대로예요'); return; }
+          MP.announce(name + ' 사진을 남겼어요');
+        });
+      });
+      document.addEventListener('mp:photo-change', function () {
+        render();
+        var d = document.getElementById('sheet-edit');
+        if (d.open && editNo !== null) renderPhotoPart(MP.getPlan().통들.filter(function (x) { return x.번호 === editNo; })[0]);
+      });
+
       function openEdit(no) {
-        if (!editable()) { MP.toast(ENDED_MSG); return; }
         var b = MP.getPlan().통들.filter(function (x) { return x.번호 === no; })[0];
         if (!b) return;
+        // 판이 끝난 뒤: 상태는 못 고치고, 먹음 통이면 기록(사진)만 봄
+        if (!editable() && b.상태 !== '먹음') { MP.toast(ENDED_MSG); return; }
         editNo = no;
-        document.querySelectorAll('#sheet-edit [data-bind="no"]').forEach(function (el) { el.textContent = no; });
+        var eaten = b.상태 === '먹음';
+        document.getElementById('sheet-edit-title').textContent = no + (eaten ? '번째 통 기록' : '번째 통 상태 고치기');
+        renderPhotoPart(b);
+        var sub = document.getElementById('editSub');
+        sub.textContent = !editable() ? ENDED_MSG : eaten ? '상태 고치기 · 하나를 누르면 바로 바뀌어요.' : '하나를 누르면 바로 바뀌어요.';
         var list = document.getElementById('stateList');
+        list.hidden = !editable();
         list.innerHTML = '';
         STATES.forEach(function (s) {
           var cur = b.상태 === s.st;
