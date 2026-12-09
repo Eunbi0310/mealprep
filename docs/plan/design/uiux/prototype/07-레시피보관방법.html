@@ -34,7 +34,11 @@
           출처: '[자료 이름]', 발행일: '[날짜]', 확인일: '[날짜]' },
         teriyaki: { 이름: '데리야끼 닭다리살', 협찬: true, 문구: ['[내용 파일의 확인된 문구 그대로]', '[내용 파일의 확인된 문구 그대로]'],
           출처: '[자료 이름]', 발행일: '[날짜]', 확인일: '[날짜]' },
-        tofu: { 이름: '두부조림', 협찬: false, 문구: [], 출처: null, 발행일: null, 확인일: null }
+        tofu: { 이름: '두부조림', 협찬: false, 문구: [], 출처: null, 발행일: null, 확인일: null },
+        // 06 재료 단추 미리 보기(v1.2)로 더한 샘플 레시피. 공식 자료 확인 전이라 모두 "확인 안 됨"
+        'chicken-broccoli': { 이름: '닭가슴살 브로콜리볶음', 협찬: false, 문구: [], 출처: null, 발행일: null, 확인일: null },
+        potato: { 이름: '감자조림', 협찬: false, 문구: [], 출처: null, 발행일: null, 확인일: null },
+        'cabbage-egg': { 이름: '양배추 달걀볶음', 협찬: false, 문구: [], 출처: null, 발행일: null, 확인일: null }
       };
       var q = new URLSearchParams(location.search);
       var id = RECIPES[q.get('r')] ? q.get('r') : 'jeyuk';

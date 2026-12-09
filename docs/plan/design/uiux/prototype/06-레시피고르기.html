@@ -19,6 +19,20 @@
     .recipe__pick[aria-pressed="true"] .pick-mark .icon { opacity: 1; }
     .add-mine { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 48px; font-weight: var(--fw-bold); }
     .add-mine .icon { width: 20px; height: 20px; }
+    /* [v1.2] 재료 단추 거르개 미리 보기 (FR-03-2 · UFR-RCP-020). 누른 재료는 저장하지 않음 */
+    .ing__head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-s); flex-wrap: wrap; }
+    .ing__title { display: flex; align-items: center; gap: var(--spacing-s); font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
+    .ing__tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--spacing-s); border-radius: var(--radius-pill);
+      background: var(--c-card); color: var(--c-dark); font-size: var(--font-size-caption); font-weight: var(--fw-bold); }
+    .ing__clear { min-height: 48px; padding: 0 var(--spacing-s); font-size: var(--font-size-body2); font-weight: var(--fw-bold);
+      text-decoration: underline; text-underline-offset: 3px; }
+    .ing__chips { display: flex; flex-wrap: wrap; gap: var(--spacing-s); margin-top: var(--spacing-s); }
+    .ing-chip { min-height: 48px; margin: 0; }
+    .ing-chip::after { display: none; }
+    .ing-chip[aria-pressed="true"] { background: var(--c-lime); border-color: var(--c-lime); color: var(--c-dark); font-weight: var(--fw-bold); }
+    .ing__note { margin-top: var(--spacing-s); display: flex; align-items: flex-start; gap: var(--spacing-xs); }
+    .ing__note[hidden] { display: none; }
+    .ing__note .icon { width: 18px; height: 18px; flex: none; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -28,6 +42,16 @@
     <section>
       <h2 class="t-h2">이번 판에 만들 메뉴를 골라 주세요</h2>
       <p class="t-body2 t-sub" style="margin-top:var(--spacing-s)">공식 자료로 보관 방법을 확인한 메뉴에 표시가 있어요</p>
+    </section>
+    <!-- [v1.2] 재료 단추 거르개 (다음 버전 미리 보기). 재료 목록은 아래 스크립트 INGREDIENTS -->
+    <section class="ing" id="ing" aria-labelledby="ingTitle">
+      <div class="ing__head">
+        <h3 class="ing__title" id="ingTitle">가진 재료로 고르기 <span class="ing__tag">다음 버전</span></h3>
+        <button type="button" class="btn-text ing__clear" id="ingClear" hidden>모두 지우기</button>
+      </div>
+      <p class="t-caption t-sub">3개까지 누를 수 있어요. 누른 재료는 남겨 두지 않아요</p>
+      <div class="ing__chips" id="ingChips" role="group" aria-labelledby="ingTitle"></div>
+      <p class="t-body2 ing__note" id="ingNote" hidden></p>
     </section>
     <ul class="stack-m" id="list" aria-label="레시피 목록"></ul>
     <!-- 레시피안내가 멈췄을 때 (시험: 주소 뒤 ?paused=1) -->
@@ -42,24 +66,41 @@
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       // 프로토타입 레시피 목록 (내용 파일 자리). 추천·순위 없음, 목록에서 고르기만 (UFR-RCP-010)
+      // 재료: [v1.2] 재료 단추 거르개용. 각 재료가 든 협찬 아닌 레시피가 늘 하나 이상 있게 둠 (협찬만 보이는 일 없음)
       var RECIPES = [
-        { id: 'jeyuk', 이름: '제육볶음', 협찬: false, 확인: true },
-        { id: 'teriyaki', 이름: '데리야끼 닭다리살', 협찬: true, 확인: true },
-        { id: 'tofu', 이름: '두부조림', 협찬: false, 확인: false }
+        { id: 'jeyuk', 이름: '제육볶음', 협찬: false, 확인: true, 재료: ['돼지고기', '양배추', '양파'] },
+        { id: 'teriyaki', 이름: '데리야끼 닭다리살', 협찬: true, 확인: true, 재료: ['양파', '버섯'] },
+        { id: 'tofu', 이름: '두부조림', 협찬: false, 확인: false, 재료: ['두부', '양파'] },
+        { id: 'chicken-broccoli', 이름: '닭가슴살 브로콜리볶음', 협찬: false, 확인: false, 재료: ['닭가슴살', '브로콜리', '버섯'] },
+        { id: 'potato', 이름: '감자조림', 협찬: false, 확인: false, 재료: ['감자', '양파'] },
+        { id: 'cabbage-egg', 이름: '양배추 달걀볶음', 협찬: false, 확인: false, 재료: ['양배추', '달걀'] }
       ];
+      // 자주 쓰는 재료 단추. 애호박은 샘플 레시피에 없음 → "맞는 레시피 없음" 상태 확인용
+      var INGREDIENTS = ['닭가슴살', '돼지고기', '달걀', '두부', '양배추', '브로콜리', '감자', '버섯', '양파', '애호박'];
+      var MAX_ING = 3;
       var KEY = MP.KEYS.formPrefix + '06';
       var picked = MP.store.get(KEY, []);
+      var ings = []; // 누른 재료. 저장하지 않음 (NFR-S7): 화면을 다시 열면 빈 채로 시작
       var list = document.getElementById('list');
       var btn = document.getElementById('confirmBtn');
+      var ingBox = document.getElementById('ing');
+      var ingChips = document.getElementById('ingChips');
+      var ingNote = document.getElementById('ingNote');
+      var ingClear = document.getElementById('ingClear');
       var paused = new URLSearchParams(location.search).get('paused') === '1';
 
-      if (paused) {
-        list.hidden = true;
-        document.getElementById('paused').hidden = false;
-        var a = document.getElementById('addMine');
-        a.className = 'btn btn-secondary';
-      } else {
-        list.innerHTML = RECIPES.map(function (r) {
+      // 고른 재료가 하나라도 든 레시피만, 원래 목록 순서 그대로 (추천·순위 없음, uiux 4-6)
+      function visibleRecipes() {
+        if (!ings.length) return { items: RECIPES, none: false };
+        var hit = RECIPES.filter(function (r) {
+          return r.재료.some(function (g) { return ings.indexOf(g) >= 0; });
+        });
+        return hit.length ? { items: hit, none: false } : { items: RECIPES, none: true };
+      }
+
+      function renderList() {
+        var v = visibleRecipes();
+        list.innerHTML = v.items.map(function (r) {
           var title = (r.협찬 ? '<span class="sponsor-mark">협찬 · </span>' : '') + MP.esc(r.이름);
           var spoken = (r.협찬 ? '협찬, ' : '') + r.이름;
           return '<li class="card-recipe recipe">' +
@@ -69,6 +110,56 @@
             '<button type="button" class="recipe__pick" data-pick="' + r.id + '" aria-label="' + MP.esc(spoken) + ' 고르기">' +
             '<span class="pick-mark">' + MP.icon('check') + '</span></button></li>';
         }).join('');
+        ingNote.hidden = !v.none;
+        ingNote.innerHTML = v.none ? MP.icon('info') + '<span>이 재료로는 아직 레시피가 없어요. 전체 레시피를 보여 드려요</span>' : '';
+        return v;
+      }
+
+      function renderIngs() {
+        ingChips.innerHTML = INGREDIENTS.map(function (g) {
+          var on = ings.indexOf(g) >= 0; // 고른 단추는 색만이 아니라 체크 아이콘으로도 구분
+          return '<button type="button" class="chip ing-chip" data-ing="' + MP.esc(g) + '" aria-pressed="' + on + '">' +
+            (on ? MP.icon('check') : '') + MP.esc(g) + '</button>';
+        }).join('');
+        ingClear.hidden = !ings.length;
+      }
+
+      // 재료를 바꿀 때마다 결과 수를 화면 읽기로 알림
+      function applyIngs() {
+        renderIngs();
+        var v = renderList();
+        render();
+        if (!ings.length) MP.announce('재료 거르기를 지웠어요. 레시피 ' + RECIPES.length + '개');
+        else if (v.none) MP.announce('이 재료로는 아직 레시피가 없어요. 전체 레시피 ' + RECIPES.length + '개를 보여 드려요');
+        else MP.announce(ings.join(', ') + ' 든 레시피 ' + v.items.length + '개');
+      }
+
+      if (paused) {
+        list.hidden = true;
+        ingBox.hidden = true;
+        document.getElementById('paused').hidden = false;
+        var a = document.getElementById('addMine');
+        a.className = 'btn btn-secondary';
+      } else {
+        renderIngs();
+        renderList();
+        ingChips.addEventListener('click', function (e) {
+          var c = e.target.closest('[data-ing]');
+          if (!c) return;
+          var g = c.dataset.ing, i = ings.indexOf(g);
+          if (i >= 0) ings.splice(i, 1);
+          else if (ings.length >= MAX_ING) { MP.toast('3개까지 고를 수 있어요'); return; }
+          else ings.push(g);
+          applyIngs();
+          var again = ingChips.querySelector('[data-ing="' + g + '"]');
+          if (again) again.focus(); // 다시 그려도 누른 단추에 초점 유지
+        });
+        ingClear.addEventListener('click', function () {
+          ings = [];
+          applyIngs();
+          var first = ingChips.querySelector('[data-ing]');
+          if (first) first.focus();
+        });
       }
 
       function render() {
