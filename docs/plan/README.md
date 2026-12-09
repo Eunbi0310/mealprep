@@ -34,7 +34,7 @@
 |-----|-----|
 | 인터뷰 원문 (가장 중요한 근거) | `define/문제검증인터뷰결과-실제.md`, `define/고객경험인터뷰결과-실제.md` |
 | 인터뷰 취합 (실제 + 가상) | `define/문제검증인터뷰결과취합.md`, `define/고객경험인터뷰결과취합.md`, `define/문제검증인터뷰결과.md`, `define/고객경험인터뷰결과.md` |
-| 인터뷰 질문지 | `define/문제검증인터뷰지.md`, `define/고객경험인터뷰지.md` |
+| 인터뷰 질문지 | `define/문제검증인터뷰지.md`, `define/고객경험인터뷰지.md`, `think/솔루션검증인터뷰_{대상자명}_{수행일}.docx`(솔루션 검증, 사용자 팀 샘플 양식) |
 | 시장·관찰·체험 | `define/시장조사.md`, `define/관찰결과.md`, `define/체험결과.md` |
 | 고객 여정 | `define/고객경험단계.md`, `define/유저저니맵.md` (+ .pptx, .svg, PPT 스크립트) |
 | 페르소나 | `define/페르소나.pptx`, `define/페르소나_PPT스크립트.md`, `define/images/` |
