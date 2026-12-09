@@ -34,9 +34,11 @@ LINKS = {
     'href="#start" data-cta': 'href="../uiux/prototype/01-첫화면.html" data-cta',
     'href="#privacy" data-privacy': 'href="../uiux/prototype/05-개인정보처리방침.html" data-privacy',
 }
-# 공유용: 프로토타입이 함께 올라가지 않으므로 버튼은 '이렇게 써요'로
+# 공유용: 첫 판 둘러보기 버튼은 따로 올린 프로토타입 주소로 (uiux/prototype/README.md)
+PROTOTYPE_URL = "https://mealprep-prototype.netlify.app/?scenario=first"
 DIST_LINKS = {
-    'href="#start" data-cta': 'href="#how" data-cta',
+    # 첫 판 둘러보기 → 올린 프로토타입 첫 화면 (scenario=first: 가입 전 처음 상태로 시작)
+    'href="#start" data-cta': f'href="{PROTOTYPE_URL}" data-cta',
     'href="#privacy" data-privacy': 'href="#top" data-privacy',
 }
 
