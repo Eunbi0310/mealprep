@@ -9,6 +9,10 @@
   <style>
     .section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); }
     .device-off { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+    /* 2026-12-09 화면 전체 개선: 가입 줄 앞 사람 32px 원, 묶음마다 목록 카드, 줄 앞 아이콘 20px */
+    .account-line { display: flex; align-items: center; gap: var(--spacing-m); }
+    .notify-card .switch-row { min-height: 64px; }
+    .notify-card .device-off { padding-bottom: var(--spacing-m); }
     .version { font-size: var(--font-size-body2); color: var(--c-gray-text); min-height: 44px; display: flex; align-items: center; }
   </style>
 </head>
@@ -19,12 +23,13 @@
   <main id="main" role="main" class="page stack-xxl">
     <!-- 판이 끝난 상태(다 정함 · 기간 끝남)면 판 돌아보기 입구 (2026-12-09) -->
     <mp-review-entry></mp-review-entry>
-    <p class="t-body1" id="accountLine"></p>
+    <p class="t-body1 account-line"><mp-icon name="user" badge="32" tone="neutral"></mp-icon><span id="accountLine"></span></p>
 
     <section aria-labelledby="notify-title" class="stack-s">
       <h2 class="section-title" id="notify-title">알림</h2>
+      <div class="card-list notify-card">
       <div class="switch-row">
-        <span id="sw-due-label">예정일 하루 전 알림</span>
+        <span class="with-icon"><mp-icon name="bell" size="20"></mp-icon><span id="sw-due-label">예정일 하루 전 알림</span></span>
         <label class="switch">
           <input type="checkbox" role="switch" id="dueSwitch" aria-labelledby="sw-due-label">
           <span class="switch__track" aria-hidden="true"></span>
@@ -32,19 +37,25 @@
         </label>
       </div>
       <p class="device-off" id="deviceOff" hidden>휴대폰 설정에서 알림이 꺼져 있어요</p>
-      <div class="card-info t-body2">알림은 하루에 한 번까지만 보내요.</div>
+      </div>
+      <div class="card-guide">
+        <mp-icon name="info" size="20"></mp-icon>
+        <p class="card-guide__body t-body2">알림은 하루에 한 번까지만 보내요.</p>
+      </div>
     </section>
 
-    <div class="row-list">
+    <div class="row-list card-list">
       <a class="row-btn" href="05-개인정보처리방침.html">
+        <mp-icon name="fileText" size="20"></mp-icon>
         <span class="row-btn__label">개인정보 처리방침</span>
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
       </a>
     </div>
 
     <div>
-      <div class="row-list">
+      <div class="row-list card-list">
         <a class="row-btn is-danger" href="22-탈퇴확인.html">
+          <mp-icon name="userX" size="20"></mp-icon>
           <span class="row-btn__label">탈퇴하기</span>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </a>

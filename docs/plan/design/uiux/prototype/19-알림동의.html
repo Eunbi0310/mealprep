@@ -9,6 +9,7 @@
   <style>
     .behind .card-lime p { color: var(--c-dark); }
     .notify-body { margin-top: var(--spacing-s); }
+    .sheet__title.with-icon { display: flex; align-items: center; }   /* 2026-12-09 제목 앞 종 20px */
     .notify-quote { font-weight: var(--fw-bold); }
     .reopen { margin-top: var(--spacing-xxl); }
   </style>
@@ -28,7 +29,7 @@
   </main>
 
   <dialog class="sheet" id="sheet-notify" aria-labelledby="sheet-notify-title" aria-describedby="notifyBody">
-    <h2 class="sheet__title" id="sheet-notify-title">예정일 하루 전에 알려 드릴까요?</h2>
+    <h2 class="sheet__title with-icon" id="sheet-notify-title"><mp-icon name="bell" size="20"></mp-icon><span>예정일 하루 전에 알려 드릴까요?</span></h2>
     <p class="t-body1 notify-body" id="notifyBody"></p>
     <div class="sheet__actions">
       <button type="button" class="btn btn-primary" id="yesBtn">받을래요</button>

@@ -7,9 +7,12 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="common.css">
   <style>
-    .reason-list > li { padding: var(--spacing-l) 0; border-top: 1px solid var(--c-line); }
-    .reason-list > li:last-child { border-bottom: 1px solid var(--c-line); }
-    .reason-list .reason-name { font-weight: var(--fw-bold); margin-bottom: var(--spacing-xs); }
+    /* 2026-12-09 화면 전체 개선: 통마다 목록 카드 한 장 (제목 줄 = 메뉴 그림 40px + "2번째 통 · 못 먹음", 아래 까닭 칩) */
+    .reason-list { margin-top: var(--spacing-l); }
+    .reason-list > li + li { margin-top: var(--spacing-m); }
+    .reason-list .reason-card { padding: var(--spacing-l); }
+    .reason-list .reason-head { display: flex; align-items: center; gap: var(--spacing-m); margin-bottom: var(--spacing-s); }
+    .reason-list .reason-name { font-weight: var(--fw-bold); min-width: 0; }
     .fixed-reason { font-size: var(--font-size-body2); color: var(--c-gray-text); }
     .amount-group .chip { min-width: 120px; }
   </style>
@@ -22,7 +25,10 @@
     <div id="reviewView" class="stack-xxl">
       <section aria-labelledby="q-title">
         <h2 class="t-h1" id="q-title"></h2>
-        <p class="t-body2 t-sub" style="margin-top:var(--spacing-s)">다음 판을 맞추는 데만 써요. 넘어가도 돼요.</p>
+        <div class="card-guide" style="margin-top:var(--spacing-l)">
+          <mp-icon name="info" size="20"></mp-icon>
+          <p class="card-guide__body t-body2">다음 판을 맞추는 데만 써요. 넘어가도 돼요.</p>
+        </div>
       </section>
 
       <!-- 못 먹은 통이 있을 때 -->
@@ -107,13 +113,17 @@
         asked.forEach(function (b) {
           var li = document.createElement('li');
           var id = 'r-' + b.번호;
-          li.innerHTML = '<p class="reason-name" id="' + id + '">' + b.번호 + '번째 통 · ' + shownState(b) + '</p>' +
+          li.className = 'card-list reason-card';
+          li.innerHTML = '<div class="reason-head">' + MP.menuThumbHTML(b.메뉴, b.내메뉴, 40) +
+            '<p class="reason-name" id="' + id + '">' + b.번호 + '번째 통 · ' + shownState(b) + '</p></div>' +
             (same ? '' : chipsHtml(String(b.번호), id));
           list.appendChild(li);
         });
         spoiled.forEach(function (b) {
           var li = document.createElement('li');
-          li.innerHTML = '<p class="reason-name">' + b.번호 + '번째 통 · 상해서 버림</p>' +
+          li.className = 'card-list reason-card';
+          li.innerHTML = '<div class="reason-head">' + MP.menuThumbHTML(b.메뉴, b.내메뉴, 40) +
+            '<p class="reason-name">' + b.번호 + '번째 통 · 상해서 버림</p></div>' +
             '<p class="fixed-reason">까닭: 상함이 보임 (따로 묻지 않아요)</p>';
           list.appendChild(li);
         });

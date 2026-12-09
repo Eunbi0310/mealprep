@@ -15,6 +15,7 @@
     .class-count { font-size: var(--font-size-h3); font-weight: var(--fw-bold); }
     .joined-note { display: flex; align-items: center; gap: var(--spacing-s); font-weight: var(--fw-bold); }
     .leave-wrap { text-align: center; }
+    #classCard { align-items: center; }
   </style>
 </head>
 <body>
@@ -30,8 +31,10 @@
     </section>
 
     <!-- 반 진행 숫자: 이름·순위 없이 합친 숫자만. 5명 미만이면 숨김 -->
-    <div class="card-info" id="classCard" hidden>
-      <p class="class-count" id="classCount"></p>
+    <!-- 2026-12-09 화면 전체 개선: 좋은 쪽 안내 카드(연한 라임) + 사람 둘 아이콘 20px. 원 그래프는 넣지 않음 (겨루기로 읽힐 수 있음) -->
+    <div class="card-guide is-good" id="classCard" hidden>
+      <mp-icon name="users" size="20"></mp-icon>
+      <p class="class-count card-guide__body" id="classCount"></p>
     </div>
 
     <div id="joinView">

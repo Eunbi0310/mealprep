@@ -10,13 +10,18 @@
     .top-line { padding-top: var(--spacing-s); }
     .sec-title { font-size: var(--font-size-h3); font-weight: var(--fw-bold); }
     .sec-title small { font-size: var(--font-size-body2); font-weight: var(--fw-regular); color: var(--color-text-secondary); }
-    .box-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--spacing-s); margin-top: var(--spacing-m); }
-    .box-btn { min-height: 64px; border-radius: var(--radius-input); border: 1.5px dashed var(--c-gray-text); background: var(--c-white);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: var(--spacing-xs); min-width: 0; }
-    .box-btn.has-menu { border-style: solid; border-color: var(--c-dark); background: var(--c-card); }
-    .box-btn__no { font-weight: var(--fw-bold); font-size: var(--font-size-body1); }
-    .box-btn__menu { font-size: var(--font-size-caption); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .box-btn .icon { width: 16px; height: 16px; color: var(--c-gray-text); }
+    /* 화면 전체 개선 (2026-12-09, uiux 4-8): 통 칸 = 메뉴 그림 40px + 아래 통 번호 12px, 칸 폭 56px, 6칸 넘으면 다음 줄 */
+    .sec-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-s); }
+    .box-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 56px)); justify-content: space-between; row-gap: var(--spacing-m); margin-top: var(--spacing-m); }
+    .box-btn { min-width: 0; min-height: 64px; padding: var(--spacing-xs) 0; border-radius: var(--radius-input); background: var(--c-white);
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; }
+    .box-btn__slot { width: 40px; height: 40px; border-radius: 12px; border: 1px dashed var(--c-gray-text); color: var(--c-gray-text);
+      display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .box-btn__slot .icon { width: 20px; height: 20px; }
+    .box-btn__no { font-weight: var(--fw-bold); font-size: var(--font-size-caption); line-height: 1.4; margin-top: 2px; }
+    /* 메뉴 그림만으로 메뉴를 알리지 않음 (style-guide 4-4 끝): 이름을 한 줄 작게 함께 둠 */
+    .box-btn__menu { font-size: var(--font-size-caption); line-height: 1.3; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .st-title { display: flex; align-items: center; gap: var(--spacing-s); }
     .mine-notes { margin-top: var(--spacing-m); display: flex; flex-direction: column; gap: var(--spacing-s); }
     .mine-note { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-s); font-size: var(--font-size-body2); }
     .add-mine { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 48px; font-weight: var(--fw-bold); margin-top: var(--spacing-s); }
@@ -34,19 +39,21 @@
       <h1 class="t-h1">다 담았나요?</h1>
       <p class="t-body1">만든 통 수를 적어 주세요.</p>
     </section>
-    <mp-stepper id="boxCount" label="만든 통 수" min="1" max="28" value="5" unit="통" error-text="1통부터 28통까지 넣을 수 있어요"></mp-stepper>
-    <hr class="divider">
+    <!-- 통 수 묶음 = 주인공 카드 (흰, 24px, 그림자 1단계) -->
+    <section class="card-hero" aria-label="만든 통 수">
+      <mp-stepper id="boxCount" label="만든 통 수" min="1" max="28" value="5" unit="통" error-text="1통부터 28통까지 넣을 수 있어요"></mp-stepper>
+    </section>
     <section aria-labelledby="menu-title">
-      <h2 class="sec-title" id="menu-title">통마다 메뉴 붙이기 <small>(안 해도 돼요)</small></h2>
+      <h2 class="sec-title" id="menu-title"><mp-icon name="utensils" size="20"></mp-icon>통마다 메뉴 붙이기 <small>(안 해도 돼요)</small></h2>
       <div class="box-grid" id="boxGrid"></div>
       <div class="mine-notes" id="mineNotes"></div>
       <a class="add-mine" href="09-내메뉴이름적기.html" id="addMine">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>내 메뉴 이름 적기</a>
+        <mp-icon name="pencil" size="20"></mp-icon>내 메뉴 이름 적기</a>
     </section>
     <hr class="divider">
     <section aria-labelledby="st-title" id="storageSec">
       <div class="card-storage" id="storageCard">
-        <h2 class="t-h3" id="st-title">보관할 때 함께 봐 주세요</h2>
+        <h2 class="t-h3 st-title" id="st-title"><mp-icon name="refrigerator" badge="32"></mp-icon>보관할 때 함께 봐 주세요</h2>
         <div id="storageBody"></div>
       </div>
     </section>
@@ -111,10 +118,11 @@
         var html = '';
         for (var i = 0; i < st.n; i++) {
           var m = menuAt(i);
-          html += '<button type="button" class="box-btn' + (m ? ' has-menu' : '') + '" data-box="' + (i + 1) + '" aria-label="' + (i + 1) + '번 통, ' +
+          html += '<button type="button" class="box-btn press-92' + (m ? ' has-menu' : '') + '" data-box="' + (i + 1) + '" aria-label="' + (i + 1) + '번 통, ' +
             (m ? MP.esc(m.메뉴) + ', 메뉴 바꾸기' : '메뉴 붙이기') + '">' +
+            (m ? MP.menuThumbHTML(m.메뉴, m.내메뉴, 40) : '<span class="box-btn__slot" aria-hidden="true">' + MP.icon('plus') + '</span>') +
             '<span class="box-btn__no" aria-hidden="true">' + (i + 1) + '</span>' +
-            (m ? '<span class="box-btn__menu" aria-hidden="true">' + MP.esc(m.메뉴) + '</span>' : MP.icon('plus')) + '</button>';
+            (m ? '<span class="box-btn__menu" aria-hidden="true">' + MP.esc(m.메뉴) + '</span>' : '') + '</button>';
         }
         grid.innerHTML = html;
         // 내 메뉴를 붙인 통은 "보관 방법 확인 안 됨" (UFR-PREP-155)
@@ -158,7 +166,8 @@
         document.getElementById('menuStep1').hidden = false;
         document.getElementById('menuStep2').hidden = true;
         var html = allMenus().map(function (m, i) {
-          return '<button type="button" class="row-btn" data-menu-idx="' + i + '"><span class="row-btn__label">' + MP.esc(m.메뉴) + '</span>' + MP.icon('chevronRight') + '</button>';
+          return '<button type="button" class="row-btn" data-menu-idx="' + i + '">' + MP.menuThumbHTML(m.메뉴, m.내메뉴, 40) +
+            '<span class="row-btn__label">' + MP.esc(m.메뉴) + '</span>' + MP.icon('chevronRight') + '</button>';
         }).join('');
         html += '<button type="button" class="row-btn" id="sheetAddMine">' + MP.icon('plus') + '<span class="row-btn__label">내 메뉴 이름 적기</span></button>';
         document.getElementById('menuList').innerHTML = html;

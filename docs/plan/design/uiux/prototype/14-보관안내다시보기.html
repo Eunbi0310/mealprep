@@ -8,9 +8,12 @@
   <link rel="stylesheet" href="common.css">
   <style>
     .section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); margin-bottom: var(--spacing-s); }
-    .group-list > li { padding: var(--spacing-m) 0; border-bottom: 1px solid var(--c-line); }
+    /* 2026-12-09 화면 전체 개선: 이번 판 통 묶음 = 목록 카드 한 장, 줄마다 메뉴 그림 40px (같은 메뉴 묶음은 1개) */
+    .group-list > li { display: flex; align-items: center; gap: var(--spacing-m); min-height: 64px; padding: var(--spacing-m) 0; border-bottom: 1px solid var(--c-line); }
     .group-list > li:last-child { border-bottom: 0; }
+    .group-list .group-body { flex: 1; min-width: 0; }
     .group-list .group-name { font-weight: var(--fw-bold); margin-bottom: var(--spacing-xs); }
+    .common-head { display: flex; align-items: center; gap: var(--spacing-m); }
   </style>
 </head>
 <body>
@@ -22,7 +25,7 @@
 
     <!-- 공통 보관 안내 3줄: 출처·자료 발행일·확인한 날짜가 모두 있을 때만 보임 (UFR-RCP-030) -->
     <section class="card-storage" aria-labelledby="common-title" id="commonCard">
-      <h2 class="t-h3" id="common-title">공통 보관 안내</h2>
+      <h2 class="t-h3 common-head" id="common-title"><mp-icon name="refrigerator" badge="32"></mp-icon><span>공통 보관 안내</span></h2>
       <ul class="t-body2 stack-s" id="commonLines" style="margin-top:var(--spacing-s)"></ul>
       <p class="source-line" id="commonSource"></p>
     </section>
@@ -30,7 +33,7 @@
 
     <section aria-labelledby="boxes-title">
       <h2 class="section-title" id="boxes-title">이번 판 통</h2>
-      <ul class="group-list" id="groupList"></ul>
+      <ul class="group-list card-list" id="groupList"></ul>
       <p class="t-body2 t-sub" id="noBoxes" hidden>이번 판에 적은 통이 아직 없어요.</p>
     </section>
   </main>
@@ -70,20 +73,23 @@
       var list = document.getElementById('groupList');
       if (!plan || !plan.통기록 || !plan.통들.length) {
         document.getElementById('noBoxes').hidden = false;
+        list.hidden = true;
         return;
       }
       var groups = [], byName = {};
       plan.통들.forEach(function (b) {
         var name = MP.menuName(b);
         var key = name + '|' + (b.내메뉴 ? 'my' : '');
-        if (!byName[key]) { byName[key] = { name: name, nums: [] }; groups.push(byName[key]); }
+        if (!byName[key]) { byName[key] = { name: name, menu: b.메뉴 || null, mine: !!b.내메뉴, nums: [] }; groups.push(byName[key]); }
         byName[key].nums.push(b.번호);
       });
       groups.forEach(function (g) {
         var li = document.createElement('li');
         // v1.0 (조건부 미통과): 모든 통이 "보관 방법 확인 안 됨"
-        li.innerHTML = '<p class="group-name">' + numText(g.nums) + '번째 통 · ' + MP.esc(g.name) + '</p>' +
-          '<mp-storage-chip></mp-storage-chip>';
+        // 메뉴 그림은 꾸밈(화면 읽기 건너뜀). 확인 여부는 그림이 아닌 "보관 방법 확인 안 됨" 칩으로만 알림
+        li.innerHTML = MP.menuThumbHTML(g.menu, g.mine, 40) +
+          '<div class="group-body"><p class="group-name">' + numText(g.nums) + '번째 통 · ' + MP.esc(g.name) + '</p>' +
+          '<mp-storage-chip></mp-storage-chip></div>';
         list.appendChild(li);
       });
     });

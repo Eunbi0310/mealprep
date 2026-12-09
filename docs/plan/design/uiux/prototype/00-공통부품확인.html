@@ -12,6 +12,12 @@
     .today-card .menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
     .skel-a { height: 120px; }
     .skel-b { height: 48px; margin-top: var(--spacing-s); }
+    /* 2026-12-09 새 부품 견본 */
+    .demo-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-m); }
+    .demo-cap { font-size: var(--font-size-caption); color: var(--c-gray-text); }
+    .demo-item { display: inline-flex; flex-direction: column; align-items: center; gap: var(--spacing-xs); min-width: 64px; }
+    .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--spacing-s); }
+    .icon-grid > div { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-xs); padding: var(--spacing-s) 0; }
   </style>
 </head>
 <body>
@@ -20,6 +26,88 @@
 
   <main id="main" role="main" class="page stack-xxl">
     <p class="t-body2 t-sub">공통 파일(common.css · common.js) 확인용 화면이에요. 화면 목록에는 들지 않아요.</p>
+
+    <!-- ===== 2026-12-09 화면 전체 개선 새 부품 (uiux 14-4). 견본이라 그림자 면이 2개를 넘음 ===== -->
+    <section aria-labelledby="demo-cardkinds">
+      <h2 id="demo-cardkinds" class="demo-label">카드 종류 5가지 (주인공 · 요약 · 강조 · 목록 · 안내)</h2>
+      <div class="stack">
+        <div class="card-hero"><p class="t-h3">주인공 카드 .card-hero</p><p class="t-body2 t-sub">흰 바탕, 24px, 그림자 1단계. 10 오늘의 통만 .is-gray</p></div>
+        <div class="card-dark card-summary on-dark"><p class="t-h3">요약 카드 .card-dark.card-summary</p><p class="t-body2 t-sub">#2A2A2A, 20px, 그림자 1단계</p></div>
+        <div class="card-lime"><p class="t-h3">강조 카드 .card-lime · .card-entry</p><p class="t-body2 t-sub">진한 라임, 20px, 그림자 없음 (판 끝 입구만 .card-finish)</p></div>
+        <div class="row-list card-list">
+          <button type="button" class="row-btn"><mp-menu-thumb menu="두부조림" size="40"></mp-menu-thumb><span class="row-btn__label">목록 카드 .card-list 줄 64px</span><mp-icon name="chevronRight"></mp-icon></button>
+          <button type="button" class="row-btn"><mp-menu-thumb menu="엄마표 제육" my size="40"></mp-menu-thumb><span class="row-btn__label">엄마표 제육 (내 메뉴)</span><span class="today-chip" aria-hidden="true">오늘</span><mp-icon name="chevronRight"></mp-icon></button>
+        </div>
+        <div class="card-guide"><mp-icon name="info" size="20"></mp-icon><p class="card-guide__body t-body2">안내 카드 .card-guide (중립 #F5F5F5)</p></div>
+        <div class="card-guide is-good"><mp-icon name="circleCheck" size="20"></mp-icon><p class="card-guide__body t-body2">안내 카드 .card-guide.is-good (좋은 쪽 연한 라임)</p></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="demo-thumb">
+      <h2 id="demo-thumb" class="demo-label">메뉴 작은 그림 &lt;mp-menu-thumb&gt; 64 · 40px (M1 ~ M6 + 내 메뉴 + 메뉴 안 붙임)</h2>
+      <div class="demo-row" id="thumbRow64"></div>
+      <div class="demo-row" id="thumbRow40" style="margin-top:var(--spacing-m)"></div>
+      <h2 class="demo-label" style="margin-top:var(--spacing-l)">메뉴 그림 겹쳐 놓기 &lt;mp-menu-stack&gt; (지금 판 · 6개면 4개 + "+2")</h2>
+      <div class="demo-row">
+        <mp-menu-stack source="plan"></mp-menu-stack>
+        <mp-menu-stack menus="제육볶음,데리야끼 닭다리살,두부조림,닭가슴살 브로콜리볶음,감자조림,양배추 달걀볶음"></mp-menu-stack>
+      </div>
+    </section>
+
+    <section aria-labelledby="demo-ring">
+      <h2 id="demo-ring" class="demo-label">판 진행 원 그래프 &lt;mp-progress-ring&gt; 88 · 64 · 40px, 짙은 · 밝은 바탕</h2>
+      <div class="card-dark card-summary on-dark">
+        <div class="demo-row" aria-hidden="true">
+          <mp-progress-ring class="demo-ring" size="88" tone="dark" eaten="3" total="5" silent></mp-progress-ring>
+          <mp-progress-ring class="demo-ring" size="64" tone="dark" eaten="3" total="5" silent></mp-progress-ring>
+          <mp-progress-ring class="demo-ring" size="40" tone="dark" eaten="3" total="5" silent></mp-progress-ring>
+        </div>
+      </div>
+      <div class="stack-s" style="margin-top:var(--spacing-l)">
+        <mp-progress-ring class="demo-ring" size="88" tone="light" eaten="3" total="5" label></mp-progress-ring>
+        <mp-progress-ring class="demo-ring" size="64" tone="light" eaten="3" total="5" label></mp-progress-ring>
+        <mp-progress-ring class="demo-ring" size="40" tone="light" eaten="3" total="5" label></mp-progress-ring>
+      </div>
+      <div class="row" style="margin-top:var(--spacing-m)">
+        <button type="button" class="btn btn-secondary" id="ringMinus" style="width:auto">먹은 통 −1</button>
+        <button type="button" class="btn btn-secondary" id="ringPlus" style="width:auto">먹은 통 +1</button>
+      </div>
+      <h2 class="demo-label" style="margin-top:var(--spacing-l)">요약 카드 + 원 그래프 &lt;mp-summary-card source="plan" ring="64"&gt;</h2>
+      <mp-summary-card source="plan" ring="64"></mp-summary-card>
+    </section>
+
+    <section aria-labelledby="demo-streak">
+      <h2 id="demo-streak" class="demo-label">이어 간 날 수 알약 &lt;mp-streak-pill&gt; [v1.1 미리 보기] · 다음 통 미리 보기 &lt;mp-next-box&gt;</h2>
+      <div class="stack-s">
+        <mp-streak-pill></mp-streak-pill>
+        <mp-next-box></mp-next-box>
+      </div>
+    </section>
+
+    <section aria-labelledby="demo-boxicons">
+      <h2 id="demo-boxicons" class="demo-label">통 수 그림 줄 &lt;mp-box-icons&gt; (03) · 오늘 표시 칩 .today-chip</h2>
+      <mp-stepper id="iconCount" label="통 수 그림 줄 견본" min="1" max="28" value="5" unit="통"></mp-stepper>
+      <mp-box-icons id="boxIcons" count="5" style="margin-top:var(--spacing-m)"></mp-box-icons>
+      <p style="margin-top:var(--spacing-m)"><span class="today-chip">오늘</span></p>
+    </section>
+
+    <section aria-labelledby="demo-icons">
+      <h2 id="demo-icons" class="demo-label">그림 아이콘 &lt;mp-icon name size badge tone&gt; (글자 없이 아이콘만 쓰지 않음)</h2>
+      <div class="icon-grid" id="iconGrid"></div>
+      <div class="demo-row" style="margin-top:var(--spacing-m)">
+        <span class="demo-item"><mp-icon name="refrigerator" badge="40"></mp-icon><span class="demo-cap">40 기본</span></span>
+        <span class="demo-item"><mp-icon name="refrigerator" badge="32"></mp-icon><span class="demo-cap">32 기본</span></span>
+        <span class="demo-item"><mp-icon name="circleCheck" badge="32" tone="done"></mp-icon><span class="demo-cap">끝낸 것</span></span>
+        <span class="demo-item"><mp-icon name="info" badge="40" tone="neutral"></mp-icon><span class="demo-cap">중립</span></span>
+      </div>
+      <div class="stack-s" style="margin-top:var(--spacing-m)">
+        <button type="button" class="btn btn-primary"><mp-icon name="calendarPlus" size="20"></mp-icon>새 판 시작</button>
+        <div class="row-list">
+          <a class="row-btn" href="#main"><mp-icon name="refrigerator" size="20"></mp-icon><span class="row-btn__label">보관 안내 다시 보기</span><mp-icon name="chevronRight"></mp-icon></a>
+          <a class="row-btn is-danger" href="#main"><mp-icon name="userX" size="20"></mp-icon><span class="row-btn__label">탈퇴하기</span><mp-icon name="chevronRight"></mp-icon></a>
+        </div>
+      </div>
+    </section>
 
     <!-- 요약 카드 + 오늘의 통 카드 (10 오늘과 같은 짜임) -->
     <section aria-labelledby="demo-today">
@@ -242,6 +330,35 @@
 
       // 그림 자리
       document.getElementById('g2').src = MP.IMAGES.G2;
+
+      /* ---- 2026-12-09 새 부품 견본 ---- */
+      // 메뉴 그림: M1 ~ M6 + 내 메뉴(첫 글자) + 메뉴 안 붙임(도시락 통)
+      var samples = Object.keys(MP.MENU_IMAGES).map(function (n) { return { menu: n, my: false, cap: n }; })
+        .concat([{ menu: '엄마표 제육', my: true, cap: '내 메뉴' }, { menu: '', my: false, cap: '메뉴 안 붙임' }]);
+      [64, 40].forEach(function (sz) {
+        document.getElementById('thumbRow' + sz).innerHTML = samples.map(function (s) {
+          return '<span class="demo-item"><mp-menu-thumb size="' + sz + '" menu="' + MP.esc(s.menu) + '"' + (s.my ? ' my' : '') + '></mp-menu-thumb>' +
+            (sz === 64 ? '<span class="demo-cap">' + MP.esc(s.cap) + '</span>' : '') + '</span>';
+        }).join('');
+      });
+      // 원 그래프: 먹은 통 ±1 (늘면 400ms, 줄면 300ms)
+      var ringEaten = 3;
+      function setRings(d) {
+        ringEaten = Math.max(0, Math.min(5, ringEaten + d));
+        document.querySelectorAll('.demo-ring').forEach(function (r) { r.setValues(ringEaten, 5); });
+      }
+      document.getElementById('ringMinus').addEventListener('click', function () { setRings(-1); });
+      document.getElementById('ringPlus').addEventListener('click', function () { setRings(1); });
+      // 통 수 그림 줄: 수 맞추기와 함께
+      document.getElementById('iconCount').addEventListener('mp:change', function (e) {
+        document.getElementById('boxIcons').setAttribute('count', e.detail.value);
+      });
+      // 아이콘 모음 (이름 글자와 함께)
+      var ICONS = ['refrigerator', 'calendarCheck', 'utensils', 'pencil', 'lunchbox', 'flag', 'calendarPlus', 'calendarClock',
+        'target', 'circleCheck', 'history', 'bell', 'fileText', 'userX', 'info', 'users', 'camera', 'swap'];
+      document.getElementById('iconGrid').innerHTML = ICONS.map(function (n) {
+        return '<div><mp-icon name="' + n + '"></mp-icon><span class="demo-cap">' + n + '</span></div>';
+      }).join('');
 
       // 샘플 장면 목록
       var cur = MP.store.get(MP.KEYS.scenario);

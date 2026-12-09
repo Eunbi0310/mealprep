@@ -7,6 +7,8 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="common.css">
   <style>
+    /* 화면 전체 개선 (2026-12-09, uiux 4-3): 수 맞추기 묶음 = 주인공 카드, 숫자 아래 통 수 그림 줄 */
+    .count-card mp-box-icons { margin-top: var(--spacing-l); }
   </style>
 </head>
 <body>
@@ -16,8 +18,12 @@
     <section>
       <h1 class="t-h1">몇 통 만들까요?</h1>
     </section>
-    <div class="card-info t-body1" id="guideCard"></div>
-    <mp-stepper id="boxCount" label="만들 통 수" min="1" max="28" value="5" unit="통" range-text="1통부터 28통까지"></mp-stepper>
+    <!-- 안내 카드: 규칙 1 · 4는 중립(#F5F5F5) + i 원, 규칙 2 · 3 · 5(나만의 기준)는 연한 라임 + 과녁. 아이콘 20px, 바탕 원 없음 -->
+    <div class="card-guide" id="guideCard"><mp-icon id="guideIcon" name="info" size="20"></mp-icon><p class="card-guide__body t-body1" id="guideText"></p></div>
+    <section class="card-hero count-card" id="countCard" aria-label="만들 통 수">
+      <mp-stepper id="boxCount" label="만들 통 수" min="1" max="28" value="5" unit="통" range-text="1통부터 28통까지"></mp-stepper>
+      <!-- 통 수 그림 줄 <mp-box-icons>는 스크립트가 처음 수로 만들어 넣음 (처음 열 때 생김 움직임이 돌지 않게) -->
+    </section>
     <!-- 진행 중인 판이 이미 있을 때 (uiux 4-3 상태) -->
     <div class="card-info t-body1" id="activeNote" hidden>진행 중인 판이 있어요</div>
   </main>
@@ -33,18 +39,25 @@
       var stepper = document.getElementById('boxCount');
       var startBtn = document.getElementById('startBtn');
 
-      document.getElementById('guideCard').textContent = guide.문구;
+      var good = guide.규칙 === 2 || guide.규칙 === 3 || guide.규칙 === 5; // 나만의 기준으로 안내한 경우
+      document.getElementById('guideCard').classList.toggle('is-good', good);
+      document.getElementById('guideIcon').setAttribute('name', good ? 'target' : 'info');
+      document.getElementById('guideText').textContent = guide.문구;
       // 사용자가 맞춘 수가 있으면 그대로, 없으면 안내 통 수 (규칙 1: 날 수가 바뀌면 02에서 지워져 새로 셈)
       stepper.value = draft.통수 || guide.통수;
+      var icons = document.createElement('mp-box-icons');
+      icons.id = 'boxIcons';
+      icons.setAttribute('count', stepper.value);
+      document.getElementById('countCard').appendChild(icons);
 
       function saveDraft() { MP.saveDraft({ 먹을날: days.slice(), 통수: stepper.value }); }
-      stepper.addEventListener('mp:change', saveDraft);
+      stepper.addEventListener('mp:change', function () { icons.setAttribute('count', stepper.value); saveDraft(); });
 
       // 진행 중인 판이 있으면 버튼 대신 안내 + 오늘로 가기
       var ph = MP.planPhase();
       if (MP.getUser().가입 && (ph === 'active' || ph === 'before-record')) {
         document.getElementById('activeNote').hidden = false;
-        stepper.hidden = true;
+        document.getElementById('countCard').hidden = true;
         document.getElementById('guideCard').hidden = true;
         startBtn.textContent = '오늘로 가기';
         startBtn.addEventListener('click', function () { MP.navigateTo('10'); });

@@ -8,9 +8,12 @@
   <link rel="stylesheet" href="common.css">
   <style>
     .ended-note { font-size: var(--font-size-body2); color: var(--c-gray-text); margin-bottom: var(--spacing-xs); }
-    .blank-list > li { padding: var(--spacing-l) 0; border-top: 1px solid var(--c-line); }
-    .blank-list > li:last-child { border-bottom: 1px solid var(--c-line); }
-    .blank-list .blank-name { font-weight: var(--fw-bold); margin-bottom: var(--spacing-s); }
+    /* 2026-12-09 화면 전체 개선: 빈칸 통마다 목록 카드 한 장 (제목 줄 = 메뉴 그림 40px + 통 이름, 아래 세 칸 고르기) */
+    .blank-list > li + li { margin-top: var(--spacing-m); }
+    .blank-list .blank-card { padding: var(--spacing-l); }
+    .blank-list .blank-head { display: flex; align-items: center; gap: var(--spacing-m); margin-bottom: var(--spacing-m); }
+    .blank-list .blank-name { font-weight: var(--fw-bold); min-width: 0; }
+    .done-head { display: flex; align-items: center; gap: var(--spacing-s); }
     .chip-group.is-three .chip { padding: 0 var(--spacing-s); min-height: 48px; margin: 0; }
     .chip-group.is-three .chip::after { top: 0; bottom: 0; }
   </style>
@@ -23,11 +26,11 @@
     <div id="blankView">
       <section aria-labelledby="done-title">
         <p class="ended-note" id="endedNote" hidden></p>
-        <h2 class="t-h1" id="done-title">판을 마쳤어요</h2>
+        <h2 class="t-h1 done-head" id="done-title"><mp-icon name="flag" size="20"></mp-icon><span>판을 마쳤어요</span></h2>
         <p class="t-body1" style="margin-top:var(--spacing-s)">체크 안 된 통이 <span id="blankCount"></span>개 있어요.<br>기억나는 대로 정해 주세요.</p>
       </section>
 
-      <button type="button" class="btn btn-secondary" id="allEaten" style="margin-top:var(--spacing-xxl)">모두 먹음</button>
+      <button type="button" class="btn btn-secondary" id="allEaten" style="margin-top:var(--spacing-xxl)"><span class="with-icon"><mp-icon name="check" size="16"></mp-icon>모두 먹음</span></button>
 
       <ul class="blank-list" id="blankList" style="margin-top:var(--spacing-xxl)" aria-label="체크 안 된 통"></ul>
     </div>
@@ -77,7 +80,9 @@
       blanks.forEach(function (b) {
         var li = document.createElement('li');
         var labelId = 'blank-' + b.번호;
-        li.innerHTML = '<p class="blank-name" id="' + labelId + '">' + b.번호 + '번째 통 · ' + MP.esc(MP.menuName(b)) + '</p>' +
+        li.className = 'card-list blank-card';
+        li.innerHTML = '<div class="blank-head">' + MP.menuThumbHTML(b.메뉴, b.내메뉴, 40) +
+          '<p class="blank-name" id="' + labelId + '">' + b.번호 + '번째 통 · ' + MP.esc(MP.menuName(b)) + '</p></div>' +
           '<div class="chip-group is-three" role="radiogroup" aria-labelledby="' + labelId + '">' +
           OPTIONS.map(function (o) {
             return '<button type="button" class="chip" role="radio" aria-checked="false" data-no="' + b.번호 + '" data-st="' + o + '">' + o + '</button>';

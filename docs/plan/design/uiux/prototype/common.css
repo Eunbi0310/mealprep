@@ -280,8 +280,9 @@ app-tabbar { display: block; }
 .btn-primary { min-height: 56px; background: var(--c-dark); color: var(--c-white); width: 100%; }
 /* 먹음 · 못 먹음 짝 버튼 (2026-12-09 사용자 팀 결정): 한 줄에 1:1, 둘 다 56px · 16px 둥글기 · 테두리 없음 ·
    20px 700 · 앞에 아이콘. 먹음 = 라임 + #2A2A2A 글자, 못 먹음 = 흰 바탕 + #2A2A2A 글자 */
-/* 사이 8px. 칸 최소 폭 7em(글자 20px 기준 140px)이라 글꼴을 크게(200%) 키우면 저절로 위아래로 쌓임 */
-.btn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr)); gap: var(--spacing-s); font-size: var(--font-size-h2); }
+/* 사이 8px. 칸 최소 폭 6.5em(글자 20px 기준 130px, 360px 폭 카드 안 단추 줄 280px에서도 나란히)이라
+   글꼴을 크게(200%) 키우면 저절로 위아래로 쌓임 */
+.btn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5em), 1fr)); gap: var(--spacing-s); font-size: var(--font-size-h2); }
 .btn-eat, .btn-miss {
   min-height: 56px; width: 100%; padding: 0 var(--spacing-m); border: 0; border-radius: var(--radius-eat);
   color: var(--c-dark); font-size: var(--font-size-h2); font-weight: var(--fw-bold); white-space: nowrap;
@@ -728,3 +729,181 @@ body.has-cta .toast-wrap { bottom: calc(56px + 32px + var(--safe-bottom) + 16px)
 .photo-part { margin: var(--spacing-l) 0; }
 .photo-part > * + * { margin-top: var(--spacing-s); }
 .photo-part .photo-row__actions .btn-text { min-height: 44px; }
+
+/* ==========================================================================
+   24. 화면 전체 개선 (2026-12-09, uiux.md 14장 · style-guide 1-4 · 4-2 · 4-4 · 5 · 7)
+   - 더한 것만 있음. 위 1 ~ 23장의 이름은 그대로 씀
+   - 새 색은 연한 라임 #F2FADC 하나. 그림자는 1단계 하나 (한 화면 2개까지, 알림 띠 빼고)
+   ========================================================================== */
+:root {
+  --c-lime-soft: #F2FADC;                         /* 연한 라임 면 (style-guide 1-4) */
+  --shadow-1: 0 8px 20px rgba(42, 42, 42, 0.10);  /* 카드 그림자 1단계 (style-guide 4-2) */
+  --ease-smooth: cubic-bezier(.22, 1, .36, 1);    /* 부드럽게 멈춤: 나타남 · 차오름 · 누를 때 */
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* 살짝 튕김: 뗄 때 · 체크 톡만 */
+  --dur-release: 200ms;                           /* 뗄 때 */
+  --dur-appear: 300ms;                            /* 카드 나타남 */
+  --dur-tok: 250ms;                               /* 체크 톡 */
+  --radius-hero: 24px;                            /* 주인공 카드 */
+  --radius-list: 16px;                            /* 목록 · 안내 · 다음 통 카드 */
+}
+
+/* 24-1. 카드 종류 5가지 (style-guide 4-4) ------------------------------------- */
+/* 주인공 카드: 지금 할 일 하나. 흰 바탕(10 오늘의 통만 .is-gray), 24px, 안쪽 20px, 그림자 1단계 */
+.card-hero { border-radius: var(--radius-hero); padding: var(--spacing-xl); background: var(--c-white); color: var(--c-dark); box-shadow: var(--shadow-1); }
+.card-hero.is-gray { background: var(--c-card); }
+/* 요약 카드: #2A2A2A, 20px, 그림자 1단계 (mp-summary-card는 저절로, 직접 만들 때는 card-dark card-summary) */
+.card-summary, mp-summary-card > .card-dark { border-radius: var(--radius-card); box-shadow: var(--shadow-1); }
+/* 강조 카드: card-lime · card-entry 그대로 (20px, 그림자 없음). 10 상태 G 판 끝 입구 카드만 그림자 */
+.card-finish { border-radius: var(--radius-card); padding: var(--spacing-xl); background: var(--c-lime); color: var(--c-dark); box-shadow: var(--shadow-1); }
+.card-lime .btn-text, .card-lime .btn-text.is-sub, .card-finish .btn-text, .card-finish .btn-text.is-sub,
+.card-finish .t-sub, .card-finish .t-caption { color: var(--c-dark); } /* 라임 위 #6E6E6E 3.40 → #2A2A2A */
+/* 목록 카드: 흰 + #EDEDED 1px, 16px, 줄 64px, 그림자 없음 */
+.card-list { border-radius: var(--radius-list); padding: 0 var(--spacing-l); background: var(--c-white); border: 1px solid var(--c-line); overflow: hidden; }
+.card-list > .row-btn { width: calc(100% + 2 * var(--spacing-l)); margin: 0 calc(-1 * var(--spacing-l)); padding-left: var(--spacing-l); padding-right: var(--spacing-l); min-height: 64px; }
+.card-list > .row-btn:last-child { border-bottom: 0; }
+/* 안내 카드: #F5F5F5(중립) · .is-good 연한 라임(좋은 쪽), 16px, 왼쪽 아이콘 20px, 그림자 없음 */
+.card-guide { display: flex; align-items: flex-start; gap: var(--spacing-m); border-radius: var(--radius-list); padding: var(--spacing-l); background: var(--c-card); color: var(--c-dark); }
+.card-guide.is-good { background: var(--c-lime-soft); }
+.card-guide > .icon, .card-guide > mp-icon { margin-top: 2px; }
+.card-guide > .card-guide__body { flex: 1; min-width: 0; }
+.card-guide .t-sub { color: var(--c-gray-text); } /* #6E6E6E / #F2FADC 4.73, / #F5F5F5 4.68 */
+/* 그대로 두는 카드도 둥글기만 16px로 맞춤 (uiux 5-3 끝) */
+.card-info, .card-storage, .card-official, .card-recipe { border-radius: var(--radius-list); }
+/* 알림 띠는 화면 위에 떠 있어 그림자 1단계 (uiux 5-7) */
+.toast { box-shadow: var(--shadow-1); }
+
+/* 24-2. 누를 때 작은 움직임 (style-guide 7-2): 누를 때 100ms 부드럽게 멈춤, 뗄 때 200ms 살짝 튕김 ------ */
+.btn, .card-entry, .row-btn, .card-press, .photo-btn, .toast__action, .app-header__back,
+.chip, .cal-day, .check-row .check-mark, .switch__track, .press-92 {
+  transition: transform var(--dur-release) var(--ease-spring),
+    background-color var(--dur-hover) var(--ease), border-color var(--dur-hover) var(--ease);
+}
+/* 버튼 97% (먹음 · 못 먹음 같은 비율) */
+.btn:active:not(:disabled):not([aria-disabled="true"]),
+.photo-btn:active, .toast__action:active, .app-header__back:active {
+  transform: scale(0.97); transition-duration: var(--dur-press); transition-timing-function: var(--ease-smooth);
+}
+/* 카드 전체가 버튼 98%: 입구 카드 · 줄 버튼 · 목록 카드 줄 · .card-press */
+.card-entry:active, .row-btn:active:not(:disabled):not([aria-disabled="true"]), .card-press:active {
+  transform: scale(0.98); transition-duration: var(--dur-press); transition-timing-function: var(--ease-smooth);
+}
+/* 작은 원 · 칩 92%: 수 맞추기 · 달력 날 칸 · 칩 · 세 칸 · 원형 체크 · 스위치 · 작은 칸(.press-92, 08 통 칸) */
+.btn-round:active:not(:disabled):not([aria-disabled="true"]),
+.cal-day:active:not(:disabled), .chip:active:not(:disabled),
+.check-row:active .check-mark, .switch:active .switch__track, .press-92:active {
+  transform: scale(0.92); transition-duration: var(--dur-press); transition-timing-function: var(--ease-smooth);
+}
+/* 누르는 동안 바탕 한 단계 짙어짐 (움직임 줄이기 때도 남음) */
+.btn-primary:active:not(:disabled):not([aria-disabled="true"]) { background-color: var(--c-dark-2); }
+.btn-eat:active:not(:disabled), .btn-miss:active:not(:disabled), .btn-secondary:active:not(:disabled),
+.btn-round:active:not(:disabled):not([aria-disabled="true"]), .btn-text:active, .row-btn:active, .card-entry:active,
+.card-press:active, .photo-btn:active, .chip:active:not(:disabled):not([aria-pressed="true"]), .cal-day:active:not(:disabled) {
+  background-image: linear-gradient(rgba(42, 42, 42, .08), rgba(42, 42, 42, .08));
+}
+/* 먹음 체크 톡: 뗀 뒤 체크 아이콘 110% → 100% (250ms 살짝 튕김). 화면이 버튼에 .is-tok 을 붙였다 뗌 */
+.is-tok > .icon:first-child { animation: mp-tok var(--dur-tok) var(--ease-spring); }
+@keyframes mp-tok { 0% { transform: scale(1); } 45% { transform: scale(1.1); } 100% { transform: scale(1); } }
+
+/* 24-3. 카드 나타남: 화면을 처음 열 때만. 아래 12px → 제자리, 옅음 → 선명. 위 카드부터 60ms씩 (5번째부터 함께)
+   - HTML: <div data-appear> 바로 아래 자식들이 차례로 나타남. common.js가 0.8초 뒤 속성을 뗌
+   - 먹음 버튼은 나타나는 중에도 누를 수 있음 (pointer-events 막지 않음) */
+[data-appear] > * { animation: mp-rise var(--dur-appear) var(--ease-smooth) both; }
+[data-appear] > :nth-child(2) { animation-delay: 60ms; }
+[data-appear] > :nth-child(3) { animation-delay: 120ms; }
+[data-appear] > :nth-child(4) { animation-delay: 180ms; }
+[data-appear] > :nth-child(n+5) { animation-delay: 240ms; }
+@keyframes mp-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* 24-4. 아이콘 크기 · 아이콘 바탕 원 <mp-icon> (style-guide 5) ---------------------------- */
+.icon-20 { width: 20px; height: 20px; }
+.icon-28 { width: 28px; height: 28px; }
+mp-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; line-height: 0; }
+.icon-badge { display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 40px; height: 40px; border-radius: 50%; background: var(--c-lime-soft); color: var(--c-dark); }
+.icon-badge .icon { width: 20px; height: 20px; }
+.icon-badge.is-32 { width: 32px; height: 32px; }
+.icon-badge.is-32 .icon { width: 16px; height: 16px; }
+.icon-badge.is-done { background: var(--c-lime); }      /* 끝낸 것만 (10 상태 A · A-2 금지) */
+.icon-badge.is-neutral { background: var(--c-card); }
+/* 글자 앞 아이콘 (버튼 · 제목): <span class="with-icon"><mp-icon ...></mp-icon>글자</span> */
+.with-icon { display: inline-flex; align-items: center; gap: var(--spacing-s); }
+
+/* 24-5. 메뉴 작은 그림 <mp-menu-thumb> · 겹쳐 놓기 <mp-menu-stack> (style-guide 4-4, uiux 10장) ------ */
+mp-menu-thumb { display: inline-flex; flex: none; line-height: 0; }
+.menu-thumb { display: inline-flex; align-items: center; justify-content: center; flex: none; overflow: hidden;
+  width: 64px; height: 64px; border-radius: 16px; background: var(--c-white); color: var(--c-dark); }
+.menu-thumb.is-40 { width: 40px; height: 40px; border-radius: 12px; }
+.menu-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.menu-thumb--mine { background: var(--c-lime-soft); font-size: 24px; font-weight: var(--fw-bold); line-height: 1; } /* 내 메뉴: 첫 글자 */
+.menu-thumb--mine.is-40 { font-size: 16px; }
+.menu-thumb--none { background: var(--c-card); color: var(--c-gray-text); }  /* 메뉴 안 붙임: 도시락 통 */
+.menu-thumb--none .icon { width: 28px; height: 28px; }
+.menu-thumb--none.is-40 .icon { width: 20px; height: 20px; }
+mp-menu-stack { display: block; }
+.menu-stack { display: flex; align-items: center; }
+.menu-stack > * + * { margin-left: -12px; }
+.menu-stack .menu-thumb { outline: 2px solid var(--c-white); }
+.card-dark .menu-stack .menu-thumb, .card-dark .menu-stack__more { outline-color: var(--c-dark); }
+.menu-stack__more { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: none;
+  border-radius: 50%; background: var(--c-card); color: var(--c-dark); font-size: var(--font-size-body2); font-weight: var(--fw-bold);
+  line-height: 1; outline: 2px solid var(--c-white); }
+
+/* 24-6. 판 진행 원 그래프 <mp-progress-ring> (88 · 64 · 40px, 짙은 · 밝은 바탕) ------------------ */
+mp-progress-ring { display: inline-flex; align-items: center; gap: var(--spacing-m); flex: none; }
+.ring { position: relative; flex: none; display: inline-block; }
+.ring svg { display: block; transform: rotate(-90deg); overflow: visible; }  /* 12시 방향에서 시계 방향 */
+.ring__track { fill: none; stroke: var(--ring-track); }
+.ring__arc { fill: none; stroke: var(--ring-arc); stroke-linecap: round; }
+.ring__pct { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-weight: var(--fw-bold); line-height: 1; font-variant-numeric: tabular-nums; }
+.ring.is-88 .ring__pct { font-size: 20px; }
+.ring.is-64 .ring__pct { font-size: 14px; }
+.ring--dark { --ring-arc: var(--c-lime); --ring-track: var(--c-gray-text); color: var(--c-white); }  /* 호/바탕 9.57, 호/길 3.40 */
+.ring--light { --ring-arc: var(--c-dark); --ring-track: var(--c-line); color: var(--c-dark); }       /* 호/바탕 14.35, 호/길 12.26 */
+.ring__label { font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
+.summary__ring { margin-left: auto; align-self: center; }
+
+/* 24-7. 이어 간 날 수 알약 <mp-streak-pill> [v1.1 미리 보기] -------------------------------- */
+mp-streak-pill { display: block; }
+.streak { display: flex; align-items: center; flex-wrap: wrap; gap: var(--spacing-s); }
+.streak-pill { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-height: 32px; padding: 4px var(--spacing-m);
+  border-radius: var(--radius-pill); background: var(--c-lime-soft); color: var(--c-dark);
+  font-size: var(--font-size-body2); font-weight: var(--fw-bold); line-height: 1.3; }
+.streak-pill .icon { width: 16px; height: 16px; }
+.streak__num { display: inline-block; }
+.streak__num.is-roll { animation: mp-roll var(--dur-small) var(--ease-smooth); }
+@keyframes mp-roll { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+/* "다음 버전" 작은 표시 (06 재료 단추 .ing__tag 와 같은 모양) */
+.next-ver-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--spacing-s); border-radius: var(--radius-pill);
+  background: var(--c-card); color: var(--c-dark); font-size: var(--font-size-caption); font-weight: var(--fw-bold); line-height: 1.3; white-space: nowrap; }
+
+/* 24-8. 다음 통 미리 보기 카드 <mp-next-box> (연한 라임, 72px, 누를 수 없음) ---------------------- */
+mp-next-box { display: block; }
+.next-box { display: flex; align-items: center; gap: var(--spacing-m); min-height: 72px; padding: var(--spacing-m) var(--spacing-l);
+  border-radius: var(--radius-list); background: var(--c-lime-soft); color: var(--c-dark); }
+.next-box__body { flex: 1; min-width: 0; }
+.next-box__sub { font-size: var(--font-size-caption); line-height: 1.4; color: var(--c-gray-text); }  /* 4.73 */
+.next-box__menu { font-size: var(--font-size-body1); line-height: 1.4; font-weight: var(--fw-bold); }
+.next-box.is-swap > * { animation: mp-fade-in var(--dur-small) var(--ease); }
+
+/* 24-9. 통 수 그림 줄 <mp-box-icons> (03) · 오늘 표시 칩 .today-chip (13) ------------------------ */
+mp-box-icons { display: block; }
+.box-icons { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--spacing-xs);
+  max-width: calc(14 * 24px + 13 * 4px); margin: 0 auto; color: var(--c-dark); }
+.box-icons .icon { width: 24px; height: 24px; }
+.box-icons .is-in { animation: mp-pop-in var(--dur-small) var(--ease-smooth); }
+.box-icons .is-out { animation: mp-pop-out var(--dur-small) var(--ease) forwards; }
+@keyframes mp-pop-in { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mp-pop-out { from { transform: none; opacity: 1; } to { transform: scale(.4); opacity: 0; } }
+.today-chip { display: inline-flex; align-items: center; flex: none; min-height: 24px; padding: 0 var(--spacing-s);
+  border-radius: var(--radius-pill); background: var(--c-dark); color: var(--c-white);
+  font-size: var(--font-size-caption); font-weight: var(--fw-bold); line-height: 1; }
+
+/* 24-10. 움직임 줄이기: 크기 바뀜(누름 · 톡 · 튕김) · 나타남 · 차오름을 끄고 바탕 짙어짐만 남김 (style-guide 7-2 끝) */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .photo-btn:active, .toast__action:active, .app-header__back:active,
+  .card-entry:active, .row-btn:active, .card-press:active,
+  .cal-day:active, .chip:active, .check-row:active .check-mark, .switch:active .switch__track, .press-92:active { transform: none !important; }
+  [data-appear] > *, .is-tok > .icon, .streak__num.is-roll, .next-box.is-swap > *, .box-icons .is-in, .box-icons .is-out { animation: none !important; }
+  .ring__arc { transition: none !important; }
+}

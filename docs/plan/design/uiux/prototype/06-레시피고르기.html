@@ -8,11 +8,17 @@
   <link rel="stylesheet" href="common.css">
   <style>
     /* 조건부 화면 (0단계 실험 통과 때 v1.0, 기본 v1.1 첫 묶음) */
-    .recipe { display: flex; align-items: center; gap: var(--spacing-s); padding: var(--spacing-s) var(--spacing-s) var(--spacing-s) var(--spacing-l); }
-    .recipe__open { flex: 1; text-align: left; min-height: 72px; display: flex; flex-direction: column; justify-content: center;
-      align-items: flex-start; gap: var(--spacing-s); padding: var(--spacing-s) 0; }
+    /* 레시피 카드 = 목록 카드 (흰 + #EDEDED 1px, 16px). 왼쪽 메뉴 그림 64px, 카드 줄 88px (2026-12-09 화면 전체 개선, uiux 4-6) */
+    .recipe { display: flex; align-items: center; gap: var(--spacing-s); min-height: 88px; padding: var(--spacing-m) var(--spacing-s) var(--spacing-m) var(--spacing-m);
+      transition: background-color var(--dur-small) var(--ease), border-color var(--dur-small) var(--ease), transform var(--dur-release) var(--ease-spring); }
+    .recipe__open { flex: 1; min-width: 0; text-align: left; min-height: 64px; display: flex; align-items: center; gap: var(--spacing-m); }
+    .recipe__text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--spacing-s); }
     .recipe__name { font-size: var(--font-size-h3); font-weight: var(--fw-bold); }
-    .recipe__pick { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
+    /* 고른 카드: 연한 라임 바탕 + #2A2A2A 1px 테두리. 그 위 글자는 #2A2A2A만 (협찬 표시 #6E6E6E → #2A2A2A) */
+    .recipe.is-picked { background: var(--c-lime-soft); border-color: var(--c-dark); }
+    .recipe.is-picked .sponsor-mark { color: var(--c-dark); }
+    /* 원형 체크: 공통 .check-row · .check-mark 이름을 함께 붙여 누를 때 92% (공통 7-2) */
+    .recipe__pick.check-row { width: 48px; min-height: 48px; height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; flex: none; }
     .pick-mark { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--c-gray-text); display: inline-flex; align-items: center; justify-content: center; }
     .pick-mark .icon { width: 16px; height: 16px; stroke-width: 3; opacity: 0; color: var(--c-white); }
     .recipe__pick[aria-pressed="true"] .pick-mark { background: var(--c-dark); border-color: var(--c-dark); }
@@ -53,11 +59,11 @@
       <div class="ing__chips" id="ingChips" role="group" aria-labelledby="ingTitle"></div>
       <p class="t-body2 ing__note" id="ingNote" hidden></p>
     </section>
-    <ul class="stack-m" id="list" aria-label="레시피 목록"></ul>
+    <ul class="stack-m" id="list" aria-label="레시피 목록" data-appear></ul>
     <!-- 레시피안내가 멈췄을 때 (시험: 주소 뒤 ?paused=1) -->
     <p class="paused-note" id="paused" hidden>지금은 목록을 볼 수 없어요</p>
     <a class="add-mine" href="09-내메뉴이름적기.html" id="addMine">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>내 메뉴 이름 적기</a>
+      <mp-icon name="pencil" size="20"></mp-icon>내 메뉴 이름 적기</a>
   </main>
   <div class="bottom-cta">
     <button type="button" class="btn btn-primary" id="confirmBtn">건너뛰기</button>
@@ -103,12 +109,14 @@
         list.innerHTML = v.items.map(function (r) {
           var title = (r.협찬 ? '<span class="sponsor-mark">협찬 · </span>' : '') + MP.esc(r.이름);
           var spoken = (r.협찬 ? '협찬, ' : '') + r.이름;
-          return '<li class="card-recipe recipe">' +
+          // 카드 전체 98%(.card-press), 원형 체크 92%(.check-row .check-mark): 둘 다 공통 누름 규칙
+          return '<li class="card-recipe recipe card-press" data-card="' + r.id + '">' +
             '<button type="button" class="recipe__open" data-open="' + r.id + '" aria-label="' + MP.esc(spoken) + ', ' + (r.확인 ? '보관 방법 확인됨' : '보관 방법 확인 안 됨') + ', 보관 방법 보기">' +
-            '<span class="recipe__name">' + title + '</span>' +
-            '<mp-storage-chip' + (r.확인 ? ' ok' : '') + '></mp-storage-chip></button>' +
-            '<button type="button" class="recipe__pick" data-pick="' + r.id + '" aria-label="' + MP.esc(spoken) + ' 고르기">' +
-            '<span class="pick-mark">' + MP.icon('check') + '</span></button></li>';
+            MP.menuThumbHTML(r.이름, false, 64) +
+            '<span class="recipe__text"><span class="recipe__name">' + title + '</span>' +
+            '<mp-storage-chip' + (r.확인 ? ' ok' : '') + '></mp-storage-chip></span></button>' +
+            '<button type="button" class="recipe__pick check-row" data-pick="' + r.id + '" aria-label="' + MP.esc(spoken) + ' 고르기">' +
+            '<span class="pick-mark check-mark">' + MP.icon('check') + '</span></button></li>';
         }).join('');
         ingNote.hidden = !v.none;
         ingNote.innerHTML = v.none ? MP.icon('info') + '<span>이 재료로는 아직 레시피가 없어요. 전체 레시피를 보여 드려요</span>' : '';
@@ -164,7 +172,9 @@
 
       function render() {
         Array.prototype.forEach.call(list.querySelectorAll('[data-pick]'), function (b) {
-          b.setAttribute('aria-pressed', String(picked.indexOf(b.dataset.pick) >= 0));
+          var on = picked.indexOf(b.dataset.pick) >= 0;
+          b.setAttribute('aria-pressed', String(on));
+          b.closest('.recipe').classList.toggle('is-picked', on); // 고른 카드 연한 라임 (화면 읽기는 "고르기, 눌림"으로 알림)
         });
         // 하나도 고르지 않으면 아래 버튼이 "건너뛰기"
         btn.textContent = picked.length ? '이번 판 레시피로 정하기 · ' + picked.length + '개' : '건너뛰기';

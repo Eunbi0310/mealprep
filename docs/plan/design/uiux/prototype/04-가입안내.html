@@ -12,7 +12,9 @@
     .behind-num .t-num-l { display: inline-block; }
     .login-msg { margin-bottom: var(--spacing-m); }
     .sheet .check-row { margin: var(--spacing-l) 0; }
-    .sheet .card-info { margin-top: var(--spacing-s); }
+    .sheet .card-guide { margin-top: var(--spacing-s); }
+    /* 원형 체크 줄 전체가 누르는 곳: 공통 .card-press 로 98% (2026-12-09 화면 전체 개선) */
+    .sheet .check-row.card-press { border-radius: var(--radius-input); }
     .policy-link { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--font-size-body2); color: var(--color-text-secondary); }
     .policy-link .icon { width: 16px; height: 16px; }
   </style>
@@ -22,8 +24,8 @@
     <app-header back="02" step="2 / 2"></app-header>
     <main class="page stack-xxl">
       <h1 class="t-h1">몇 통 만들까요?</h1>
-      <div class="card-info t-body1" id="bgGuide"></div>
-      <p class="behind-num"><span class="t-num-l" id="bgNum"></span> <span class="t-h2">통</span></p>
+      <div class="card-guide" id="bgGuideCard"><mp-icon id="bgGuideIcon" name="info" size="20"></mp-icon><p class="card-guide__body t-body1" id="bgGuide"></p></div>
+      <div class="card-hero"><p class="behind-num"><span class="t-num-l" id="bgNum"></span> <span class="t-h2">통</span></p></div>
     </main>
     <div class="bottom-cta"><span class="btn btn-primary">판 시작</span></div>
   </div>
@@ -33,16 +35,20 @@
       <p class="error-text login-msg" id="loginErr" role="alert"></p>
       <h2 class="sheet__title" id="sheet-join-title">판을 저장하려면<br>한 번만 가입해 주세요</h2>
       <p class="t-body2 t-sub" id="sheet-join-sub"></p>
-      <label class="check-row">
+      <label class="check-row card-press">
         <input type="checkbox" id="age14" name="age14">
         <span class="check-mark">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
         </span>
         <span>만 14세 이상이에요 (필수)</span>
       </label>
-      <div class="card-info t-body2">
-        <p><b>받는 정보: 소셜 계정 고유 번호 하나</b></p>
-        <p>이름·이메일·사진·전화번호는 받지 않아요.</p>
+      <!-- 받는 정보 카드 = 안내 카드(중립) + 앞 글 있는 종이 아이콘 20px (2026-12-09) -->
+      <div class="card-guide t-body2">
+        <mp-icon name="fileText" size="20"></mp-icon>
+        <div class="card-guide__body">
+          <p><b>받는 정보: 소셜 계정 고유 번호 하나</b></p>
+          <p>이름·이메일·사진·전화번호는 받지 않아요.</p>
+        </div>
       </div>
       <a class="policy-link" href="05-개인정보처리방침.html" data-go="05">개인정보 처리방침 보기
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
@@ -67,6 +73,9 @@
       var guide = MP.guideCount(days.length);
       var count = draft.통수 || guide.통수;
       document.getElementById('bgGuide').textContent = guide.문구;
+      var good = guide.규칙 === 2 || guide.규칙 === 3 || guide.규칙 === 5; // 뒤 화면도 03과 같은 안내 카드 모습
+      document.getElementById('bgGuideCard').classList.toggle('is-good', good);
+      document.getElementById('bgGuideIcon').setAttribute('name', good ? 'target' : 'info');
       document.getElementById('bgNum').textContent = count;
       document.getElementById('sheet-join-sub').textContent = '고른 먹을 날 ' + days.length + '일 · ' + count + '통은 그대로 이어져요.';
 

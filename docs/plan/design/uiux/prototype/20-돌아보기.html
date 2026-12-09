@@ -7,14 +7,21 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="common.css">
   <style>
-    .result-link { display: block; border-radius: var(--radius-card); transition: transform var(--dur-press) var(--ease); }
-    .result-link:active { transform: scale(0.98); }
+    /* 누름 98%는 공통 .card-press 가 맡음 (2026-12-09, 화면 파일에 :active 를 쓰지 않음) */
+    .result-link { display: block; border-radius: var(--radius-card); }
     .result-link .more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: var(--spacing-m);
       font-size: var(--font-size-body2); color: var(--c-gray); }
     .result-link .more .icon { width: 18px; height: 18px; }
     .result-link .card-dark { position: relative; }
     .card-lime p { color: var(--c-dark); }
     .next-line { font-size: var(--font-size-body1); }
+    /* 2026-12-09 화면 전체 개선 */
+    .card-lime .std-line { gap: var(--spacing-s); }
+    .menu-row { display: flex; align-items: center; margin-top: var(--spacing-l); }   /* 요약 카드 안 메뉴 그림 겹쳐 놓기 */
+    .next-card { align-items: center; }
+    .sofar-card { padding: var(--spacing-l); }
+    .sofar-card .sofar-head { gap: var(--spacing-s); margin-bottom: var(--spacing-m); }
+    .now-line { display: inline-flex; align-items: center; gap: var(--spacing-m); }
   </style>
 </head>
 <body>
@@ -25,21 +32,29 @@
     <!-- 판이 끝난 상태(다 정함 · 기간 끝남)면 판 돌아보기 입구 (2026-12-09) -->
     <mp-review-entry></mp-review-entry>
     <!-- 가장 최근에 마친 판 -->
-    <div id="resultView" class="stack" hidden>
-      <a class="result-link" href="17-판결과.html" id="resultLink">
-        <mp-summary-card source="result" size="m" unit="total" id="lastCard"></mp-summary-card>
+    <!-- 화면 전체 개선 (2026-12-09): 요약 → 기준 → 예정일 → 지금까지 차례로 나타남 (60ms씩) -->
+    <div id="resultView" class="stack" data-appear hidden>
+      <a class="result-link card-press" href="17-판결과.html" id="resultLink">
+        <mp-summary-card source="result" size="m" unit="total" ring="64" id="lastCard"></mp-summary-card>
       </a>
       <section class="card-lime" aria-label="나만의 기준">
-        <p class="t-h3" id="stdLine"></p>
+        <p class="t-h3 std-line with-icon"><mp-icon name="target" size="20"></mp-icon><span id="stdLine"></span></p>
       </section>
-      <p class="next-line" id="nextLine"></p>
+      <div class="card-guide is-good next-card" id="nextCard" hidden>
+        <mp-icon name="calendarClock" size="20"></mp-icon>
+        <p class="next-line card-guide__body" id="nextLine"></p>
+      </div>
+      <section class="card-list sofar-card" aria-labelledby="sofar-title" id="sofarCard">
+        <h2 class="t-h3 sofar-head with-icon" id="sofar-title"><mp-icon name="history" size="20"></mp-icon><span>지금까지</span></h2>
+        <mp-streak-pill></mp-streak-pill>
+      </section>
     </div>
 
     <!-- 마친 판 없음 -->
     <div id="emptyView" class="empty-state" hidden>
       <img class="illust illust--small" id="g3" alt="">
       <p class="t-body1">첫 판을 마치면 여기에서 돌아볼 수 있어요</p>
-      <p class="t-body2 t-sub" id="nowLine" hidden></p>
+      <p class="t-body2 t-sub now-line" id="nowLine" hidden><mp-progress-ring id="nowRing" size="40" tone="light" silent></mp-progress-ring><span id="nowText"></span></p>
     </div>
   </main>
 
@@ -56,12 +71,26 @@
         if (ph === 'active' || ph === 'review') {
           var s = MP.stats();
           var now = document.getElementById('nowLine');
-          now.textContent = '이번 판 ' + s.통수 + '통 중 ' + s.먹음 + '통 먹음';
+          document.getElementById('nowText').textContent = '이번 판 ' + s.통수 + '통 중 ' + s.먹음 + '통 먹음';
+          document.getElementById('nowRing').setValues(s.먹음, s.통수);   // 진행 줄 앞 원 그래프 작은 것 40px
           now.hidden = false;
         }
         return;
       }
       document.getElementById('resultView').hidden = false;
+
+      // 이 판의 메뉴 목록 ("메뉴|my" 쉼표 묶음). 판이 아직 남아 있으면 통마다, 새 판을 시작했으면 결과의 대표 메뉴 하나
+      function resultMenus(res) {
+        var p = MP.getPlan();
+        var clean = function (m) { return String(m).replace(/[,|]/g, ' '); };
+        if (p && p.판번호 === res.판번호 && p.통기록) {
+          return p.통들.filter(function (b) { return b.메뉴; }).map(function (b) { return clean(b.메뉴) + (b.내메뉴 ? '|my' : ''); }).join(',');
+        }
+        if (res.메뉴들 && res.메뉴들.length) {
+          return res.메뉴들.map(function (m) { return clean(m.메뉴) + (m.내메뉴 ? '|my' : ''); }).join(',');
+        }
+        return res.메뉴 ? clean(res.메뉴) : '';
+      }
 
       // 요약 카드: "지난 판 · 12월 9일 ~ 12월 13일"
       var card = document.getElementById('lastCard');
@@ -72,13 +101,27 @@
         var more = document.createElement('p');
         more.className = 'more'; more.setAttribute('aria-hidden', 'true');
         more.innerHTML = '결과 보기' + MP.icon('chevronRight');
+        // 이번 판 메뉴 그림 겹쳐 놓기 (메뉴를 하나도 안 붙인 판은 숨김)
+        var menus = resultMenus(r);
+        if (menus) {
+          var row = document.createElement('div');
+          row.className = 'menu-row'; row.setAttribute('aria-hidden', 'true');
+          row.innerHTML = '<mp-menu-stack></mp-menu-stack>';
+          row.firstChild.setAttribute('menus', menus);
+          dark.appendChild(row);
+        }
         dark.appendChild(more);
       }
       document.getElementById('resultLink').setAttribute('aria-label',
         '지난 판 ' + MP.rangeText(r.먹을날) + ', ' + MP.speakStats({ 통수: r.통수, 먹음: r.먹음, 완료율: r.완료율, 남은통: 0 }) + ', 판 결과 보기');
 
       document.getElementById('stdLine').textContent = '나만의 기준 · 다음 판 ' + r.기준.통수 + '통';
-      if (r.다음판) document.getElementById('nextLine').textContent = '다음 판 예정일 ' + MP.formatDate(r.다음판.예정일);
+      if (r.다음판) {
+        document.getElementById('nextLine').textContent = '다음 판 예정일 ' + MP.formatDate(r.다음판.예정일);
+        document.getElementById('nextCard').hidden = false;
+      }
+      // "지금까지" 카드: 이어 간 날 수가 0일이면 알약이 숨으므로 카드도 숨김
+      document.getElementById('sofarCard').hidden = !MP.streakInfo().일수;
     });
   </script>
 </body>

@@ -17,14 +17,21 @@
     .day-marks .dot { width: 16px; text-align: center; color: var(--c-gray-text); line-height: 16px; }
     .section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); margin-bottom: var(--spacing-xs); }
     /* 통 줄 */
-    .box-row { align-items: flex-start; }
-    .box-row .box-no { flex: none; width: 24px; font-weight: var(--fw-bold); font-size: var(--font-size-body1); line-height: 28px; text-align: center; }
+    /* 통 줄 (2026-12-09 화면 전체 개선): 목록 카드 안, 줄 64px, 번호 · 메뉴 그림 40px · 두 줄 글자(메뉴 / 상태 칩 · 날짜) */
+    .box-row { align-items: center; gap: var(--spacing-m); }
+    .box-row .box-no { flex: none; width: 16px; font-weight: var(--fw-bold); font-size: var(--font-size-body1); text-align: center; }
     .box-row .row-btn__label { display: flex; flex-direction: column; gap: var(--spacing-xs); min-width: 0; }
-    .box-row .box-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-s); }
-    .box-row .box-menu { font-weight: var(--fw-bold); flex: 1 1 96px; min-width: 0; line-height: 28px; }
-    .box-row .box-date { font-size: var(--font-size-body2); color: var(--c-gray-text); min-width: 40px; text-align: right; }
-    .box-row > .icon:last-child { margin-top: 2px; }
-    .box-row.is-target { background: var(--c-card); }
+    .box-row .box-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-xs) var(--spacing-s); }
+    .box-row .box-menu { font-weight: var(--fw-bold); min-width: 0; line-height: 1.4; }
+    .box-row .box-date { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+    .box-row .box-photo { width: 32px; height: 32px; }
+    .box-row.is-today { background-color: var(--c-lime-soft); }   /* 오늘의 통 줄: 연한 라임 + "오늘" 칩 */
+    .box-row.is-target { background-color: var(--c-card); }
+    /* 작은 요약 카드 (12장 34번): 원 그래프 64px 왼쪽 + "5통 중 3통 먹음" + 판 기간 */
+    .plan-sum { display: flex; align-items: center; gap: var(--spacing-l); }
+    .plan-sum__text { flex: 1; min-width: 0; }
+    .plan-sum .plan-range { margin-top: var(--spacing-xs); font-size: var(--font-size-body2); font-weight: var(--fw-regular); color: var(--c-gray); }
+    .sheet__title--thumb { display: flex; align-items: center; gap: var(--spacing-m); }
     .count-row .row-btn__label strong { font-weight: var(--fw-bold); }
     .row-btn__right { font-size: var(--font-size-body2); color: var(--c-gray-text); }
     .sheet-state .row-btn__label small { display: block; font-size: var(--font-size-body2); color: var(--c-gray-text); }
@@ -40,16 +47,26 @@
     <!-- 판이 끝난 상태(다 정함 · 기간 끝남)면 판 돌아보기 입구 (2026-12-09) -->
     <mp-review-entry></mp-review-entry>
     <!-- 판 있음 -->
-    <div id="planView" class="stack-xxl" hidden>
+    <!-- 화면 전체 개선 (2026-12-09): 작은 요약 카드 → 먹을 날 줄 → 통 목록 차례로 나타남 -->
+    <div id="planView" class="stack-xxl" data-appear hidden>
+      <section class="card-dark card-summary on-dark" id="planSummary" aria-labelledby="planSumTitle">
+        <div class="plan-sum">
+          <mp-progress-ring id="planRing" size="64" tone="dark" silent></mp-progress-ring>
+          <div class="plan-sum__text">
+            <p class="t-h2" id="planSumTitle"></p>
+            <p class="plan-range" id="planRange"></p>
+          </div>
+        </div>
+      </section>
+
       <section aria-labelledby="days-title">
         <h2 id="days-title" class="sr-only">먹을 날</h2>
-        <p class="plan-range" id="planRange"></p>
         <div class="day-row" id="dayRow" role="list" aria-label="먹을 날 줄. 기록 있는 날을 누르면 그날 체크한 통을 보여 줘요"></div>
       </section>
 
       <section aria-labelledby="list-title">
         <h2 id="list-title" class="section-title">통 목록</h2>
-        <div class="row-list" id="boxList"></div>
+        <div class="row-list card-list" id="boxList"></div>
         <div class="before-record" id="beforeRecord" hidden>
           <p class="t-body1">만든 통 수를 적으면 통 목록이 생겨요</p>
           <button type="button" class="btn btn-primary" data-go="08">만든 통 수 적기</button>
@@ -58,11 +75,13 @@
 
       <div class="row-list" id="linkList">
         <button type="button" class="row-btn count-row" id="countBtn">
+          <mp-icon name="pencil" size="20"></mp-icon>
           <span class="row-btn__label">만든 통 <strong id="countText"></strong></span>
           <span class="row-btn__right">고치기</span>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </button>
         <a class="row-btn" href="14-보관안내다시보기.html">
+          <mp-icon name="refrigerator" size="20"></mp-icon>
           <span class="row-btn__label">보관 안내 다시 보기</span>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
         </a>
@@ -80,7 +99,7 @@
 
   <!-- 아래 창: 통 상태 고치기 -->
   <dialog class="sheet" id="sheet-edit" aria-labelledby="sheet-edit-title">
-    <h2 class="sheet__title" id="sheet-edit-title"></h2>
+    <h2 class="sheet__title sheet__title--thumb"><mp-menu-thumb id="sheetThumb" size="40"></mp-menu-thumb><span id="sheet-edit-title"></span></h2>
     <!-- 먹음 통: 사진 크게 보기 · 남기기 · 빼기 (선택) -->
     <div class="photo-part" id="photoPart" hidden></div>
     <p class="t-body2 t-sub" id="editSub">하나를 누르면 바로 바뀌어요.</p>
@@ -129,6 +148,15 @@
         renderDays(plan);
 
         var recorded = !!plan.통기록;
+        // 작은 요약 카드: 10 요약 카드와 같은 숫자. 통 기록 전에는 원 그래프 · 숫자 줄 없이 기간만 (숫자 없는 원 그래프 금지)
+        var s = MP.stats(plan);
+        var ring = document.getElementById('planRing'), sumTitle = document.getElementById('planSumTitle');
+        ring.hidden = !recorded; sumTitle.hidden = !recorded;
+        if (recorded) {
+          ring.setValues(s.먹음, s.통수);
+          sumTitle.innerHTML = s.통수 + '통 중 ' + s.먹음 + '통 먹음' +
+            (s.완료율 === null ? '' : '<span class="sr-only">, ' + s.완료율 + '퍼센트</span>');
+        }
         document.getElementById('boxList').hidden = !recorded;
         document.getElementById('beforeRecord').hidden = recorded;
         document.getElementById('countBtn').hidden = !recorded;
@@ -206,23 +234,28 @@
       function renderBoxes(plan) {
         var list = document.getElementById('boxList');
         list.innerHTML = '';
+        // 오늘의 통 줄 (10의 오늘의 통과 같은 통). 판이 끝났으면 없음
+        var tb = editable() ? MP.todayBox(plan) : null;
         plan.통들.forEach(function (b) {
           var btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'row-btn box-row';
+          var isToday = !!tb && tb.번호 === b.번호;
+          btn.className = 'row-btn box-row' + (isToday ? ' is-today' : '');
           btn.id = 'box-' + b.번호;
           var menu = MP.menuName(b);
           var photo = b.상태 === '먹음' ? MP.getPhoto(b.번호) : null;
           var html = '<span class="box-no" aria-hidden="true">' + b.번호 + '</span>' +
+            MP.menuThumbHTML(b.메뉴, b.내메뉴, 40) +
             '<span class="row-btn__label">' +
-            '<span class="box-line"><span class="box-menu">' + MP.esc(menu) + '</span>' +
-            '<mp-status-chip status="' + MP.esc(b.상태) + '"' + (b.바꿔먹음 ? ' swapped' : '') + '></mp-status-chip>' +
-            '<span class="box-date">' + (b.체크한날 ? MP.formatShort(b.체크한날) : '') + '</span></span>';
-          if (b.내메뉴) html += '<span><mp-storage-chip></mp-storage-chip></span>';
-          if (b.보내기대기) html += '<span><span class="pending-chip">' + MP.icon('cloud') + '보내는 중</span></span>';
-          html += '</span>' + (photo ? '<img class="box-photo" src="' + photo + '" alt="' + b.번호 + '번째 통 사진">' : '') + MP.icon('chevronRight');
+            '<span class="box-menu">' + MP.esc(menu) + '</span>' +
+            '<span class="box-line"><mp-status-chip status="' + MP.esc(b.상태) + '"' + (b.바꿔먹음 ? ' swapped' : '') + '></mp-status-chip>' +
+            (b.체크한날 ? '<span class="box-date">' + MP.formatShort(b.체크한날) + '</span>' : '');
+          if (b.내메뉴) html += '<mp-storage-chip></mp-storage-chip>';
+          if (b.보내기대기) html += '<span class="pending-chip">' + MP.icon('cloud') + '보내는 중</span>';
+          html += '</span></span>' + (photo ? '<img class="box-photo" src="' + photo + '" alt="' + b.번호 + '번째 통 사진">' : '') +
+            (isToday ? '<span class="today-chip" aria-hidden="true">오늘</span>' : '') + MP.icon('chevronRight');
           btn.innerHTML = html;
-          var spoken = b.번호 + '번째 통, ' + menu + ', ' + b.상태 +
+          var spoken = b.번호 + '번째 통, ' + menu + (isToday ? ', 오늘의 통' : '') + ', ' + b.상태 +
             (b.체크한날 ? ', ' + MP.formatDate(b.체크한날, { weekday: false }) + ' 체크' : '') +
             (b.내메뉴 ? ', 보관 방법 확인 안 됨' : '') + (b.보내기대기 ? ', 보내는 중' : '') + (photo ? ', 사진 있음' : '') +
             (editable() ? (b.상태 === '먹음' ? ', 기록 보기와 상태 고치기' : ', 상태 고치기') : (b.상태 === '먹음' ? ', 기록 보기' : ''));
@@ -272,6 +305,10 @@
         if (!editable() && b.상태 !== '먹음') { MP.toast(ENDED_MSG); return; }
         editNo = no;
         var eaten = b.상태 === '먹음';
+        // 아래 창 제목 왼쪽 메뉴 그림 40px
+        var st = document.getElementById('sheetThumb');
+        st.setAttribute('menu', b.메뉴 || '');
+        if (b.내메뉴) st.setAttribute('my', ''); else st.removeAttribute('my');
         document.getElementById('sheet-edit-title').textContent = no + (eaten ? '번째 통 기록' : '번째 통 상태 고치기');
         renderPhotoPart(b);
         var sub = document.getElementById('editSub');

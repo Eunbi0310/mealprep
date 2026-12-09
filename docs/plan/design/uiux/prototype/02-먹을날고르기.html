@@ -16,7 +16,14 @@
     .dot.is-on { background: var(--c-dark); border-color: var(--c-dark); }
     .dot.is-record { background: radial-gradient(circle, var(--c-dark) 0 2px, var(--c-card) 2.5px); border-color: var(--c-gray-text); }
     .legend { flex-wrap: wrap; row-gap: var(--spacing-xs); }
-    .summary-line { font-weight: var(--fw-bold); text-align: center; margin-bottom: var(--spacing-s); }
+    /* 화면 전체 개선 (2026-12-09, uiux 4-2): 달력 = 주인공 카드. 7칸이 375 · 360px에서도 넘치지 않게 좌우 안쪽만 8px */
+    .cal-card.card-hero { padding-left: var(--spacing-s); padding-right: var(--spacing-s); }
+    .cal-card .month, .cal-card .legend { padding: 0 var(--spacing-m); }
+    .cal-card .legend { margin-top: var(--spacing-l); }
+    /* 고른 날 요약 줄 = 연한 라임 면 16px + 앞 체크 있는 달력 16px (글자 #2A2A2A만) */
+    .summary-line { display: flex; align-items: center; justify-content: center; gap: var(--spacing-s);
+      min-height: 44px; padding: var(--spacing-s) var(--spacing-l); margin-bottom: var(--spacing-s);
+      border-radius: var(--radius-list); background: var(--c-lime-soft); color: var(--c-dark); font-weight: var(--fw-bold); text-align: center; }
     .bottom-cta .error-text { justify-content: center; margin: 0 0 var(--spacing-s); }
   </style>
 </head>
@@ -28,14 +35,14 @@
       <h1 class="t-h1">이번 판에 실제로 먹을 날을<br>골라 주세요</h1>
       <p class="t-body1 t-sub" style="margin-top:var(--spacing-s)">약속 있는 날은 눌러서 빼 주세요.</p>
     </section>
-    <section aria-labelledby="month-label">
+    <section class="cal-card card-hero" aria-labelledby="month-label">
       <p class="month" id="month-label"></p>
       <div class="cal-grid" id="cal" role="group" aria-labelledby="month-label"></div>
+      <p class="legend" aria-hidden="true"><span><i class="dot is-on"></i>고른 날</span><span><i class="dot"></i>빠진 날</span><span id="legendRecord" hidden><i class="dot is-record"></i>기록 보기</span></p>
     </section>
-    <p class="legend" aria-hidden="true"><span><i class="dot is-on"></i>고른 날</span><span><i class="dot"></i>빠진 날</span><span id="legendRecord" hidden><i class="dot is-record"></i>기록 보기</span></p>
   </main>
   <div class="bottom-cta">
-    <p class="summary-line" id="summary" aria-live="polite"></p>
+    <p class="summary-line" aria-live="polite"><mp-icon name="calendarCheck" size="16"></mp-icon><span id="summary"></span></p>
     <p class="error-text" id="dayErr" role="alert"></p>
     <button type="button" class="btn btn-primary" id="nextBtn" aria-describedby="nextWhy">다음: 통 수 정하기</button>
     <span class="sr-only" id="nextWhy"></span>

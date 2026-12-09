@@ -21,6 +21,9 @@
     .way-name { font-weight: var(--fw-bold); }
     .way-help { font-size: var(--font-size-body2); color: var(--c-gray-text); }
     .sauce-list .row-btn { min-height: 56px; }
+    /* 2026-12-09 화면 전체 개선: 제목 왼쪽 메뉴 그림 큰 것 64px, 바꿔 먹는 법은 목록 카드 한 장 안의 줄 */
+    .bored-head { display: flex; align-items: center; gap: var(--spacing-m); margin-bottom: var(--spacing-m); }
+    .bored-head .section-title { margin-bottom: 0; color: var(--c-dark); font-size: var(--font-size-body1); }
   </style>
 </head>
 <body>
@@ -44,8 +47,11 @@
 
     <!-- 질렸어요: 같은 재료, 다른 한 끼 (사람이 만든 문구만) -->
     <section role="tabpanel" id="panel-bored" aria-labelledby="tab-bored">
-      <h2 class="section-title" id="boredTitle"></h2>
-      <ol class="way-list" id="wayList"></ol>
+      <div class="bored-head">
+        <mp-menu-thumb id="boredThumb" size="64"></mp-menu-thumb>
+        <h2 class="section-title" id="boredTitle"></h2>
+      </div>
+      <ol class="way-list card-list" id="wayList"></ol>
       <p class="t-body2 t-sub" id="noGuide" hidden>아직 안내가 없어요</p>
     </section>
 
@@ -73,7 +79,7 @@
   </main>
 
   <div class="bottom-cta">
-    <button type="button" class="btn btn-eat" id="swapBtn">바꿔 먹었어요</button>
+    <button type="button" class="btn btn-eat" id="swapBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>바꿔 먹었어요</button>
   </div>
 
   <script src="common.js" defer></script>
@@ -93,6 +99,9 @@
       var menu = b ? b.메뉴 : null;
       var ways = b && menu && !b.내메뉴 ? WAYS[menu] : null;
       document.getElementById('boredTitle').textContent = '같은 재료, 다른 한 끼' + (menu ? ' · ' + menu : '');
+      // 제목 왼쪽 메뉴 그림 큰 것 64px (레시피 그림 · 내 메뉴 첫 글자 · 메뉴 안 붙임 도시락 통)
+      var thumb = document.getElementById('boredThumb');
+      if (menu) { thumb.setAttribute('menu', menu); if (b.내메뉴) thumb.setAttribute('my', ''); }
       if (ways) {
         document.getElementById('wayList').innerHTML = ways.map(function (w, i) {
           return '<li><span class="way-no" aria-hidden="true">' + (i + 1) + '</span><span><span class="way-name">' + MP.esc(w.name) +
@@ -148,7 +157,9 @@
       // 바꿔 먹었어요: 오늘의 통이 "먹음(바꿔 먹음)"으로 남고 10으로
       var swap = document.getElementById('swapBtn');
       if (b) swap.setAttribute('aria-label', b.번호 + '번째 통, ' + MP.menuName(b) + ', 바꿔 먹음으로 남기기');
+      var swapping = false;   // 톡을 보이는 250ms 사이 두 번 눌러 다음 통까지 체크되지 않게
       swap.addEventListener('click', function () {
+        if (swapping) return;
         var cur = MP.todayBox();
         if (!cur) { MP.toast('이 판은 모든 통을 체크했어요'); return; }
         var r = MP.checkBox(cur.번호, '먹음');
@@ -157,7 +168,10 @@
         p.통들.forEach(function (x) { if (x.번호 === cur.번호) x.바꿔먹음 = true; });
         MP.savePlan(p);
         MP.vibrate();
-        MP.navigateTo('10', { swapped: cur.번호 });
+        // 체크 톡(250ms)을 보인 뒤 10으로. 움직임 줄이기면 바로
+        swapping = true;
+        MP.tok(swap);
+        setTimeout(function () { MP.navigateTo('10', { swapped: cur.번호 }); }, MP.reducedMotion && MP.reducedMotion() ? 0 : 250);
       });
     });
   </script>

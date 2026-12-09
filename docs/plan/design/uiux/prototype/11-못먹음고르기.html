@@ -8,7 +8,12 @@
   <link rel="stylesheet" href="common.css">
   <style>
     .today-card__head { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
-    .today-card__menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
+    .today-card__menu { margin-top: var(--spacing-xs); }
+    /* 뒤 화면은 10 오늘 상태 A 모습 그대로 (오늘의 통 = 주인공 카드 #F5F5F5, 왼쪽 메뉴 그림 64px) */
+    .today-card__top { display: flex; align-items: center; gap: var(--spacing-l); margin-bottom: var(--spacing-l); }
+    .today-card__text { flex: 1; min-width: 0; }
+    /* 화면 전체 개선 (2026-12-09, uiux 4-11): 아래 창 제목 왼쪽에 그 통의 메뉴 그림 40px */
+    .sheet__title--thumb { display: flex; align-items: center; gap: var(--spacing-m); }
   </style>
 </head>
 <body>
@@ -16,10 +21,15 @@
   <div inert aria-hidden="true">
     <app-header title="오늘" big show-date show-pending></app-header>
     <main class="page stack-xxl">
-      <mp-summary-card source="plan"></mp-summary-card>
-      <section class="card today-card">
-        <p class="today-card__head" id="bgHead"></p>
-        <p class="t-h2 today-card__menu" id="bgMenu"></p>
+      <mp-summary-card source="plan" ring="64"></mp-summary-card>
+      <section class="card card-hero is-gray today-card">
+        <div class="today-card__top">
+          <mp-menu-thumb class="js-box-thumb" size="64"></mp-menu-thumb>
+          <div class="today-card__text">
+            <p class="today-card__head" id="bgHead"></p>
+            <p class="t-h2 today-card__menu" id="bgMenu"></p>
+          </div>
+        </div>
         <div class="btn-pair">
           <span class="btn btn-eat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</span>
           <span class="btn btn-miss"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>못 먹음</span>
@@ -31,7 +41,7 @@
 
   <!-- 11 못 먹음 고르기: 줄 하나를 누르면 바로 남고 창이 내려감. 따로 "확인" 버튼 없음 (NFR-P3) -->
   <dialog class="sheet" id="sheet-miss" aria-labelledby="sheet-miss-title">
-    <h2 class="sheet__title" id="sheet-miss-title"><span data-bind="no"></span>번째 통을 어떻게 남길까요?</h2>
+    <h2 class="sheet__title sheet__title--thumb"><mp-menu-thumb class="js-box-thumb" size="40"></mp-menu-thumb><span id="sheet-miss-title"><span data-bind="no"></span>번째 통을 어떻게 남길까요?</span></h2>
     <div class="row-list">
       <button type="button" class="row-btn" data-miss="못 먹음">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
@@ -55,6 +65,8 @@
       document.getElementById('bgHead').textContent = '오늘의 통 · ' + b.번호 + '번째 통';
       document.getElementById('bgMenu').textContent = MP.menuName(b);
       document.querySelectorAll('[data-bind="no"]').forEach(function (el) { el.textContent = b.번호; });
+      // 그 통의 메뉴 그림 (레시피 그림 · 내 메뉴 첫 글자 · 메뉴 안 붙임 도시락 통, 꾸밈이라 화면 읽기 건너뜀)
+      document.querySelectorAll('.js-box-thumb').forEach(function (el) { el.setAttribute('box', b.번호); });
 
       var sheet = document.getElementById('sheet-miss');
       MP.openSheet(sheet);

@@ -10,6 +10,9 @@
     .field-help { align-items: flex-start; }
     .field-help .icon { width: 18px; height: 18px; margin-top: 2px; }
     .field-help p + p { margin-top: 2px; }
+    /* 화면 전체 개선 (2026-12-09, uiux 4-9): 입력칸 왼쪽 내 메뉴 대체 모습 미리 보기 40px (꾸밈, 화면 읽기 건너뜀) */
+    .name-row { display: flex; align-items: center; gap: var(--spacing-m); }
+    .name-row .field { flex: 1; min-width: 0; }
   </style>
 </head>
 <body>
@@ -29,9 +32,12 @@
   <dialog class="sheet" id="sheet-mine" aria-labelledby="sheet-mine-title">
     <form id="menuForm" onsubmit="return false" novalidate>
       <h2 class="sheet__title" id="sheet-mine-title"><label for="menuName">내 메뉴 이름</label></h2>
-      <div class="field" id="menuField">
-        <input id="menuName" name="menuName" maxlength="21" aria-describedby="menuHelp menuErr" autocomplete="off" enterkeyhint="done">
-        <span class="field-count" id="menuCount" aria-hidden="true">0/20</span>
+      <div class="name-row">
+        <mp-menu-thumb id="namePreview" size="40" my></mp-menu-thumb>
+        <div class="field" id="menuField">
+          <input id="menuName" name="menuName" maxlength="21" aria-describedby="menuHelp menuErr" autocomplete="off" enterkeyhint="done">
+          <span class="field-count" id="menuCount" aria-hidden="true">0/20</span>
+        </div>
       </div>
       <!-- 건강 정보 안내: 늘 보임, 지우거나 접을 수 없음 (PRD 8.8 R4, NFR-S1) -->
       <div class="field-help" id="menuHelp">
@@ -75,7 +81,13 @@
         err.innerHTML = MP.icon('alert') + '<span>' + MP.esc(msg) + '</span>'; MP.shake(field);
       }
       function clearErr() { field.classList.remove('is-error'); input.removeAttribute('aria-invalid'); err.innerHTML = ''; }
-      function count() { document.getElementById('menuCount').textContent = Math.min(input.value.length, MAX) + '/' + MAX; }
+      var preview = document.getElementById('namePreview');
+      // 적은 이름 첫 글자로 바로 바뀜. 비면 도시락 통 (menu 속성 없음 = 메뉴 안 붙임 모습)
+      function count() {
+        document.getElementById('menuCount').textContent = Math.min(input.value.length, MAX) + '/' + MAX;
+        var v = input.value.trim();
+        if (v) preview.setAttribute('menu', v); else preview.removeAttribute('menu');
+      }
       count();
       input.addEventListener('input', function () {
         // 21자째: 더 써지지 않고 빨강 글자 (uiux 4-9)

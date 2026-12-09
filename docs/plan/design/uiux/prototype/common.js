@@ -25,7 +25,8 @@
     firstStart: 'mp.firstStart', // 첫 판을 시작한 날 (YYYY-MM-DD). 달력은 이 날이 든 주부터 보임 (2026-12-09)
     pageData: 'mp.pageData',   // navigateTo로 넘긴 값
     formPrefix: 'mp.form.',    // saveFormData 저장 앞머리
-    photoPrefix: 'mp.photo.'   // 먹음 사진 (선택). mp.photo.{판번호}.{통번호} = 작게 줄인 JPG 글자(dataURL). 기기 안에만 둠
+    photoPrefix: 'mp.photo.',  // 먹음 사진 (선택). mp.photo.{판번호}.{통번호} = 작게 줄인 JPG 글자(dataURL). 기기 안에만 둠
+    eatenDays: 'mp.eatenDays'  // [v1.1 미리 보기] 지난 판들의 "먹음 통이 있는 날" 모음 (새 판을 시작할 때 앞 판 것을 옮겨 둠, 2026-12-09)
   };
   var PHOTO_MAX = 320;          // 사진 긴 쪽 픽셀
   var PHOTO_QUALITY = 0.8;      // JPG 품질
@@ -75,6 +76,17 @@
     G5: 'images/g5-class.jpg'    // 24 반 챌린지 (350 × 160)
   };
 
+  // 메뉴 작은 그림 M1 ~ M6 (uiux 10장, 2026-12-09). 레시피 목록 이름 그대로를 열쇠로 씀 (06 RECIPES 이름과 같음)
+  // - 레시피에서 고른 메뉴(내메뉴 아님)에만 붙임. 내 메뉴는 이름이 같아도 그림 없이 첫 글자 (12장 31번)
+  var MENU_IMAGES = {
+    '제육볶음': 'images/menu/m-jeyuk.webp',               // M1
+    '데리야끼 닭다리살': 'images/menu/m-teriyaki.webp',    // M2 (협찬 레시피, 그림에 상표 없음)
+    '두부조림': 'images/menu/m-dubu.webp',                // M3
+    '닭가슴살 브로콜리볶음': 'images/menu/m-broccoli.webp', // M4
+    '감자조림': 'images/menu/m-gamja.webp',               // M5
+    '양배추 달걀볶음': 'images/menu/m-cabbage.webp'        // M6
+  };
+
   var STATUS = { NONE: '안 정함', EATEN: '먹음', MISSED: '못 먹음', SPOILED: '상해서 버림' };
   var STATUS_CLASS = { '안 정함': 'none', '먹음': 'eaten', '못 먹음': 'missed', '상해서 버림': 'spoiled' };
   var STATUS_ICON = { '안 정함': 'circleDashed', '먹음': 'check', '못 먹음': 'minus', '상해서 버림': 'squareSlash' };
@@ -103,7 +115,21 @@
     chevronRight: '<path d="m9 18 6-6-6-6"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
-    swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>'
+    swap: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
+    // 2026-12-09 더한 그림 아이콘 (style-guide 5장 표). 도시락 통만 같은 규칙(24칸, 선 2px, 끝 둥글게)으로 직접 그림
+    refrigerator: '<path d="M5 6a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6Z"/><path d="M5 10h14"/><path d="M15 7v6"/>',
+    calendarCheck: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    lunchbox: '<rect width="20" height="14" x="2" y="6" rx="2"/><path d="M2 10h20"/><path d="M12 10v10"/>',
+    flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+    calendarPlus: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M10 16h4"/><path d="M12 14v4"/>',
+    calendarClock: '<path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    fileText: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    userX: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
   };
   function icon(name, cls) {
     var p = ICON_PATHS[name] || '';
@@ -489,6 +515,7 @@
       통수: 통수, 통기록: false, 상태: '진행 중', 양: null, 까닭건너뜀: false, 통들: [], 이력: []
     };
     saveDraft(null);
+    archiveEatenDays(getPlan()); // [v1.1 미리 보기] 이어 간 날 수: 앞 판의 먹은 날을 모아 둠 (새 판이 덮어쓰기 전에)
     savePlan(plan);
     // 첫 판이면 시작한 날을 남김 (먹을 날이 오늘보다 앞일 수는 없으므로 오늘)
     if (!store.get(KEYS.firstStart)) store.set(KEYS.firstStart, today());
@@ -527,6 +554,7 @@
       먹음: s.먹음, 못먹음: s.못먹음, 버림: s.버림, 안정함: s.안정함, 완료율: s.완료율,
       통기록없음: !plan.통기록, 양: plan.양, 모두건너뜀: allSkipped,
       메뉴: (plan.통들.filter(function (b) { return b.메뉴; })[0] || {}).메뉴 || null,
+      메뉴들: plan.통들.filter(function (b) { return b.메뉴; }).map(function (b) { return { 메뉴: b.메뉴, 내메뉴: !!b.내메뉴 }; }),
       통상태: states(plan),
       기준: { 통수: next, 까닭: why, 첫판: !prev, 메뉴짝: hasChoring ? '두 가지로 나누기' : null },
       다음판: { 일수: NEXT_DEFAULT, 예정일: addDays(base, NEXT_DEFAULT) }
@@ -649,6 +677,78 @@
     if (s.완료율 !== null) t += ', ' + s.완료율 + '퍼센트';
     if (s.남은통) t += ', 남은 통 ' + s.남은통 + '개';
     return t;
+  }
+
+  /* ------------------------------------------------------------------------
+     6-3. 화면 전체 개선 셈 (2026-12-09): 메뉴 그림 · 이어 간 날 수 · 다음 통
+     ------------------------------------------------------------------------ */
+  function firstChar(s) { var a = Array.from(String(s || '').trim()); return a.length ? a[0] : ''; }
+  // 메뉴 그림 모습: image(레시피 그림) | mine(내 메뉴 · 그림 없는 이름 → 첫 글자) | none(메뉴 안 붙임 → 도시락 통)
+  function menuThumbKind(menu, mine) {
+    if (!menu) return { kind: 'none', ch: '' };
+    if (!mine && MENU_IMAGES[menu]) return { kind: 'image', src: MENU_IMAGES[menu], ch: firstChar(menu) };
+    return { kind: 'mine', ch: firstChar(menu) };
+  }
+  function menuImage(menu, mine) { var k = menuThumbKind(menu, mine); return k.kind === 'image' ? k.src : null; }
+  // HTML 글자로 만듦 (innerHTML로 줄을 그리는 화면용). 꾸밈 그림이라 화면 읽기는 건너뜀 (uiux 7-1)
+  function menuThumbHTML(menu, mine, size) {
+    var sz = Number(size) === 40 ? 40 : 64;
+    var k = menuThumbKind(menu, mine);
+    var inner = k.kind === 'image'
+      ? '<img src="' + esc(k.src) + '" alt="" width="' + sz + '" height="' + sz + '" decoding="async">'
+      : k.kind === 'mine' ? '<span>' + esc(k.ch) + '</span>' : icon('lunchbox');
+    return '<span class="menu-thumb is-' + sz + ' menu-thumb--' + k.kind + '" data-ch="' + esc(k.ch) + '" aria-hidden="true">' + inner + '</span>';
+  }
+  // 그림 파일을 못 불러오면 내 메뉴 모습(첫 글자)으로 바꿈. 빈 네모 · 깨진 그림 표시 없음 (uiux 10장)
+  function onThumbError(e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.parentNode || !img.parentNode.classList || !img.parentNode.classList.contains('menu-thumb')) return;
+    var box = img.parentNode;
+    box.classList.remove('menu-thumb--image'); box.classList.add('menu-thumb--mine');
+    box.innerHTML = '<span>' + esc(box.getAttribute('data-ch') || '') + '</span>';
+  }
+
+  // 이어 간 날 수 [v1.1 미리 보기]: "먹음" 통이 하나라도 있는 날을 모든 판에 걸쳐 셈. 0으로 돌리지 않음, 연속은 보지 않음
+  // (가정, ES 05 · uiux 4-10). 지난 판 날은 mp.eatenDays, 지금 판 날은 통 기록에서 셈
+  function eatenDayList() {
+    var set = {};
+    (store.get(KEYS.eatenDays, []) || []).forEach(function (d) { set[d] = 1; });
+    var p = getPlan();
+    if (p && p.통기록) p.통들.forEach(function (b) { if (b.상태 === STATUS.EATEN && b.체크한날) set[b.체크한날] = 1; });
+    return Object.keys(set).sort();
+  }
+  function archiveEatenDays(oldPlan) {
+    if (!oldPlan || !oldPlan.통기록) return;
+    var arch = store.get(KEYS.eatenDays, []) || [];
+    oldPlan.통들.forEach(function (b) { if (b.상태 === STATUS.EATEN && b.체크한날 && arch.indexOf(b.체크한날) < 0) arch.push(b.체크한날); });
+    store.set(KEYS.eatenDays, arch);
+  }
+  // {일수, 판째}. 판째 = 지금 판 번호 (판이 없으면 지난 판 중 가장 큰 번호)
+  function streakInfo() {
+    var p = getPlan();
+    var n = p ? p.판번호 : getHistory().reduce(function (m, h) { return Math.max(m, h.판번호 || 0); }, 0);
+    return { 일수: eatenDayList().length, 판째: n || 0 };
+  }
+  // 다음 통: 오늘의 통 다음 "안 정함" 통. {today, next} (next가 null이면 오늘의 통이 이번 판 마지막 통)
+  function nextBox(plan) {
+    plan = plan || getPlan();
+    var tb = todayBox(plan);
+    if (!tb) return { today: null, next: null };
+    var nx = plan.통들.filter(function (b) { return b.상태 === STATUS.NONE && b.번호 > tb.번호; })[0] || null;
+    return { today: clone(tb), next: clone(nx) };
+  }
+  // 카드 나타남을 스크립트로 붙일 때 (HTML은 data-appear 속성만 붙이면 됨). 0.8초 뒤 속성을 뗌
+  function appear(el) {
+    el = typeof el === 'string' ? document.getElementById(el) : el;
+    if (!el || reducedMotion()) return;
+    el.setAttribute('data-appear', '');
+    setTimeout(function () { el.removeAttribute('data-appear'); }, 800);
+  }
+  // 먹음 체크 톡: 버튼에 .is-tok 을 붙였다 뗌 (250ms)
+  function tok(el) {
+    if (!el || reducedMotion()) return;
+    el.classList.remove('is-tok'); void el.offsetWidth; el.classList.add('is-tok');
+    setTimeout(function () { el.classList.remove('is-tok'); }, 300);
   }
 
   /* ------------------------------------------------------------------------
@@ -1025,8 +1125,9 @@
   }
 
   // <mp-summary-card source="plan|result" size="l|xl|m" heading="..." unit="total" count-up>
+  // ring="64" (2026-12-09): % 글자 자리에 판 진행 원 그래프 (88 · 64 · 40). 다시 그려도 원은 앞 값에서 새 값으로 차오름
   class MpSummaryCard extends HTMLElement {
-    static get observedAttributes() { return ['source', 'size', 'heading', 'unit']; }
+    static get observedAttributes() { return ['source', 'size', 'heading', 'unit', 'ring']; }
     attributeChangedCallback(n, o, v) { if (o !== v) reRender(this); }
     connectedCallback() {
       this.render(); this._drawn = true;
@@ -1052,19 +1153,40 @@
         : '먹음 ' + d.먹음 + ' · 못 먹음 ' + d.못먹음 + ' · 남은 통 ' + d.남은통 + '개';
       var speak = (isResult ? '이번 판 결과, ' : '이번 판, ') + speakStats(d) + (d.버림 ? ', 상해서 버림 ' + d.버림 + '통' : '');
       var startNum = this.hasAttribute('count-up') && !this._counted && !reducedMotion() ? 0 : d.먹음;
-      var html = '<section class="card-dark on-dark" aria-label="' + esc(isResult ? '이번 판 결과' : '이번 판 요약') + '">' +
+      var ringSize = this.getAttribute('ring');
+      // 원 그래프는 같은 요소를 옮겨 다시 씀 (새로 만들면 차오름이 처음부터 다시 시작함)
+      var oldRing = ringSize ? this.querySelector('mp-progress-ring') : null;
+      if (oldRing) oldRing.remove();
+      var pctHTML = ringSize
+        ? '<span class="summary__ring"></span>'
+        : '<span class="summary__pct">' + (d.완료율 === null ? '' : d.완료율 + '%') + '</span>';
+      var html ='<section class="card-dark on-dark" aria-label="' + esc(isResult ? '이번 판 결과' : '이번 판 요약') + '">' +
         '<p class="sr-only">' + esc(speak) + '</p>' +
         '<div aria-hidden="true">' +
         '<p class="summary__title">' + esc(heading) + '</p>' +
         '<div class="summary__nums"><span class="summary__big is-' + size + '">' + startNum + '</span>' +
         // 결과 모드 기본은 "4 통 먹음"(17, 위 줄 "5통 중"). unit="total"이면 "4 / 5통 먹음"(20 지난 판 카드)
         '<span class="summary__unit">' + (isResult && this.getAttribute('unit') !== 'total' ? '통 먹음' : '/ ' + d.통수 + '통 먹음') + '</span>' +
-        '<span class="summary__pct">' + (d.완료율 === null ? '' : d.완료율 + '%') + '</span></div>' +
+        pctHTML + '</div>' +
         '<mp-box-strip states="' + esc(isResult ? (getResult().통상태 || []).join(',') : states().join(',')) + '"></mp-box-strip>' +
         '<p class="summary__counts">' + esc(counts) + '</p>' +
         (d.버림 ? '<p class="summary__counts">안전한 버림 ' + d.버림 + '통</p>' : '') +
         '</div></section>';
       this.innerHTML = html;
+      if (ringSize) {
+        var slot = this.querySelector('.summary__ring');
+        var ring = oldRing;
+        if (!ring || ring.getAttribute('size') !== ringSize) {
+          ring = document.createElement('mp-progress-ring');
+          ring.setAttribute('size', ringSize); ring.setAttribute('tone', 'dark'); ring.setAttribute('silent', '');
+          ring.setAttribute('eaten', d.먹음); ring.setAttribute('total', d.통수);
+          slot.appendChild(ring);
+        } else {
+          slot.appendChild(ring);
+          if (typeof ring.setValues === 'function') ring.setValues(d.먹음, d.통수);
+          else { ring.setAttribute('eaten', d.먹음); ring.setAttribute('total', d.통수); }
+        }
+      }
       // 바뀐 칸 움직임과 숫자 바뀜
       if (changed && changed.번호) {
         var strip = this.querySelector('mp-box-strip'); if (strip) strip.render(changed);
@@ -1206,9 +1328,263 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+     10-1. 화면 전체 개선 부품 (2026-12-09, uiux 14-4 · style-guide 4-4). 태그 한 줄로 씀. 사용법: _공통사용법.md 12장
+     ------------------------------------------------------------------------ */
+
+  // <mp-icon name="refrigerator" size="20"> · 바탕 원: badge="40|32" tone="soft(기본)|done|neutral"
+  // 꾸밈 아이콘이라 화면 읽기는 건너뜀. 글자 없이 아이콘만 쓰지 않음 (style-guide 5장)
+  class MpIcon extends HTMLElement {
+    static get observedAttributes() { return ['name', 'size', 'badge', 'tone']; }
+    connectedCallback() { this.render(); }
+    attributeChangedCallback() { if (this.isConnected) this.render(); }
+    render() {
+      var size = this.getAttribute('size') || '24', badge = this.getAttribute('badge');
+      var cls = { '16': 'icon-16', '20': 'icon-20', '28': 'icon-28', '32': 'icon-32' }[size] || '';
+      var svg = icon(this.getAttribute('name'), cls);
+      this.setAttribute('aria-hidden', 'true');
+      this.innerHTML = badge
+        ? '<span class="icon-badge is-' + (badge === '32' ? '32' : '40') + ' is-' + (this.getAttribute('tone') || 'soft') + '">' + svg + '</span>'
+        : svg;
+    }
+  }
+
+  // <mp-menu-thumb menu="제육볶음" size="64|40" [my]>  또는 <mp-menu-thumb box="4" size="40"> (지금 판 4번 통, 바뀌면 다시 그림)
+  // menu 없음 = 메뉴 안 붙임(도시락 통), my = 내 메뉴(첫 글자), 그 밖은 레시피 그림 M1 ~ M6
+  class MpMenuThumb extends HTMLElement {
+    static get observedAttributes() { return ['menu', 'my', 'size', 'box']; }
+    connectedCallback() {
+      this.render(); this._drawn = true;
+      if (this.hasAttribute('box') && !this._on) { this._on = this.render.bind(this); document.addEventListener('mp:plan-change', this._on); }
+    }
+    disconnectedCallback() { if (this._on) { document.removeEventListener('mp:plan-change', this._on); this._on = null; } }
+    attributeChangedCallback(n, o, v) { if (o !== v) reRender(this); }
+    render() {
+      var menu = this.getAttribute('menu'), mine = this.hasAttribute('my');
+      var no = this.getAttribute('box');
+      if (no) {
+        var p = getPlan();
+        var b = p && p.통들 ? p.통들.filter(function (x) { return x.번호 === Number(no); })[0] : null;
+        menu = b ? b.메뉴 : null; mine = b ? !!b.내메뉴 : false;
+      }
+      var key = [menu || '', mine, this.getAttribute('size')].join('|');
+      if (key === this._key) return;
+      this._key = key;
+      this.setAttribute('aria-hidden', 'true');
+      this.innerHTML = menuThumbHTML(menu, mine, this.getAttribute('size'));
+    }
+  }
+
+  // <mp-menu-stack source="plan"> 또는 <mp-menu-stack menus="제육볶음,엄마표 제육|my"> 작은 그림 40px를 12px씩 겹쳐 최대 4개 + "+n"
+  // 같은 메뉴는 1번. 메뉴를 하나도 안 붙인 판이면 숨김 (12장 33번). 꾸밈이라 화면 읽기는 건너뜀
+  class MpMenuStack extends HTMLElement {
+    static get observedAttributes() { return ['menus', 'source']; }
+    connectedCallback() {
+      this.render(); this._drawn = true;
+      if (!this.hasAttribute('menus') && !this._on) { this._on = this.render.bind(this); document.addEventListener('mp:plan-change', this._on); }
+    }
+    disconnectedCallback() { if (this._on) { document.removeEventListener('mp:plan-change', this._on); this._on = null; } }
+    attributeChangedCallback(n, o, v) { if (o !== v) reRender(this); }
+    list() {
+      var a = this.getAttribute('menus'), out = [], seen = {};
+      var push = function (name, mine) { if (!name) return; var k = name + '|' + (mine ? 1 : 0); if (seen[k]) return; seen[k] = 1; out.push({ 메뉴: name, 내메뉴: mine }); };
+      if (a !== null) {
+        a.split(',').forEach(function (x) { var p = x.trim().split('|'); push(p[0].trim(), p[1] === 'my'); });
+      } else {
+        var p = getPlan();
+        if (p && p.통기록) p.통들.forEach(function (b) { push(b.메뉴, !!b.내메뉴); });
+      }
+      return out;
+    }
+    render() {
+      var list = this.list();
+      this.setAttribute('aria-hidden', 'true');
+      if (!list.length) { this.hidden = true; this.innerHTML = ''; return; }
+      this.hidden = false;
+      var shown = list.slice(0, 4), more = list.length - shown.length;
+      this.innerHTML = '<span class="menu-stack">' + shown.map(function (m) { return menuThumbHTML(m.메뉴, m.내메뉴, 40); }).join('') +
+        (more > 0 ? '<span class="menu-stack__more">+' + more + '</span>' : '') + '</span>';
+    }
+  }
+
+  // <mp-progress-ring eaten="3" total="5" size="88|64|40" tone="dark|light" [label] [silent] [source="plan|result"]>
+  // - 먹은 통 ÷ 만든 통, 12시에서 시계 방향. 88 · 64는 가운데 %, 40은 가운데 글자 없음
+  // - label: 옆에 "5통 중 3통 먹음" 글자를 보임. silent: 화면 읽기 글자를 넣지 않음 (곁 글자가 이미 같은 숫자를 말할 때)
+  // - 처음 600ms(data-appear 안이면 카드 나타남 뒤 300ms 늦게) · 늘면 400ms · 줄면 300ms. 움직임 줄이기 때는 바로
+  // - 스크립트: el.setValues(먹음, 통수)로 두 값을 한 번에 바꿈
+  var RING_SPEC = { 88: 8, 64: 6, 40: 4 };
+  class MpProgressRing extends HTMLElement {
+    static get observedAttributes() { return ['eaten', 'total', 'size', 'tone', 'label', 'silent', 'source']; }
+    connectedCallback() {
+      if (!this._built) this.build();
+      if (this.getAttribute('source') && !this._on) { this._on = this.update.bind(this); document.addEventListener('mp:plan-change', this._on); }
+      this.update();
+    }
+    disconnectedCallback() { if (this._on) { document.removeEventListener('mp:plan-change', this._on); this._on = null; } }
+    attributeChangedCallback(n, o, v) {
+      if (o === v || !this._built || this._mute) return;
+      if (n === 'size' || n === 'tone' || n === 'label' || n === 'silent') { this.build(); }
+      this.update();
+    }
+    setValues(e, t) {
+      this._mute = true;
+      this.setAttribute('eaten', e); this.setAttribute('total', t);
+      this._mute = false;
+      if (this._built) this.update();
+    }
+    values() {
+      var src = this.getAttribute('source');
+      if (src === 'plan') { var s = stats(); return { e: s.먹음, t: s.통수 }; }
+      if (src === 'result') { var r = getResult(); return r ? { e: r.먹음, t: r.통수 } : { e: 0, t: 0 }; }
+      return { e: Math.max(0, Number(this.getAttribute('eaten')) || 0), t: Math.max(0, Number(this.getAttribute('total')) || 0) };
+    }
+    build() {
+      var size = Number(this.getAttribute('size'));
+      if (!RING_SPEC[size]) size = 64;
+      var w = RING_SPEC[size], r = (size - w) / 2, c = 2 * Math.PI * r, h = size / 2;
+      var tone = this.getAttribute('tone') === 'light' ? 'light' : 'dark';
+      this._c = c; this._frac = null; this._built = true;
+      this.innerHTML = '<span class="ring ring--' + tone + ' is-' + size + '" style="width:' + size + 'px;height:' + size + 'px" aria-hidden="true">' +
+        '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '" focusable="false">' +
+        '<circle class="ring__track" cx="' + h + '" cy="' + h + '" r="' + r + '" stroke-width="' + w + '"/>' +
+        '<circle class="ring__arc" cx="' + h + '" cy="' + h + '" r="' + r + '" stroke-width="' + w + '" stroke-dasharray="' + c.toFixed(2) + '" stroke-dashoffset="' + c.toFixed(2) + '" style="opacity:0"/>' +
+        '</svg>' + (size >= 64 ? '<span class="ring__pct"></span>' : '') + '</span>' +
+        (this.hasAttribute('label') ? '<span class="ring__label"></span>' : '') +
+        (this.hasAttribute('silent') ? '' : '<span class="sr-only ring__sr"></span>');
+    }
+    update() {
+      if (!this._built) return;
+      var v = this.values();
+      var frac = v.t > 0 ? Math.min(1, v.e / v.t) : 0;
+      var rate = v.t > 0 ? Math.round((v.e / v.t) * 100) : null;
+      var text = v.t + '통 중 ' + v.e + '통 먹음';
+      var pct = this.querySelector('.ring__pct'); if (pct) pct.textContent = rate === null ? '' : rate + '%';
+      var lab = this.querySelector('.ring__label'); if (lab) lab.textContent = text;
+      var sr = this.querySelector('.ring__sr');
+      if (sr) sr.textContent = (lab ? '' : text) + (rate === null ? '' : (lab ? '' : ', ') + rate + '퍼센트');
+      var arc = this.querySelector('.ring__arc'), c = this._c;
+      var opening = this._frac === null;
+      // 숨은 자리(hidden 안)에서는 차오름이 보이지 않으므로 화면에 보일 때 시작
+      if (opening && !this.getClientRects().length && !reducedMotion() && 'IntersectionObserver' in window) {
+        if (!this._io) {
+          var me = this;
+          this._io = new IntersectionObserver(function (en) {
+            if (en.some(function (x) { return x.isIntersecting; })) { me._io.disconnect(); me._io = null; me.update(); }
+          });
+          this._io.observe(this);
+        }
+        return;
+      }
+      var from = opening ? 0 : this._frac;
+      if (!opening && from === frac) return;
+      this._frac = frac;
+      var self = this;
+      clearTimeout(this._hideT);
+      if (reducedMotion() || from === frac) {
+        arc.style.transition = 'none';
+        arc.style.strokeDashoffset = (c * (1 - frac)).toFixed(2);
+        arc.style.opacity = frac > 0 ? '1' : '0';
+        return;
+      }
+      var dur = opening ? 600 : frac > from ? 400 : 300;
+      var delay = opening && this.closest('[data-appear]') ? 300 : 0;
+      arc.style.transition = 'none';
+      arc.style.strokeDashoffset = (c * (1 - from)).toFixed(2);
+      arc.style.opacity = '1';
+      void arc.getBoundingClientRect();
+      arc.style.transition = 'stroke-dashoffset ' + dur + 'ms cubic-bezier(.22, 1, .36, 1) ' + delay + 'ms';
+      arc.style.strokeDashoffset = (c * (1 - frac)).toFixed(2);
+      // 0으로 빠지면 둥근 끝 점이 남지 않게 숨김
+      if (frac === 0) this._hideT = setTimeout(function () { if (self._frac === 0) arc.style.opacity = '0'; }, dur + delay);
+    }
+  }
+
+  // <mp-streak-pill> 이어 간 날 수 알약 [v1.1 미리 보기]. "도시락 싼 날 모두 n일 · n판째" + "다음 버전". 0일이면 숨김
+  // 오늘 첫 먹음 때 숫자가 위로 밀리며 바뀌고 앞 아이콘이 톡. 바뀌어도 화면 읽기로 알리지 않음 (uiux 7-1)
+  class MpStreakPill extends HTMLElement {
+    connectedCallback() {
+      this.render();
+      if (!this._on) { this._on = this.render.bind(this); document.addEventListener('mp:plan-change', this._on); }
+    }
+    disconnectedCallback() { if (this._on) { document.removeEventListener('mp:plan-change', this._on); this._on = null; } }
+    render() {
+      var s = streakInfo();
+      if (!s.일수) { this.hidden = true; this.innerHTML = ''; this._n = 0; return; }
+      var grew = this._n !== undefined && s.일수 > this._n && !reducedMotion();
+      if (this._n === s.일수 && this._p === s.판째 && this.innerHTML) return;
+      this._n = s.일수; this._p = s.판째; this.hidden = false;
+      var plan = s.판째 ? ' · ' + s.판째 + '판째' : '';
+      this.innerHTML = '<p class="streak"><span class="streak-pill' + (grew ? ' is-tok' : '') + '" aria-hidden="true">' + icon('calendarCheck') +
+        '<span>도시락 싼 날 모두 <span class="streak__num' + (grew ? ' is-roll' : '') + '">' + s.일수 + '</span>일' + plan + '</span></span>' +
+        '<span class="next-ver-tag" aria-hidden="true">다음 버전</span>' +
+        '<span class="sr-only">도시락 싼 날 모두 ' + s.일수 + '일' + (s.판째 ? ', ' + s.판째 + '판째' : '') + ', 다음 버전 미리 보기</span></p>';
+    }
+  }
+
+  // <mp-next-box> 다음 통 미리 보기 카드 (10 상태 A · A-2). 누를 수 없음 · Tab 초점 없음. 오늘의 통이 없으면 숨김
+  // 오늘의 통이 마지막 안 정함 통이면 도시락 통 + "이번 판 마지막 통이에요" (12장 33번)
+  class MpNextBox extends HTMLElement {
+    connectedCallback() {
+      this.render();
+      if (!this._on) { this._on = this.render.bind(this); document.addEventListener('mp:plan-change', this._on); }
+    }
+    disconnectedCallback() { if (this._on) { document.removeEventListener('mp:plan-change', this._on); this._on = null; } }
+    render() {
+      var ph = planPhase();
+      var info = ph === 'active' ? nextBox() : { today: null };
+      if (!info.today) { this.hidden = true; this.innerHTML = ''; this._key = null; return; }
+      var nx = info.next;
+      var key = nx ? nx.번호 + '|' + (nx.메뉴 || '') + '|' + !!nx.내메뉴 : 'last';
+      if (key === this._key) { this.hidden = false; return; }
+      var swap = this._key !== undefined && this._key !== null && !reducedMotion();
+      this._key = key; this.hidden = false;
+      var visual = nx
+        ? menuThumbHTML(nx.메뉴, nx.내메뉴, 40) + '<div class="next-box__body"><p class="next-box__sub">다음 통 · ' + nx.번호 + '번째 통</p>' +
+          '<p class="next-box__menu">' + esc(menuName(nx)) + '</p></div>'
+        : menuThumbHTML(null, false, 40) + '<div class="next-box__body"><p class="next-box__menu">이번 판 마지막 통이에요</p></div>';
+      var spoken = nx ? '다음 통, ' + nx.번호 + '번째 통, ' + menuName(nx) : '이번 판 마지막 통이에요';
+      this.innerHTML = '<div class="next-box' + (swap ? ' is-swap' : '') + '" aria-hidden="true">' + visual + '</div><p class="sr-only">' + esc(spoken) + '</p>';
+    }
+  }
+
+  // <mp-box-icons count="5"> 통 수 그림 줄 (03). 도시락 통 24px × 통 수. 바뀌면 하나씩 생기거나 빠짐 (200ms). 화면 읽기는 건너뜀
+  class MpBoxIcons extends HTMLElement {
+    static get observedAttributes() { return ['count']; }
+    connectedCallback() { this.render(); this._drawn = true; }
+    attributeChangedCallback(n, o, v) { if (o !== v) reRender(this); }
+    render() {
+      var n = Math.max(0, Math.min(BOX_MAX, Number(this.getAttribute('count')) || 0));
+      this.setAttribute('aria-hidden', 'true');
+      var wrap = this.querySelector('.box-icons');
+      if (!wrap || this._n === undefined) {
+        this.innerHTML = '<span class="box-icons">' + new Array(n + 1).join('<span class="box-icons__one">' + icon('lunchbox') + '</span>') + '</span>';
+        this._n = n; return;
+      }
+      wrap.querySelectorAll('.is-out').forEach(function (x) { x.remove(); });
+      var cur = wrap.children.length;
+      for (var i = cur; i < n; i++) {
+        var s = document.createElement('span'); s.className = 'box-icons__one is-in'; s.innerHTML = icon('lunchbox'); wrap.appendChild(s);
+      }
+      for (var j = cur - 1; j >= n; j--) {
+        var el = wrap.children[j];
+        if (reducedMotion()) el.remove();
+        else { el.classList.add('is-out'); (function (x) { setTimeout(function () { x.remove(); }, 200); })(el); }
+      }
+      this._n = n;
+    }
+  }
+
   // 장면(?scenario=)을 먼저 깔고 나서 부품을 정의함. 정의하는 순간 이미 있는 부품이 그려지므로 순서가 중요함
   ensureSample();
   function define(name, cls) { if (!customElements.get(name)) customElements.define(name, cls); }
+  // 2026-12-09 새 부품: mp-summary-card가 원 그래프를 안에 만들므로 먼저 정의
+  define('mp-icon', MpIcon);
+  define('mp-menu-thumb', MpMenuThumb);
+  define('mp-menu-stack', MpMenuStack);
+  define('mp-progress-ring', MpProgressRing);
+  define('mp-streak-pill', MpStreakPill);
+  define('mp-next-box', MpNextBox);
+  define('mp-box-icons', MpBoxIcons);
   define('app-header', AppHeader);
   define('app-tabbar', AppTabbar);
   define('mp-box-strip', MpBoxStrip);
@@ -1226,6 +1602,9 @@
     var dir = null;
     try { dir = window.sessionStorage.getItem('mp.navDir'); window.sessionStorage.removeItem('mp.navDir'); } catch (e) { /* 무시 */ }
     if (dir) document.body.classList.add('nav-' + dir);
+    // 카드 나타남(data-appear)은 화면을 처음 열 때만: 0.8초 뒤 속성을 뗌 (먹음 · 되돌리기 때 다시 나타나지 않게)
+    var appearing = document.querySelectorAll('[data-appear]');
+    if (appearing.length) setTimeout(function () { Array.prototype.forEach.call(appearing, function (el) { el.removeAttribute('data-appear'); }); }, reducedMotion() ? 0 : 800);
     // 아래 고정 버튼이 있으면 본문 아래 여백
     var cta = document.querySelector('.bottom-cta');
     if (cta) { document.body.classList.add('has-cta'); if (cta.children.length > 1) document.body.classList.add('has-cta-2'); }
@@ -1243,6 +1622,8 @@
     });
   }
 
+  // 메뉴 그림 파일을 못 불러오면 첫 글자 모습으로 (error는 거품이 일지 않아 잡는 쪽에서 받음)
+  document.addEventListener('error', onThumbError, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady); else onReady();
 
   /* ------------------------------------------------------------------------
@@ -1271,6 +1652,9 @@
     // 판 끝 돌아보기로 가는 길 · 먹음 사진 (2026-12-09)
     reviewReady: reviewReady, startReview: startReview,
     getPhoto: getPhoto, removePhoto: removePhoto, savePhotoFile: savePhotoFile, pickPhoto: pickPhoto,
+    // 화면 전체 개선 (2026-12-09)
+    MENU_IMAGES: MENU_IMAGES, menuImage: menuImage, menuThumbHTML: menuThumbHTML,
+    eatenDayList: eatenDayList, streakInfo: streakInfo, nextBox: nextBox, appear: appear, tok: tok,
     // 이동
     fileOf: fileOf, navigateTo: navigateTo, goBack: goBack, getPageData: getPageData, clearPageData: clearPageData,
     saveFormData: saveFormData, restoreFormData: restoreFormData, clearFormData: clearFormData,

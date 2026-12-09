@@ -11,14 +11,22 @@
     .card-storage ul { margin-top: 0; }
     .unknown { display: flex; flex-direction: column; gap: var(--spacing-s); }
     .unknown__head { display: flex; align-items: center; gap: var(--spacing-s); font-weight: var(--fw-bold); }
+    /* 화면 전체 개선 (2026-12-09, uiux 4-7): 위 줄 아래 메뉴 그림 64px + 메뉴 이름, 보관 제목 앞 냉장고 32px 연한 라임 원 */
+    .menu-head { display: flex; align-items: center; gap: var(--spacing-l); }
+    .menu-head__name { flex: 1; min-width: 0; }
+    .st-title { display: flex; align-items: center; gap: var(--spacing-s); }
   </style>
 </head>
 <body>
   <a class="skip-link" href="#main">본문으로 건너뛰기</a>
   <app-header back="06" id="hdr"></app-header>
   <main id="main" role="main" class="page stack-xxl">
+    <div class="menu-head">
+      <mp-menu-thumb id="menuThumb" size="64"></mp-menu-thumb>
+      <p class="t-h2 menu-head__name" id="menuName"></p>
+    </div>
     <section aria-labelledby="st-title" class="stack-m">
-      <h2 class="t-h3" id="st-title">나눠 담기 · 보관 방법</h2>
+      <h2 class="t-h3 st-title" id="st-title"><mp-icon name="refrigerator" badge="32"></mp-icon>나눠 담기 · 보관 방법</h2>
       <div id="storage"></div>
     </section>
   </main>
@@ -45,6 +53,8 @@
       var r = RECIPES[id];
       var hdr = document.getElementById('hdr');
       hdr.setAttribute('title', (r.협찬 ? '협찬 · ' : '') + r.이름); // 속성이 바뀌면 부품이 다시 그림
+      document.getElementById('menuThumb').setAttribute('menu', r.이름);
+      document.getElementById('menuName').textContent = (r.협찬 ? '협찬 · ' : '') + r.이름;
       document.title = r.이름 + ' 보관 방법 - 밀프렙 완주 챌린지';
 
       var box = document.getElementById('storage');
