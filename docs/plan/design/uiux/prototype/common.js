@@ -22,10 +22,11 @@
     standard: 'mp.standard',   // 나만의 기준 {통수, 까닭, 메뉴짝}
     myMenus: 'mp.myMenus',     // 내 메뉴 이름 목록 (최대 20자)
     history: 'mp.history',     // [v1.1] 지난 판 목록
+    firstStart: 'mp.firstStart', // 첫 판을 시작한 날 (YYYY-MM-DD). 달력은 이 날이 든 주부터 보임 (2026-12-09)
     pageData: 'mp.pageData',   // navigateTo로 넘긴 값
     formPrefix: 'mp.form.'     // saveFormData 저장 앞머리
   };
-  var SAMPLE_VERSION = '1';
+  var SAMPLE_VERSION = '2'; // 2: 첫 판 시작일(mp.firstStart) 더함
 
   // uiux.md 2-3 화면 목록 그대로 (파일 이름 규칙: {2자리번호}-{한글화면명}.html)
   var SCREENS = {
@@ -295,6 +296,8 @@
     store.set(KEYS.myMenus, d.myMenus);
     store.set(KEYS.draft, d.draft);
     store.set(KEYS.history, d.history);
+    // 첫 판 시작일: 가입 전(first)은 아직 없음, 그 밖의 장면은 첫 판 첫날 12월 9일
+    store.set(KEYS.firstStart, d.firstStart !== undefined ? d.firstStart : (key === 'first' ? null : PLAN_DAYS[0]));
     return key;
   }
   function ensureSample() {
@@ -483,6 +486,8 @@
     };
     saveDraft(null);
     savePlan(plan);
+    // 첫 판이면 시작한 날을 남김 (먹을 날이 오늘보다 앞일 수는 없으므로 오늘)
+    if (!store.get(KEYS.firstStart)) store.set(KEYS.firstStart, today());
     return { ok: true, plan: plan };
   }
   // 판 끝 돌아보기로 넘김 (모든 통 체크 또는 마지막 먹을 날 다음 날)
@@ -742,6 +747,67 @@
       d.close(value || '');
       d.dispatchEvent(new CustomEvent('mp:sheet-close', { detail: { value: value } }));
     }, reducedMotion() ? 0 : 250);
+  }
+
+  /* ------------------------------------------------------------------------
+     9-1. 달력 지난 날 규칙 (2026-12-09 사용자 팀 결정, 02 · 13 같은 규칙)
+     - 달력은 첫 판을 시작한 날이 든 주부터 보임. 그 전 날은 빈칸(hidden)
+     - 지난 날: 기록 있음(record) = 눌러서 그날 기록 아래 창, 기록 없음(empty-past) = 흐리게 + 누를 수 없음
+     - 오늘부터(future) = 화면마다 지금 규칙 그대로 (02는 고르기)
+     ------------------------------------------------------------------------ */
+  function firstStart() { return store.get(KEYS.firstStart) || null; }
+  // 달력 첫 칸(일요일). 첫 판 전이면 오늘이 든 주
+  function calendarStart() {
+    var base = firstStart() || today();
+    if (base > today()) base = today();
+    return addDays(base, -parseDate(base).getDay());
+  }
+  // 그날 체크한 통 (지금 판 기준. 안 정함은 기록이 아님)
+  function dayRecords(day) {
+    var plan = getPlan();
+    if (!plan || !plan.통기록) return [];
+    return plan.통들.filter(function (b) { return b.체크한날 === day && b.상태 !== STATUS.NONE; }).map(clone);
+  }
+  function calendarDay(day) {
+    var fs = firstStart() || today();
+    if (fs > today()) fs = today();
+    if (day < fs) return { kind: 'hidden', records: [] };
+    var rec = dayRecords(day);
+    if (day < today()) return { kind: rec.length ? 'record' : 'empty-past', records: rec };
+    return { kind: 'future', records: rec };
+  }
+  // 그날 기록 아래 창 (새 화면 파일 없이 지금 화면 위에 띄움). opts.onJump 있으면 "통 목록에서 보기" 버튼
+  function openDayRecord(day, opts) {
+    var rec = dayRecords(day);
+    if (!rec.length) return false;
+    opts = opts || {};
+    var d = document.getElementById('sheet-day-record');
+    if (!d) {
+      d = document.createElement('dialog');
+      d.className = 'sheet day-record'; d.id = 'sheet-day-record';
+      d.setAttribute('aria-labelledby', 'sheet-day-record-title');
+      d.innerHTML = '<h2 class="sheet__title" id="sheet-day-record-title"></h2>' +
+        '<p class="t-body2 t-sub">그날 체크한 통이에요.</p>' +
+        '<div class="day-record__list" role="list"></div>' +
+        '<div class="sheet__actions"><button type="button" class="btn btn-secondary day-record__jump" hidden>통 목록에서 보기</button>' +
+        '<button type="button" class="btn btn-text" data-sheet-close>닫기</button></div>';
+      document.body.appendChild(d);
+      d.querySelector('.day-record__jump').addEventListener('click', function () {
+        var fn = d._onJump, dd = d._day;
+        closeSheet(d);
+        if (fn) fn(dd);
+      });
+    }
+    d._onJump = opts.onJump || null; d._day = day;
+    d.querySelector('#sheet-day-record-title').textContent = formatDate(day) + ' 기록';
+    d.querySelector('.day-record__list').innerHTML = rec.map(function (b) {
+      return '<div class="day-record__row" role="listitem"><span class="day-record__name">' + b.번호 + '번째 통 · ' + esc(menuName(b)) + '</span>' +
+        '<mp-status-chip status="' + esc(b.상태) + '"' + (b.바꿔먹음 ? ' swapped' : '') + '></mp-status-chip></div>';
+    }).join('');
+    var jump = d.querySelector('.day-record__jump');
+    jump.hidden = !opts.onJump;
+    openSheet(d);
+    return true;
   }
 
   /* ------------------------------------------------------------------------
@@ -1098,7 +1164,9 @@
     saveFormData: saveFormData, restoreFormData: restoreFormData, clearFormData: clearFormData,
     // 피드백
     announce: announce, draftNote: draftNote, toast: toast, hideToast: hideToast, showDone: showDone, vibrate: vibrate, shake: shake,
-    reducedMotion: reducedMotion, openSheet: openSheet, closeSheet: closeSheet
+    reducedMotion: reducedMotion, openSheet: openSheet, closeSheet: closeSheet,
+    // 달력 지난 날 규칙
+    firstStart: firstStart, calendarStart: calendarStart, calendarDay: calendarDay, dayRecords: dayRecords, openDayRecord: openDayRecord
   };
   // 가이드 이름 그대로도 씀
   window.navigateTo = navigateTo;

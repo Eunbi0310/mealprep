@@ -9,8 +9,6 @@
   <style>
     .today-card__head { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
     .today-card__menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
-    .today-card .btn-secondary { margin-top: var(--spacing-s); }
-    .today-card .btn-eat .icon { margin-right: var(--spacing-xs); }
   </style>
 </head>
 <body>
@@ -22,8 +20,10 @@
       <section class="card today-card">
         <p class="today-card__head" id="bgHead"></p>
         <p class="t-h2 today-card__menu" id="bgMenu"></p>
-        <span class="btn btn-eat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</span>
-        <span class="btn btn-secondary">못 먹음</span>
+        <div class="btn-pair">
+          <span class="btn btn-eat"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</span>
+          <span class="btn btn-miss"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>못 먹음</span>
+        </div>
       </section>
     </main>
     <app-tabbar active="today"></app-tabbar>

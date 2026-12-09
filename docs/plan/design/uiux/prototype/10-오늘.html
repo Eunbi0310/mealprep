@@ -9,8 +9,6 @@
   <style>
     .today-card__head { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
     .today-card__menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
-    .today-card .btn-secondary { margin-top: var(--spacing-s); }
-    .today-card .btn-eat .icon { margin-right: var(--spacing-xs); }
     .today-card.is-swap .today-card__head, .today-card.is-swap .today-card__menu { animation: mp-fade-in 200ms var(--ease); }
     .card-entry__body .t-h3 { display: block; margin-bottom: 2px; }
     .rest .t-h2 { margin-top: var(--spacing-xl); }
@@ -34,8 +32,10 @@
       <section class="card today-card" id="todayCard" aria-labelledby="todayHead">
         <p class="today-card__head" id="todayHead"></p>
         <p class="t-h2 today-card__menu" id="todayMenu"></p>
-        <button type="button" class="btn btn-eat" id="eatBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</button>
-        <button type="button" class="btn btn-secondary" id="missBtn">못 먹음</button>
+        <div class="btn-pair">
+          <button type="button" class="btn btn-eat" id="eatBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</button>
+          <button type="button" class="btn btn-miss" id="missBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>못 먹음</button>
+        </div>
       </section>
       <div class="row-list" id="storageRow">
         <a class="row-btn" href="14-보관안내다시보기.html" data-go="14"><span class="row-btn__label">보관 안내 다시 보기</span>

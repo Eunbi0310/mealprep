@@ -5,6 +5,24 @@
    규칙: 휴대폰 먼저(390px 기준) → 768px 이상 태블릿 → 1025px 이상 컴퓨터
    ========================================================================== */
 
+/* 0. 글꼴 Pretendard (fonts/ 폴더의 파일 3개, 2026-12-09 사용자 팀 결정)
+   - 주의: 파일 속 이름을 열어 보니 Pretendard-Regular.ttf는 실제로 "Pretendard Bold"(굵기 700) 글꼴임
+     (Medium.ttf = 500, Black.ttf = 900). 파일 이름대로 400에 붙이면 본문이 굵고 제목이 얇게 뒤집혀서
+     실제 굵기대로 붙임: 100 ~ 500 = Medium 파일(500), 600 ~ 700 = Regular 이름 파일(실제 Bold), 800 ~ 900 = Black 파일
+   - 진짜 Regular(400) 파일을 받으면 첫 줄 src만 바꾸고 굵기 범위를 "400"(Regular) · "500"(Medium)으로 나눔 */
+@font-face {
+  font-family: "Pretendard"; font-style: normal; font-weight: 100 500; font-display: swap;
+  src: url("fonts/Pretendard-Medium.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Pretendard"; font-style: normal; font-weight: 600 700; font-display: swap;
+  src: url("fonts/Pretendard-Regular.ttf") format("truetype"); /* 파일 속은 Pretendard Bold 700 */
+}
+@font-face {
+  font-family: "Pretendard"; font-style: normal; font-weight: 800 900; font-display: swap;
+  src: url("fonts/Pretendard-Black.ttf") format("truetype");
+}
+
 /* 1. 변수 ---------------------------------------------------------------- */
 :root {
   /* 기본 4색 + 흰 바탕 */
@@ -38,7 +56,7 @@
   --color-line: var(--c-line);
   --color-backdrop: rgba(42, 42, 42, 0.6);
 
-  /* 글꼴 (CDN 없이 시스템 글꼴. Pretendard가 깔려 있으면 씀) */
+  /* 글꼴 (CDN 없이 fonts/ 폴더의 Pretendard. 못 읽으면 시스템 글꼴) */
   --font-family: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
   --font-size-num-xl: 4rem;      /* 64px 판 결과 */
@@ -80,7 +98,7 @@
   --radius-pill: 999px;
   --radius-sheet: 24px;
   --radius-card: 20px;
-  --radius-eat: 18px;
+  --radius-eat: 16px;          /* 먹음 · 못 먹음 짝 버튼 (2026-12-09 18 → 16) */
   --radius-toast: 14px;
   --radius-input: 12px;
   --radius-box: 4px;
@@ -260,13 +278,17 @@ app-tabbar { display: block; }
 .btn-block { display: flex; width: 100%; }
 /* 기본 버튼: 56px 알약, 짙은 회색 + 흰 글자 */
 .btn-primary { min-height: 56px; background: var(--c-dark); color: var(--c-white); width: 100%; }
-/* 먹음 버튼: 64px, 18px 둥글기, 라임 + #2A2A2A 20px 800 */
-.btn-eat {
-  min-height: 64px; width: 100%; border-radius: var(--radius-eat);
-  background: var(--c-lime); color: var(--c-dark);
-  font-size: var(--font-size-h2); font-weight: var(--fw-black);
+/* 먹음 · 못 먹음 짝 버튼 (2026-12-09 사용자 팀 결정): 한 줄에 1:1, 둘 다 56px · 16px 둥글기 · 테두리 없음 ·
+   20px 700 · 앞에 아이콘. 먹음 = 라임 + #2A2A2A 글자, 못 먹음 = 흰 바탕 + #2A2A2A 글자 */
+/* 사이 8px. 칸 최소 폭 7em(글자 20px 기준 140px)이라 글꼴을 크게(200%) 키우면 저절로 위아래로 쌓임 */
+.btn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr)); gap: var(--spacing-s); font-size: var(--font-size-h2); }
+.btn-eat, .btn-miss {
+  min-height: 56px; width: 100%; padding: 0 var(--spacing-m); border: 0; border-radius: var(--radius-eat);
+  color: var(--c-dark); font-size: var(--font-size-h2); font-weight: var(--fw-bold); white-space: nowrap;
 }
-.btn-eat .icon { stroke-width: 2.75; }
+.btn-eat { background: var(--c-lime); }
+.btn-miss { background: var(--c-white); }
+.btn-eat .icon, .btn-miss .icon { stroke-width: 2.5; }
 /* 보조 버튼: 48px, 1.5px 테두리 */
 .btn-secondary {
   min-height: 48px; width: 100%;
@@ -312,13 +334,13 @@ app-tabbar { display: block; }
   color: var(--c-white); font-size: 1.5rem; letter-spacing: 2px;
   animation: mp-busy 1s steps(3) infinite;
 }
-.btn-eat.is-busy::after, .btn-secondary.is-busy::after { color: var(--c-dark); }
+.btn-eat.is-busy::after, .btn-miss.is-busy::after, .btn-secondary.is-busy::after { color: var(--c-dark); }
 @keyframes mp-busy { 0% { opacity: .4; } 50% { opacity: 1; } 100% { opacity: .4; } }
 /* 올려 두기 (마우스) */
 @media (hover: hover) {
   .btn-primary:hover:not(:disabled) { background: var(--c-dark-2); }
   .btn-eat:hover:not(:disabled) { background-image: linear-gradient(rgba(42,42,42,.08), rgba(42,42,42,.08)); }
-  .btn-secondary:hover:not(:disabled), .btn-round:hover:not(:disabled) { background: var(--c-line); }
+  .btn-secondary:hover:not(:disabled), .btn-miss:hover:not(:disabled), .btn-round:hover:not(:disabled) { background: var(--c-line); }
   .btn-text:hover, .row-btn:hover { background: var(--c-card); }
   .app-tabbar a:hover { color: var(--c-dark); }
 }
@@ -537,7 +559,17 @@ mp-stepper.is-compact .stepper__input { font-size: var(--font-size-num-m); }
   border: 1px solid var(--c-gray-text);
 }
 .cal-day[aria-pressed="true"], .cal-day.is-selected { background: var(--c-dark); border-color: var(--c-dark); color: var(--c-white); }
-.cal-day:disabled, .cal-day.is-past { border-color: transparent; color: var(--c-gray-text); cursor: default; } /* 흰 바탕 #B9B9B9 글자 금지 → #6E6E6E, 테두리 없음으로 구분 */
+/* 지난 날 (2026-12-09 사용자 팀 결정): 달력은 첫 판을 시작한 날이 든 주부터 보임 (그 전 날은 빈칸)
+   - 기록 있는 지난 날 .has-record: #F5F5F5 원 + 아래 점, 누르면 그날 기록 아래 창 (MP.openDayRecord)
+   - 기록 없는 지난 날 .is-empty-past(:disabled): 테두리 없이 #6E6E6E 글자, 누를 수 없음, 화면 읽기 "기록 없음" */
+.cal-day:disabled, .cal-day.is-past, .cal-day.is-empty-past { border-color: transparent; background: transparent; color: var(--c-gray-text); cursor: default; } /* 흰 바탕 #B9B9B9 글자 금지 → #6E6E6E */
+.cal-day.has-record { position: relative; background: var(--c-card); border-color: var(--c-card); color: var(--c-dark); cursor: pointer; }
+.cal-day.has-record::after { content: ""; position: absolute; bottom: 6px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--c-dark); }
+.cal-blank { width: 100%; max-width: 48px; aspect-ratio: 1; }
+/* 그날 기록 아래 창 */
+.day-record .day-record__row { display: flex; align-items: center; gap: var(--spacing-s); flex-wrap: wrap; min-height: 48px; padding: var(--spacing-s) 0; border-bottom: 1px solid var(--c-line); }
+.day-record .day-record__row:last-child { border-bottom: 0; }
+.day-record .day-record__name { flex: 1 1 140px; min-width: 0; font-weight: var(--fw-bold); }
 .cal-day.is-today { text-decoration: underline; text-underline-offset: 4px; }
 
 /* 14. 아래 창 dialog.sheet (uiux 5-7) ----------------------------------------- */
@@ -609,7 +641,7 @@ body.has-cta .toast-wrap { bottom: calc(56px + 32px + var(--safe-bottom) + 16px)
 .paused-note { font-size: var(--font-size-body2); color: var(--c-gray-text); }
 .illust { display: block; margin: 0 auto; object-fit: contain; }
 .illust--wide { width: 100%; max-width: 350px; height: auto; aspect-ratio: 350 / 200; }  /* G1 */
-.illust--banner { width: 100%; max-width: 350px; height: auto; aspect-ratio: 350 / 120; object-fit: cover; } /* G4 */
+.illust--banner { width: 100%; max-width: 350px; height: auto; aspect-ratio: 350 / 120; object-fit: cover; object-position: 50% 30%; } /* G4: 새 음식 그림(3:2)은 체크 · 음식이 위쪽이라 30% 높이에 맞춤 */
 .illust--class { width: 100%; max-width: 350px; height: auto; aspect-ratio: 350 / 160; object-fit: cover; } /* G5 */
 .illust--small { width: 200px; height: 160px; }                                       /* G2 · G3 */
 .empty-state { text-align: center; padding: var(--spacing-4xl) 0; }

@@ -11,7 +11,7 @@
     /* 먹을 날 줄: 날마다 한 칸, 14일이면 옆으로 밀어 봄 */
     .day-row { display: flex; gap: var(--spacing-s); overflow-x: auto; padding: var(--spacing-xs) 2px var(--spacing-s); }
     .day-col { flex: 1 0 48px; display: flex; flex-direction: column; align-items: center; gap: var(--spacing-xs); }
-    .day-col .cal-day { border-color: var(--c-line); }
+    .day-col .cal-day:not(.has-record):not(.is-empty-past) { border-color: var(--c-line); }
     .day-marks { display: flex; gap: 2px; min-height: 20px; align-items: center; color: var(--c-dark); }
     .day-marks .icon { width: 16px; height: 16px; stroke-width: 2.5; }
     .day-marks .dot { width: 16px; text-align: center; color: var(--c-gray-text); line-height: 16px; }
@@ -42,7 +42,7 @@
       <section aria-labelledby="days-title">
         <h2 id="days-title" class="sr-only">먹을 날</h2>
         <p class="plan-range" id="planRange"></p>
-        <div class="day-row" id="dayRow" role="list" aria-label="먹을 날 줄. 날을 누르면 그날 체크한 통으로 옮겨 가요"></div>
+        <div class="day-row" id="dayRow" role="list" aria-label="먹을 날 줄. 기록 있는 날을 누르면 그날 체크한 통을 보여 줘요"></div>
       </section>
 
       <section aria-labelledby="list-title">
@@ -153,14 +153,22 @@
           var boxes = marksFor(plan, day);
           var col = document.createElement('div');
           col.className = 'day-col'; col.setAttribute('role', 'listitem');
+          // 달력 지난 날 규칙 (02와 같음): 기록 있는 날 = 눌러서 그날 기록 아래 창, 기록 없는 지난 날 = 흐림 + 누를 수 없음
+          var kind = MP.calendarDay(day).kind;
           var btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'cal-day' + (day === today ? ' is-today' : '');
+          btn.className = 'cal-day' + (day === today ? ' is-today' : '') +
+            (boxes.length ? ' has-record' : kind === 'empty-past' ? ' is-empty-past' : '');
           btn.textContent = MP.parseDate(day).getDate();
           var spoken = MP.formatDate(day) + (day === today ? ', 오늘' : '') + ', ' +
-            (boxes.length ? '체크한 통 ' + boxes.length + '개, ' + boxes.map(function (b) { return b.번호 + '번째 통 ' + b.상태; }).join(', ') : '체크한 통 없음');
+            (boxes.length ? '기록 있음, 체크한 통 ' + boxes.length + '개, ' + boxes.map(function (b) { return b.번호 + '번째 통 ' + b.상태; }).join(', ') + ', 눌러서 기록 보기'
+              : kind === 'empty-past' ? '기록 없음' : '체크한 통 없음');
           btn.setAttribute('aria-label', spoken);
-          btn.addEventListener('click', function () { jumpTo(day); });
+          if (!boxes.length && kind === 'empty-past') { btn.disabled = true; btn.setAttribute('aria-disabled', 'true'); }
+          btn.addEventListener('click', function () {
+            if (marksFor(MP.getPlan(), day).length) MP.openDayRecord(day, { onJump: jumpTo });
+            else jumpTo(day);
+          });
           var marks = document.createElement('div');
           marks.className = 'day-marks'; marks.setAttribute('aria-hidden', 'true');
           if (boxes.length) {

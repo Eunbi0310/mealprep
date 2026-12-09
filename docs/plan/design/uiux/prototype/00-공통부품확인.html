@@ -10,7 +10,6 @@
     .demo-label { font-size: var(--font-size-caption); color: var(--color-text-secondary); font-weight: var(--fw-bold); margin-bottom: var(--spacing-s); }
     .chip-row { display: flex; flex-wrap: wrap; gap: var(--spacing-s); }
     .today-card .menu { margin: var(--spacing-xs) 0 var(--spacing-l); }
-    .today-card .btn-secondary { margin-top: var(--spacing-s); }
     .skel-a { height: 120px; }
     .skel-b { height: 48px; margin-top: var(--spacing-s); }
   </style>
@@ -30,8 +29,10 @@
         <section class="card today-card" aria-labelledby="today-box-title" id="todayCard">
           <p class="t-body2 t-sub" id="today-box-title">오늘의 통 · <span data-bind="no"></span>번째 통</p>
           <p class="t-h3 menu" data-bind="menu"></p>
-          <button type="button" class="btn btn-eat" id="eatBtn">먹음</button>
-          <button type="button" class="btn btn-secondary" id="missBtn" data-sheet-open="sheet-miss">못 먹음</button>
+          <div class="btn-pair">
+            <button type="button" class="btn btn-eat" id="eatBtn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>먹음</button>
+            <button type="button" class="btn btn-miss" id="missBtn" data-sheet-open="sheet-miss"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>못 먹음</button>
+          </div>
         </section>
       </div>
     </section>
