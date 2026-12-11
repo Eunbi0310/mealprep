@@ -1,0 +1,278 @@
+@startuml 05-매끼니체크하기
+!theme mono
+
+title E05. 매 끼니 체크하기 (하루 10초) - 외부 시퀀스 다이어그램
+
+' 근거: docs/plan/design/userstory.md E05 (UFR-PREP-170 ~ 260)
+'       docs/design/logical-architecture.md F3·F5, 통신 표 T1·T2·T4·T6·T9 ~ T12·T16, 원칙 P1·P3
+' 표기: -> / --> 동기 요청·응답, ->> / -->> 비동기(보낼 목록 재전송, 정해진 때 작업, 푸시)
+' 핵심: 누르면 기기에 먼저 저장 → 1초 안 화면 반영 → 보냄. 서버는 멱등 키로 같은 요청 두 번을 무시
+' 체크 경로에 recipe-service·FCM·카카오 호출 0개 (P1). 셋이 모두 멈춰도 1 ~ 6장은 동작 (NFR-A1·A3)
+' 화면 번호: 10 오늘, 11 못 먹음 고르기, 12 통을 더 만들었나요, 13 이번 판, 23 맛 바꾸기 (uiux.md)
+' API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리). {containerId}는 판 안 통 번호(1부터)
+
+actor "사용자" as user
+participant "mealprep-web\n(PWA, 기기 저장소)" as web
+participant "Cognito" as cognito
+participant "API Gateway" as gw
+participant "prep-service" as prep
+database "밀프렙 저장소\n(RDS PostgreSQL)" as db
+participant "스케줄러\n(EventBridge Scheduler)" as sch
+participant "prep-worker" as worker
+participant "FCM(E)" as fcm
+
+== 1. 오늘 화면 열기 (10) ==
+user -> web : 앱 열기 [UFR-PREP-170]
+activate web
+web -> web : 앱 껍데기(Service Worker)와 기기 저장소의 오늘 판 사본으로 먼저 그리기\n(화면 열린 시각 남김, 2초 안) [UFR-PREP-170]
+web --> user : 오늘의 통(다음 "안 정함" 통 저절로) · "5통 중 2통 먹음, 남은 통 3개"\n· 큰 "먹음" · 작은 "못 먹음" · "보관 안내 다시 보기" 링크 [UFR-PREP-170]
+
+opt 보낼 목록에 남은 요청이 있음
+  web ->> gw : 보낼 목록 먼저 재전송 (아래 6장과 같음) [UFR-PREP-220]
+end
+
+web -> gw : GET /api/prep/today\n(Authorization: Bearer 토큰) [UFR-PREP-170]
+activate gw
+gw -> gw : 토큰 검증 (Cognito 서명 키 캐시, T4) 뒤 사용자 번호 붙임
+gw -> prep : 오늘 화면 조회 전달 (T2)
+activate prep
+prep -> db : 진행 중인 판·통 상태·체크 기록 읽기\n(앱 열 때 판 끝 판정은 E07 흐름) (T6)
+activate db
+db --> prep : 판·통·상태 이력
+deactivate db
+prep --> gw : 200 OK {판 상태(진행 중·통 기록 전·판 끝남·판 없음), 판 번호, 오늘의 통, 진행 현황,\n도시락 싼 날 수·몇 판째, 돌아옴 대상 지난 통, 맛 바꾸기 링크 여부,\n판 끝 요약, 다음 판 예정일, 앱 안내(못 받은 알림)} (응답 범위: api-path-list.md 2장)\n[UFR-PREP-170, UFR-PREP-230, UFR-PREP-240]
+deactivate prep
+gw --> web : 오늘 화면 값
+deactivate gw
+web -> web : 판 사본을 서버 값으로 맞춤 (서버 값이 기준)
+
+alt 판 진행 중
+  web --> user : 오늘의 통 · 진행 현황 갱신\n· 위쪽에 "도시락 싼 날 모두 11일 · 3판째" (연속 날 수는 보이지 않음)\n[UFR-PREP-170, UFR-PREP-230]
+else 판은 시작했지만 만든 통 수를 아직 안 적음
+  web --> user : "먹음" 대신 맨 위 "만든 통 수 적기" 입구 (누르면 E04 만든 통 기록) [UFR-PREP-170]
+else 진행 중인 판 없음
+  web --> user : 다음 판 예정일과 "새 판 시작" [UFR-PREP-170]
+else 인터넷 끊김
+  web --> user : 기기 저장소의 판 사본 화면 그대로 (체크 가능) [UFR-PREP-170, UFR-PREP-220]
+end
+opt 못 받은 알림이 있음 (저녁 알림 발송 실패)
+  web --> user : 앱 안 안내 한 줄 "오늘 통 체크할까요?" [UFR-PREP-260]
+end
+deactivate web
+
+== 2. "먹음" 한 번 누르기 ==
+user -> web : 큰 "먹음" 한 번 누르기 [UFR-PREP-180]
+activate web
+alt 판 사본에 "안 정함" 통이 없음 (모든 통 체크됨)
+  web --> user : 12 "이 판은 5통 모두 체크했어요. 통을 더 만들었나요?"\n(기록은 바뀌지 않음, 보내지 않음) [UFR-PREP-200]
+  opt "더 만들었어요" 누름
+    web --> user : E04 만든 통 수 고치기(늘리기)로 이동 [UFR-PREP-200]
+  end
+else "안 정함" 통 있음
+  web -> web : 멱등 키 만들기, 기기 저장소에 상태 바뀜 저장\n{오늘의 통, 안 정함 → 먹음, 누른 시각, 화면 열린 시각} + 보낼 목록에 넣기 (P3) [UFR-PREP-180, UFR-PREP-220]
+  web --> user : 1초 안 "먹음" 표시 · "5통 중 3통 먹음, 남은 통 2개"\n· 오늘 첫 먹음이면 "도시락 싼 날 모두 12일" · 잠깐 "되돌리기"\n[UFR-PREP-180, UFR-PREP-230, UFR-PREP-210]
+
+  web -> gw : POST /api/prep/plans/{planId}/containers/{containerId}/status-changes\n(Idempotency-Key) {새 상태 "먹음", 방법 "그때", 누른 시각, 화면 열린 시각} (T1) [UFR-PREP-180]
+  activate gw
+  gw -> gw : 토큰 검증 (T4)
+  alt 토큰 유효
+    gw -> prep : 상태 바꾸기 요청 전달 (사용자 번호 포함, T2)
+    activate prep
+    prep -> db : 한 트랜잭션: 상태 이력 넣기(멱등 키 고유 제약, 전·후 상태, 방법)\n+ 통 상태 바꾸기 + "안 정함" 통 남았는지 확인 (T6)\n[UFR-PREP-180, UFR-PREP-200]
+    activate db
+    db --> prep : 저장 결과
+    deactivate db
+    alt 처음 받은 멱등 키
+      prep --> gw : 200 OK {바뀐 통, 진행 현황, 도시락 싼 날 수} [UFR-PREP-180, UFR-PREP-230]
+      gw --> web : 반영됨
+      web -> web : 보낼 목록에서 지우고 판 사본을 서버 값으로 맞춤
+    else 이미 받은 멱등 키 또는 같은 상태 (두 번 누름)
+      prep --> gw : 200 OK {이미 반영됨, 먹은 통 수 그대로} [UFR-PREP-180]
+      gw --> web : 이미 반영됨
+      web -> web : 보낼 목록에서 지움
+    else 다른 기기에서 먼저 체크되어 "안 정함" 통 없음
+      prep --> gw : 409 Conflict {모든 통 체크됨, 진행 현황} [UFR-PREP-200]
+      gw --> web : 거절
+      web -> web : 보낼 목록에서 지우고 판 사본을 서버 값으로 되돌림
+      web --> user : 12 "이 판은 5통 모두 체크했어요. 통을 더 만들었나요?" [UFR-PREP-200]
+    end
+    deactivate prep
+  else 토큰 만료 (401)
+    gw --> web : 401 Unauthorized
+    web -> web : 보낼 목록에 남김 (6장에서 토큰 새로 받아 재전송) [UFR-PREP-220]
+  end
+  deactivate gw
+  alt 인터넷 끊김·5xx
+    web -> web : 보낼 목록에 남김 ("체크 보류됨", 화면은 "먹음" 그대로) [UFR-PREP-220]
+  end
+end
+deactivate web
+
+== 3. "못 먹음"·"상해서 버림" 남기기 (11) ==
+user -> web : 작은 "못 먹음" 누르기 [UFR-PREP-190]
+activate web
+web --> user : 11 아래 창 "못 먹었어요" / "상해서 버렸어요" [UFR-PREP-190]
+user -> web : 하나 고르기 (누르기 2번 이내) [UFR-PREP-190]
+web -> web : 멱등 키 만들기, 기기 저장소에 상태 바뀜 저장 + 보낼 목록에 넣기 [UFR-PREP-190]
+web --> user : 1초 안 "못 먹음" 또는 "상해서 버림" 표시 (실패라는 말 없음)\n· v1.1 체크 결과 아래 접힌 "남은 통 살리는 길 보기" [UFR-PREP-190, UFR-PREP-250]
+web -> gw : POST /api/prep/plans/{planId}/containers/{containerId}/status-changes\n(Idempotency-Key) {새 상태 "못 먹음" 또는 "상해서 버림", 방법 "그때", 누른 시각} [UFR-PREP-190]
+activate gw
+gw -> prep : 상태 바꾸기 요청 전달 (T2)
+activate prep
+prep -> db : 한 트랜잭션: 상태 이력 넣기 + 통 상태 바꾸기 (T6) [UFR-PREP-190]
+db --> prep : 저장 결과
+prep --> gw : 200 OK {진행 현황} (모든 통 체크됨이면 409, 2장과 같음) [UFR-PREP-190, UFR-PREP-200]
+deactivate prep
+gw --> web : 반영됨
+deactivate gw
+web -> web : 보낼 목록에서 지움 (끊김·401이면 남김, 2장과 같음)
+
+opt "남은 통 살리는 길 보기" 누름 (v1.1, 저절로 열리지 않음)
+  user -> web : 접힌 링크 누르기 [UFR-PREP-250]
+  web --> user : 23 맛 바꾸기 화면 열기 (안내 조회·실패 처리는 E06 흐름) [UFR-PREP-250]
+end
+deactivate web
+
+== 4. 체크 되돌리기·지난 날 고치기 ==
+alt 방금 체크 되돌리기
+  user -> web : 체크 직후 잠깐 보이는 "되돌리기" 누르기 [UFR-PREP-210]
+  activate web
+  web -> web : 새 멱등 키로 "먹음 → 안 정함" 기기 저장 + 보낼 목록 [UFR-PREP-210]
+  web --> user : 통이 "안 정함"으로 돌아가고 진행 현황 바로 바뀜\n(그날 먹음 0개면 도시락 싼 날 수에서 빠짐) [UFR-PREP-210, UFR-PREP-230]
+else 지난 날 통 고치기 (13 이번 판 달력)
+  user -> web : 달력에서 어제 통 고르고 새 상태 고르기 [UFR-PREP-210]
+  web -> web : 새 멱등 키로 상태 바뀜 기기 저장 + 보낼 목록 [UFR-PREP-210]
+  web --> user : 진행 현황 바로 바뀜 [UFR-PREP-210]
+end
+web -> gw : POST /api/prep/plans/{planId}/containers/{containerId}/status-changes\n(Idempotency-Key) {새 상태, 방법 "고침", 누른 시각} [UFR-PREP-210]
+activate gw
+gw -> prep : 상태 바꾸기 요청 전달 (T2)
+activate prep
+prep -> db : 한 트랜잭션: 바뀐 이력(전·후 상태, 방법) 넣기 + 통 상태 바꾸기 (T6) [UFR-PREP-210]
+db --> prep : 저장 결과
+alt 판 끝 전
+  prep --> gw : 200 OK {바뀐 통, 진행 현황} [UFR-PREP-210]
+  gw --> web : 반영됨
+  web -> web : 보낼 목록에서 지움
+else 판이 이미 끝남
+  prep --> gw : 409 Conflict {판 끝남} [UFR-PREP-210]
+  gw --> web : 거절
+  web -> web : 판 사본을 서버 값으로 되돌림
+  web --> user : v1.1 "판 결과 고치기"(UFR-PREP-350)로 안내\n/ v1.0 "다음 판 통 수 +/- 로 바로잡기" 안내 [UFR-PREP-210]
+end
+deactivate prep
+deactivate gw
+deactivate web
+
+== 5. 돌아옴 안내·몰아 체크 (v1.1) ==
+note over web
+  1장 오늘 화면 응답에 "돌아옴 대상 지난 통"이 있을 때만.
+  판 끝 뒤에는 이 안내 대신 빈칸 메우기(E07 UFR-PREP-300)
+end note
+web --> user : "돌아왔네요. 지난 통 2개를 한 번에 정할까요?" (탓하는 말 없음) [UFR-PREP-240]
+activate web
+alt 한 화면에서 지난 통마다 고르기 (또는 "모두 먹음" 한 번)
+  user -> web : 통마다 먹음 / 못 먹음 / 상해서 버림 고르기 [UFR-PREP-240]
+  web -> web : 요청 하나에 멱등 키 하나 만들기, 기기 저장 + 보낼 목록 (먹은 날은 묻지 않고 누른 시각만)
+  web --> user : 진행 현황 바뀌고 오늘의 통으로 돌아감 [UFR-PREP-240]
+  web -> gw : POST /api/prep/plans/{planId}/containers/bulk-status-changes\n(Idempotency-Key) {[통 번호, 새 상태, 누른 시각] 목록} [UFR-PREP-240]
+  activate gw
+  gw -> prep : 몰아 체크 요청 전달 (T2)
+  activate prep
+  prep -> db : 한 트랜잭션: 통마다 상태 이력 넣기 + 통 상태 바꾸기\n(이미 받은 키면 통째로 건너뜀) (T6) [UFR-PREP-240]
+  db --> prep : 저장 결과
+  prep --> gw : 200 OK {통마다 반영됨·이미 반영됨, 진행 현황, 도시락 싼 날 수}\n[UFR-PREP-240, UFR-PREP-230]
+  deactivate prep
+  gw --> web : 반영됨
+  deactivate gw
+  web -> web : 보낼 목록에서 지움 (끊김이면 남김)
+else "나중에" 누름
+  user -> web : "나중에" [UFR-PREP-240]
+  web --> user : 안내를 닫고 빈칸은 그대로 둠 (보내지 않음) [UFR-PREP-240]
+end
+deactivate web
+
+== 6. 끊김 뒤 다시 연결: 보낼 목록 재전송·맞춤 ==
+note over web
+  계기: 인터넷 다시 연결됨 · 앱 다시 열림.
+  보낼 목록은 누른 차례대로, 처음 만든 멱등 키 그대로 보냄
+end note
+activate web
+web -> cognito : 토큰 새로 받기 (갱신 토큰, T16) [UFR-PREP-220]
+alt 토큰 갱신 성공
+  cognito --> web : 새 토큰
+  loop 보낼 목록의 요청마다 (누른 차례대로)
+    web ->> gw : 보낼 목록 요청 (status-changes, bulk-status-changes, containers,\nblank-fills, reflection, guide-views) {같은 Idempotency-Key, 누른 시각} (T1 재전송) [UFR-PREP-220]
+    activate gw
+    gw ->> prep : 요청 전달 (T2)
+    activate prep
+    prep -> db : 한 트랜잭션 쓰기 (멱등 키 고유 제약, T6)
+    db --> prep : 저장 결과
+    alt 처음 받은 키
+      prep -->> gw : 200 OK {반영됨, "그때 체크" 또는 "최신 값에만 듦"}\n(판 끝 확정 작업 전 도착이면 누른 시각으로 "그때", 뒤면 최신 값만) [UFR-PREP-220]
+    else 이미 받은 키
+      prep -->> gw : 200 OK {이미 반영됨} (두 번 세지 않음) [UFR-PREP-220]
+    else 두 기기에서 같은 통을 다르게 누름
+      prep -->> gw : 200 OK {나중 것이 덮어씀, 이력 남음} [UFR-PREP-220]
+    end
+    deactivate prep
+    gw -->> web : 결과
+    deactivate gw
+    web -> web : 보낼 목록에서 지움
+  end
+  web -> gw : GET /api/prep/today (판 사본 맞춤, 1장과 같음)
+  gw -> prep : 오늘 화면 조회 전달
+  prep -> db : 판·통 상태 읽기
+  db --> prep : 판·통·상태 이력
+  prep --> gw : 200 OK {서버 값}
+  gw --> web : 오늘 화면 값
+  web -> web : 판 사본을 서버 값으로 맞춤 ("체크 맞춰짐")
+  web --> user : 따로 할 일 없음, 진행 현황 최신 값 [UFR-PREP-220]
+else 토큰 갱신 실패·여전히 끊김
+  cognito --> web : 실패 / 응답 없음
+  web -> web : 보낼 목록 지우지 않음
+  web --> user : 오래 못 보내면 화면 구석에 "아직 보내지 못한 체크 1개" [UFR-PREP-220]
+end
+deactivate web
+
+== 7. 저녁 알림 받기 (v1.1, 30분 간격 작업) ==
+sch ->> worker : 저녁 알림 작업 시작 (30분 간격, T9) [UFR-PREP-260]
+activate worker
+worker -> db : 작업 잠금 잡기 + 작업 기록 읽기 (T10)
+db --> worker : 잠금 성공
+worker -> db : 보낼 사람 고르기 (T10): 이 시각에 저녁 알림 켠 사람 중\n오늘 체크 0개 · 오늘 다른 알림 안 감 · 판 진행 중 · 알림 켬 [UFR-PREP-260]
+db --> worker : 대상 사용자·기기 토큰 목록
+note right of worker
+  작업이 못 돈 시각을 몰아 처리할 때
+  지난 저녁 알림은 보내지 않음 (NFR-N6)
+end note
+loop 대상 사용자마다
+  worker -> db : 알림 기록 먼저 넣기 (고유 키: 사용자 + 날짜, 하루 1회) [UFR-PREP-260]
+  db --> worker : 넣음 (이미 있으면 건너뜀)
+  worker -> fcm : 저녁 알림 보내기 {기기 토큰, "오늘 통 체크할까요?"} (T11) [UFR-PREP-260]
+  activate fcm
+  alt 발송 성공
+    fcm --> worker : 성공
+    fcm -->> web : 푸시 알림 "오늘 통 체크할까요?" (T12) [UFR-PREP-260]
+  else 분명한 실패
+    fcm --> worker : 실패 응답
+    worker -> fcm : 다시 보내기 (최대 3번, Retry)
+    fcm --> worker : 결과
+    opt 3번 모두 실패
+      worker -> db : 앱 안내 표시로 남김 (다음 접속 때 1장 응답에 포함) [UFR-PREP-260]
+    end
+  else 응답 없음 (끊김)
+    fcm --> worker : 시간 초과
+    worker -> db : 다시 보내지 않고 앱 안내 표시로 남김 (중복 0 > 놓침 0) [UFR-PREP-260]
+  end
+  deactivate fcm
+end
+worker -> db : 작업 기록에 마지막 성공 시각 남기고 잠금 풀기 (T10)
+deactivate worker
+
+opt 사용자가 푸시 알림을 누름
+  user -> web : 알림 누르기 [UFR-PREP-260]
+  web --> user : 10 오늘 화면 열림 (1장과 같음) [UFR-PREP-260]
+end
+
+@enduml

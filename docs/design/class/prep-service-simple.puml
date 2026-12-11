@@ -1,0 +1,476 @@
+@startuml prep-service-simple
+!theme mono
+
+title prep-service (prep-worker 포함) - 요약 클래스 다이어그램 (Clean)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 3-3 2단계
+' 상세: docs/design/class/prep-service.puml (프로퍼티·메서드, 입출력 dataclass, dto, Row, enum, 오류 예외)
+' 이 파일: 클래스·관계만. dto·Command/Query/Result·{X}Row·enum·오류 예외는 상세 파일에만 둠 (읽기 쉽게)
+' 패턴: Clean. mealprep.prep.{member|plan|challenge}.{controller|usecase|domain|gateway} + 칸 밖 main·worker·settings·shared·wiring
+
+package "mealprep.common (이름만)" as common {
+  class CamelModel <<pydantic>>
+  class ApiError <<exception>>
+  abstract class Clock <<ABC>>
+  abstract class ConfigProvider <<ABC>>
+  class ParameterStoreConfigProvider
+  class BaseServiceSettings <<pydantic-settings>>
+  class CurrentUserDependency
+  abstract class HealthCheck <<ABC>>
+  class AppFactory
+}
+
+package "mealprep.prep.settings" as prep_settings {
+  class PrepSettings <<pydantic-settings>>
+  class RuleConfig <<pydantic>>
+}
+
+package "mealprep.prep.shared" as prep_shared {
+  abstract class UnitOfWork <<ABC>>
+  class SqlAlchemyUnitOfWork
+  class DatabaseSessionFactory
+  abstract class IdempotencyRepository <<ABC>>
+  class SqlAlchemyIdempotencyRepository
+  class IdempotentResult <<dataclass>>
+  class IdempotencyKeyDependency
+  abstract class EventDispatcher <<ABC>>
+  class InProcessEventDispatcher
+}
+
+package "mealprep.prep.member" as member {
+  package "controller" as m_c {
+    class MemberRouter <<router>>
+  }
+  package "usecase" as m_u {
+    class WithdrawMemberUseCase
+    class RetryWithdrawalCleanupUseCase
+    class PurgeExpiredIdempotencyRecordsUseCase
+    abstract class MemberRepository <<ABC>>
+    abstract class PendingCleanupRepository <<ABC>>
+    abstract class CognitoGateway <<ABC>>
+  }
+  package "domain" as m_d {
+    class Member
+    class SignupConsentRecord <<dataclass>>
+    class NotificationConsent <<dataclass>>
+    class PendingCleanup <<dataclass>>
+  }
+  package "gateway" as m_g {
+    class SqlAlchemyMemberRepository
+    class SqlAlchemyPendingCleanupRepository
+    class Boto3CognitoGateway
+  }
+}
+
+package "mealprep.prep.plan" as plan {
+  package "controller" as p_c {
+    class TodayRouter <<router>>
+    class PlanRouter <<router>>
+    class CalendarRouter <<router>>
+    class ContainerRouter <<router>>
+    class GuideViewRouter <<router>>
+    class NotificationRouter <<router>>
+    class PlanEndRouter <<router>>
+    class NextScheduleRouter <<router>>
+  }
+  package "usecase" as p_u {
+    class GetTodayUseCase
+    class ListEndedPlansUseCase
+    class StartPlanUseCase
+    class GetPlanGuideUseCase
+    class GetCalendarUseCase
+    class AddMyMenuUseCase
+    class ConfirmPlanRecipesUseCase
+    class RecordContainersUseCase
+    class AdjustContainerCountUseCase
+    class ChangeContainerStatusUseCase
+    class BulkChangeContainerStatusUseCase
+    class RecordGuideViewUseCase
+    class SetEveningReminderUseCase
+    class UpdateNotificationConsentUseCase
+    class GetPlanReviewUseCase
+    class FillBlanksUseCase
+    class RecordReflectionUseCase
+    class GetPlanResultUseCase
+    class CorrectPlanResultUseCase
+    class SetNextScheduleUseCase
+    class PostponeNextScheduleUseCase
+    class JudgePlanEndUseCase
+    class EndDuePlansUseCase
+    class SendNotificationsUseCase
+    abstract class PlanRepository <<ABC>>
+    abstract class PlanReadRepository <<ABC>>
+    abstract class PlanResultRepository <<ABC>>
+    abstract class NextScheduleRepository <<ABC>>
+    abstract class ReflectionRepository <<ABC>>
+    abstract class PersonalStandardRepository <<ABC>>
+    abstract class GuideViewRepository <<ABC>>
+    abstract class ReminderReservationRepository <<ABC>>
+    abstract class NotificationRecordRepository <<ABC>>
+    abstract class FcmGateway <<ABC>>
+    abstract class ChallengeStatusGateway <<ABC>>
+  }
+  package "domain" as p_d {
+    class Plan
+    class Container
+    class StatusHistory <<dataclass>>
+    class MyMenu <<dataclass>>
+    class PlanRecipe <<dataclass>>
+    class PlanResult
+    class ResultNumbers <<dataclass>>
+    class NextSchedule
+    class Reflection
+    class PersonalStandard <<dataclass>>
+    class GuideView
+    class ReminderReservation <<dataclass>>
+    class NotificationRecord <<dataclass>>
+    class ContainerStatusPolicy
+    class PlanEndPolicy
+    class ReturnGuidePolicy
+    class PortionGuidePolicy
+    class PersonalStandardPolicy
+    class NotificationPolicy
+    class PlanStarted <<dataclass>>
+    class PlanResultRecorded <<dataclass>>
+  }
+  package "gateway" as p_g {
+    class SqlAlchemyPlanRepository
+    class SqlAlchemyPlanReadRepository
+    class SqlAlchemyPlanResultRepository
+    class SqlAlchemyNextScheduleRepository
+    class SqlAlchemyReflectionRepository
+    class SqlAlchemyPersonalStandardRepository
+    class SqlAlchemyGuideViewRepository
+    class SqlAlchemyReminderReservationRepository
+    class SqlAlchemyNotificationRecordRepository
+    class FirebaseFcmGateway
+  }
+}
+
+package "mealprep.prep.challenge (v1.1)" as challenge {
+  package "controller" as c_c {
+    class ChallengeRouter <<router>>
+  }
+  package "usecase" as c_u {
+    class FindChallengeInviteUseCase
+    class JoinChallengeUseCase
+    class GetChallengeProgressUseCase
+    class QuitChallengeUseCase
+    class LinkChallengePlanUseCase
+    class JudgeChallengeCompletionUseCase
+    class EndChallengePeriodUseCase
+    abstract class ChallengeRepository <<ABC>>
+    abstract class ChallengeParticipationRepository <<ABC>>
+  }
+  package "domain" as c_d {
+    class Challenge
+    class ChallengeParticipation
+    class ChallengeProgressPolicy
+  }
+  package "gateway" as c_g {
+    class SqlAlchemyChallengeRepository
+    class SqlAlchemyChallengeParticipationRepository
+    class SqlAlchemyChallengeStatusGateway
+  }
+}
+
+package "mealprep.prep.main" as prep_main_pkg {
+  class prep_main <<module>>
+  class DatabaseHealthCheck
+  class RuleConfigHealthCheck
+}
+
+package "mealprep.prep.wiring" as prep_wiring {
+  class wiring <<module>>
+}
+
+package "mealprep.prep.worker" as prep_worker {
+  class JobRunner
+  abstract class JobRecordRepository <<ABC>>
+  class SqlAlchemyJobRecordRepository
+  class worker_main <<module>>
+}
+
+note as N_MAP
+  <b>Router 메서드 ↔ API 매핑 (27개, docs/design/api/prep-service-api.yaml)</b>
+  <b>TodayRouter</b>
+  get_today: GET /api/prep/today 오늘 화면 값 조회
+  <b>PlanRouter</b>
+  list_ended_plans: GET /api/prep/plans 지난 판 목록 조회
+  start_plan: POST /api/prep/plans 판 시작
+  get_plan_guide: GET /api/prep/plan-guide 판 짜기 안내 바탕 조회
+  add_my_menu: POST /api/prep/plans/{planId}/my-menus 내 메뉴 이름 적기
+  confirm_plan_recipes: PUT /api/prep/plans/{planId}/recipes 이번 판 레시피 확정
+  <b>CalendarRouter</b>
+  get_calendar: GET /api/prep/calendar 먹을 날 달력
+  get_calendar_day: GET /api/prep/calendar/{date} 기록 있는 지난 날 그날 기록
+  <b>ContainerRouter</b>
+  record_containers: POST /api/prep/plans/{planId}/containers 만든 통 수 기록
+  adjust_container_count: PATCH /api/prep/plans/{planId}/containers 만든 통 수 고치기
+  change_container_status: POST /api/prep/plans/{planId}/containers/{containerId}/status-changes 통 상태 바꾸기
+  bulk_change_container_status: POST /api/prep/plans/{planId}/containers/bulk-status-changes 지난 통 몰아 체크
+  <b>GuideViewRouter</b>
+  record_guide_view: POST /api/prep/plans/{planId}/guide-views 안내 열람 기록
+  <b>NotificationRouter</b>
+  set_evening_reminder: PUT /api/prep/plans/{planId}/evening-reminder 이 판 저녁 알림 켬·끔·시각
+  set_notification_consent: PUT /api/prep/members/me/notification-consent 알림 동의·기기 토큰
+  <b>MemberRouter</b>
+  withdraw_member: DELETE /api/prep/members/me 탈퇴
+  <b>PlanEndRouter</b>
+  get_plan_review: GET /api/prep/plans/{planId}/review 판 돌아보기
+  fill_blanks: POST /api/prep/plans/{planId}/blank-fills 판 끝 빈칸 메우기
+  record_reflection: POST /api/prep/plans/{planId}/reflection 통별 까닭·양 답 + 나만의 기준
+  get_plan_result: GET /api/prep/plans/{planId}/result 판 결과 보기
+  correct_plan_result: PATCH /api/prep/plans/{planId}/result 판 결과 고치기
+  <b>NextScheduleRouter</b>
+  set_next_schedule: PUT /api/prep/plans/{planId}/next-schedule 다음 판까지 일수 정하기
+  postpone_next_schedule: PATCH /api/prep/plans/{planId}/next-schedule 예정일 미루기
+  <b>ChallengeRouter</b>
+  find_challenge_by_invite: GET /api/prep/challenge-invites/{inviteCode} 초대 번호로 반 챌린지 안내 찾기
+  join_challenge: POST /api/prep/challenges/{challengeId}/participants 반 챌린지 참여
+  get_challenge_progress: GET /api/prep/challenges/{challengeId}/progress 반 진행 숫자
+  quit_challenge: DELETE /api/prep/challenges/{challengeId}/participants/me 챌린지 그만두기
+end note
+
+note as N_NAMES
+  <b>이름 정리 (확정)</b>
+  1. 판 시작 때 챌린지 묶기 = LinkChallengePlanUseCase.
+     StartPlanUseCase → PlanStarted → EventDispatcher → LinkChallengePlanUseCase (같은 트랜잭션, T15)
+  2. 완주 판정: JudgePlanEnd·FillBlanks·CorrectPlanResult → PlanResultRecorded → JudgeChallengeCompletionUseCase
+  3. NotificationPolicy = plan.domain (알림 고르기 규칙 한곳)
+  4. 알림 예약 저장소 = ReminderReservationRepository
+  5. plan이 챌린지 값을 읽을 때 = ChallengeStatusGateway (구현은 challenge.gateway)
+  6. 모든 UseCase가 sub → MemberRepository.find_by_sub로 회원 번호를 찾음
+  의존 방향: plan → challenge import 0개, challenge → plan(PlanRepository·사건)만,
+  plan·challenge → member는 MemberRepository만, 탈퇴만 member → 다른 칸 저장소(지우기)
+end note
+
+' ---------------------------------------------------------------- 칸 밖
+PrepSettings --|> BaseServiceSettings
+ParameterStoreConfigProvider --|> ConfigProvider
+ParameterStoreConfigProvider ..> RuleConfig
+DatabaseHealthCheck --|> HealthCheck
+RuleConfigHealthCheck --|> HealthCheck
+prep_main ..> AppFactory
+prep_main ..> wiring
+worker_main ..> wiring
+worker_main ..> JobRunner
+wiring ..> InProcessEventDispatcher
+wiring ..> LinkChallengePlanUseCase : 사건 등록
+wiring ..> JudgeChallengeCompletionUseCase : 사건 등록
+SqlAlchemyUnitOfWork ..|> UnitOfWork
+SqlAlchemyUnitOfWork --> DatabaseSessionFactory
+SqlAlchemyIdempotencyRepository ..|> IdempotencyRepository
+InProcessEventDispatcher ..|> EventDispatcher
+
+' ---------------------------------------------------------------- Router → UseCase
+MemberRouter --> WithdrawMemberUseCase
+TodayRouter --> GetTodayUseCase
+PlanRouter --> ListEndedPlansUseCase
+PlanRouter --> StartPlanUseCase
+PlanRouter --> GetPlanGuideUseCase
+PlanRouter --> AddMyMenuUseCase
+PlanRouter --> ConfirmPlanRecipesUseCase
+CalendarRouter --> GetCalendarUseCase
+ContainerRouter --> RecordContainersUseCase
+ContainerRouter --> AdjustContainerCountUseCase
+ContainerRouter --> ChangeContainerStatusUseCase
+ContainerRouter --> BulkChangeContainerStatusUseCase
+GuideViewRouter --> RecordGuideViewUseCase
+NotificationRouter --> SetEveningReminderUseCase
+NotificationRouter --> UpdateNotificationConsentUseCase
+PlanEndRouter --> GetPlanReviewUseCase
+PlanEndRouter --> FillBlanksUseCase
+PlanEndRouter --> RecordReflectionUseCase
+PlanEndRouter --> GetPlanResultUseCase
+PlanEndRouter --> CorrectPlanResultUseCase
+NextScheduleRouter --> SetNextScheduleUseCase
+NextScheduleRouter --> PostponeNextScheduleUseCase
+ChallengeRouter --> FindChallengeInviteUseCase
+ChallengeRouter --> JoinChallengeUseCase
+ChallengeRouter --> GetChallengeProgressUseCase
+ChallengeRouter --> QuitChallengeUseCase
+PlanRouter ..> CurrentUserDependency
+PlanRouter ..> IdempotencyKeyDependency
+PlanRouter ..> Clock
+PlanRouter ..> CamelModel : dto
+
+' ---------------------------------------------------------------- member
+WithdrawMemberUseCase --> UnitOfWork
+WithdrawMemberUseCase --> MemberRepository
+WithdrawMemberUseCase --> PlanRepository
+WithdrawMemberUseCase --> GuideViewRepository
+WithdrawMemberUseCase --> ReminderReservationRepository
+WithdrawMemberUseCase --> NotificationRecordRepository
+WithdrawMemberUseCase --> ChallengeParticipationRepository
+WithdrawMemberUseCase --> IdempotencyRepository
+WithdrawMemberUseCase --> PendingCleanupRepository
+WithdrawMemberUseCase --> CognitoGateway
+RetryWithdrawalCleanupUseCase --> PendingCleanupRepository
+RetryWithdrawalCleanupUseCase --> CognitoGateway
+PurgeExpiredIdempotencyRecordsUseCase --> IdempotencyRepository
+MemberRepository ..> Member
+PendingCleanupRepository ..> PendingCleanup
+Member *-- SignupConsentRecord
+Member *-- NotificationConsent
+SqlAlchemyMemberRepository ..|> MemberRepository
+SqlAlchemyPendingCleanupRepository ..|> PendingCleanupRepository
+Boto3CognitoGateway ..|> CognitoGateway
+
+' ---------------------------------------------------------------- plan: UseCase → 약속·도메인
+GetTodayUseCase --> MemberRepository
+GetTodayUseCase --> PlanRepository
+GetTodayUseCase --> PlanResultRepository
+GetTodayUseCase --> NextScheduleRepository
+GetTodayUseCase --> NotificationRecordRepository
+GetTodayUseCase --> ChallengeStatusGateway
+GetTodayUseCase --> JudgePlanEndUseCase
+GetTodayUseCase --> ReturnGuidePolicy
+GetTodayUseCase --> ConfigProvider
+ListEndedPlansUseCase --> PlanReadRepository
+GetCalendarUseCase --> PlanReadRepository
+GetPlanGuideUseCase --> PlanRepository
+GetPlanGuideUseCase --> PlanResultRepository
+GetPlanGuideUseCase --> PersonalStandardRepository
+GetPlanGuideUseCase --> ReflectionRepository
+GetPlanGuideUseCase --> PortionGuidePolicy
+StartPlanUseCase --> UnitOfWork
+StartPlanUseCase --> IdempotencyRepository
+StartPlanUseCase --> MemberRepository
+StartPlanUseCase --> PlanRepository
+StartPlanUseCase --> NextScheduleRepository
+StartPlanUseCase --> ReminderReservationRepository
+StartPlanUseCase --> EventDispatcher
+StartPlanUseCase ..> PlanStarted : 보냄
+StartPlanUseCase ..> IdempotentResult
+AddMyMenuUseCase --> PlanRepository
+ConfirmPlanRecipesUseCase --> PlanRepository
+RecordContainersUseCase --> PlanRepository
+AdjustContainerCountUseCase --> PlanRepository
+ChangeContainerStatusUseCase --> PlanRepository
+ChangeContainerStatusUseCase --> PlanResultRepository
+ChangeContainerStatusUseCase --> ContainerStatusPolicy
+BulkChangeContainerStatusUseCase --> PlanRepository
+BulkChangeContainerStatusUseCase --> ContainerStatusPolicy
+RecordGuideViewUseCase --> PlanRepository
+RecordGuideViewUseCase --> GuideViewRepository
+SetEveningReminderUseCase --> PlanRepository
+SetEveningReminderUseCase --> MemberRepository
+UpdateNotificationConsentUseCase --> MemberRepository
+UpdateNotificationConsentUseCase --> NextScheduleRepository
+UpdateNotificationConsentUseCase --> ReminderReservationRepository
+GetPlanReviewUseCase --> PlanRepository
+GetPlanReviewUseCase --> ReflectionRepository
+GetPlanReviewUseCase --> JudgePlanEndUseCase
+FillBlanksUseCase --> PlanRepository
+FillBlanksUseCase --> PlanResultRepository
+FillBlanksUseCase --> EventDispatcher
+FillBlanksUseCase ..> PlanResultRecorded : 보냄
+RecordReflectionUseCase --> PlanRepository
+RecordReflectionUseCase --> ReflectionRepository
+RecordReflectionUseCase --> PersonalStandardRepository
+RecordReflectionUseCase --> PlanResultRepository
+RecordReflectionUseCase --> PersonalStandardPolicy
+GetPlanResultUseCase --> PlanResultRepository
+GetPlanResultUseCase --> PersonalStandardRepository
+GetPlanResultUseCase --> NextScheduleRepository
+GetPlanResultUseCase --> ChallengeStatusGateway
+CorrectPlanResultUseCase --> PlanRepository
+CorrectPlanResultUseCase --> PlanResultRepository
+CorrectPlanResultUseCase --> ReflectionRepository
+CorrectPlanResultUseCase --> PersonalStandardRepository
+CorrectPlanResultUseCase --> PersonalStandardPolicy
+CorrectPlanResultUseCase --> ChallengeStatusGateway
+CorrectPlanResultUseCase --> EventDispatcher
+CorrectPlanResultUseCase ..> PlanResultRecorded : 보냄
+SetNextScheduleUseCase --> PlanRepository
+SetNextScheduleUseCase --> NextScheduleRepository
+SetNextScheduleUseCase --> ReminderReservationRepository
+PostponeNextScheduleUseCase --> PlanRepository
+PostponeNextScheduleUseCase --> NextScheduleRepository
+PostponeNextScheduleUseCase --> ReminderReservationRepository
+JudgePlanEndUseCase --> PlanEndPolicy
+JudgePlanEndUseCase --> PlanResultRepository
+JudgePlanEndUseCase --> EventDispatcher
+JudgePlanEndUseCase ..> PlanResultRecorded : 보냄
+EndDuePlansUseCase --> PlanRepository
+EndDuePlansUseCase --> JudgePlanEndUseCase
+SendNotificationsUseCase --> ReminderReservationRepository
+SendNotificationsUseCase --> NotificationRecordRepository
+SendNotificationsUseCase --> NotificationPolicy
+SendNotificationsUseCase --> FcmGateway
+
+' ---------------------------------------------------------------- plan: 도메인
+Plan "1" *-- "0..28" Container
+Plan "1" *-- "0..*" MyMenu
+Plan "1" *-- "0..*" PlanRecipe
+Container "1" *-- "0..*" StatusHistory
+Plan ..> ContainerStatusPolicy
+Plan ..> ReturnGuidePolicy
+Plan ..> PlanResult : end()
+PlanResult "1" *-- "2" ResultNumbers
+Reflection ..> Plan
+PersonalStandardPolicy ..> PersonalStandard
+PortionGuidePolicy ..> PersonalStandard
+PlanEndPolicy ..> Plan
+NotificationPolicy ..> ReminderReservation
+PlanRepository ..> Plan
+PlanResultRepository ..> PlanResult
+NextScheduleRepository ..> NextSchedule
+ReflectionRepository ..> Reflection
+PersonalStandardRepository ..> PersonalStandard
+GuideViewRepository ..> GuideView
+ReminderReservationRepository ..> ReminderReservation
+NotificationRecordRepository ..> NotificationRecord
+SqlAlchemyPlanRepository ..|> PlanRepository
+SqlAlchemyPlanReadRepository ..|> PlanReadRepository
+SqlAlchemyPlanResultRepository ..|> PlanResultRepository
+SqlAlchemyNextScheduleRepository ..|> NextScheduleRepository
+SqlAlchemyReflectionRepository ..|> ReflectionRepository
+SqlAlchemyPersonalStandardRepository ..|> PersonalStandardRepository
+SqlAlchemyGuideViewRepository ..|> GuideViewRepository
+SqlAlchemyReminderReservationRepository ..|> ReminderReservationRepository
+SqlAlchemyNotificationRecordRepository ..|> NotificationRecordRepository
+FirebaseFcmGateway ..|> FcmGateway
+SqlAlchemyPlanReadRepository --> DatabaseSessionFactory
+
+' ---------------------------------------------------------------- challenge
+FindChallengeInviteUseCase --> ChallengeRepository
+FindChallengeInviteUseCase --> ChallengeParticipationRepository
+FindChallengeInviteUseCase --> ChallengeProgressPolicy
+JoinChallengeUseCase --> ChallengeRepository
+JoinChallengeUseCase --> ChallengeParticipationRepository
+JoinChallengeUseCase --> PlanRepository
+GetChallengeProgressUseCase --> ChallengeParticipationRepository
+GetChallengeProgressUseCase --> PlanRepository
+GetChallengeProgressUseCase --> ChallengeProgressPolicy
+QuitChallengeUseCase --> ChallengeParticipationRepository
+QuitChallengeUseCase --> PlanRepository
+LinkChallengePlanUseCase --> ChallengeParticipationRepository
+LinkChallengePlanUseCase ..> PlanStarted : 받음
+JudgeChallengeCompletionUseCase --> ChallengeParticipationRepository
+JudgeChallengeCompletionUseCase ..> PlanResultRecorded : 받음
+EndChallengePeriodUseCase --> ChallengeParticipationRepository
+EndChallengePeriodUseCase ..> Challenge
+Challenge ..> ChallengeParticipation : accept()
+ChallengeRepository ..> Challenge
+ChallengeParticipationRepository ..> ChallengeParticipation
+FindChallengeInviteUseCase --> MemberRepository
+JoinChallengeUseCase --> MemberRepository
+JoinChallengeUseCase --> IdempotencyRepository
+SqlAlchemyChallengeRepository ..|> ChallengeRepository
+SqlAlchemyChallengeParticipationRepository ..|> ChallengeParticipationRepository
+SqlAlchemyChallengeStatusGateway ..|> ChallengeStatusGateway
+SqlAlchemyChallengeStatusGateway --> ChallengeParticipationRepository
+
+' ---------------------------------------------------------------- worker
+JobRunner --> JobRecordRepository
+JobRunner --> EndDuePlansUseCase
+JobRunner --> EndChallengePeriodUseCase
+JobRunner --> SendNotificationsUseCase
+JobRunner --> RetryWithdrawalCleanupUseCase
+JobRunner --> PurgeExpiredIdempotencyRecordsUseCase
+JobRunner --> Clock
+SqlAlchemyJobRecordRepository ..|> JobRecordRepository
+
+@enduml

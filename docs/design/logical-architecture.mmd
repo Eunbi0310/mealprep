@@ -1,0 +1,78 @@
+graph TB
+    %% 밀프렙 트레이너 (가칭) 논리 아키텍처 - Context Map (Phase 1 MVP)
+    %% 선 모양: 실선은 동기 요청, 점선은 비동기(정해진 때 작업, 푸시, 운영 경로), 굵은 선은 캐시 우선 읽기
+    %% prep-service와 recipe-service 사이에 선이 없는 것은 의도임 (서비스 사이 호출 0개)
+
+    subgraph CL["Client Layer"]
+        Web["밀프렙 웹앱 · mealprep-web (PWA)<br/>• 앱 껍데기 보관 (Service Worker)<br/>• 오늘 판 사본 · 보낼 목록 (IndexedDB)<br/>• 가입 전 둘러본 판 값"]
+    end
+
+    subgraph GWL["Gateway Layer"]
+        Gateway["API Gateway<br/>• TLS 종료 · 토큰 검증<br/>• 경로 나누기 · 기본 요청 상한<br/>• /api/prep · /api/recipes"]
+    end
+
+    subgraph SL["Service Layer"]
+        subgraph PREPBC["밀프렙 서비스 · prep-service"]
+            PrepApi["밀프렙 API<br/>• 회원 · 동의 · 탈퇴<br/>• 판 짜기 · 통 기록 · 끼니 체크<br/>• 판 끝 돌아보기 · 이어 하기<br/>• 반 챌린지 (v1.1)"]
+            PrepWorker["prep-worker<br/>• 판 끝 판정 · 챌린지 기간 끝<br/>• 알림 3종 고르기 · 보내기<br/>• 탈퇴 뒷정리 다시 하기"]
+        end
+        Recipe["레시피안내 서비스 · recipe-service<br/>• 레시피 목록 · 재료 거르기<br/>• 보관 방법 · 공통 보관 안내<br/>• 소스 변주 · 같은 재료 다른 한 끼<br/>• 저장소 없음 · 읽기 전용"]
+    end
+
+    subgraph DL["Data Layer"]
+        PrepDB[("밀프렙 저장소 · PostgreSQL<br/>• 사용자 · 판 · 통 · 상태 이력<br/>• 알림 예약 · 알림 기록 · 작업 기록")]
+        Content[("레시피 내용 파일 · S3 버전 관리<br/>• 레시피 · 보관 문구 · 출처")]
+        Config[("설정 값 저장소 · Parameter Store<br/>• 규칙 숫자 · 기본 7일 · 점심값")]
+    end
+
+    subgraph EXT["External and Managed Services"]
+        Cognito["인증 · Amazon Cognito"]
+        Kakao["(E) 카카오 로그인 · OIDC"]
+        FCM["(E) 알림 발송 · FCM"]
+        Scheduler["스케줄러 · EventBridge Scheduler<br/>08:00 KST · 30분 간격 (v1.1)"]
+    end
+
+    subgraph OPS["Content Operation"]
+        ContentCI["내용 저장소 + CI 검사<br/>• 출처 · 날짜 · 금지어 · 넣은 사람"]
+    end
+
+    Web -->|"HTTPS 요청 + 토큰<br/>끊기면 보낼 목록 재전송"| Gateway
+    Web -->|"판 저장 직전 로그인 · 토큰 새로 받기"| Cognito
+    Cognito -->|"소셜 계정 확인 (openid)"| Kakao
+
+    Gateway -->|"/api/prep/* 토큰 필요"| PrepApi
+    Gateway -->|"/api/recipes/* 읽기 공개"| Recipe
+    Gateway ==>|"토큰 서명 키 (캐시)"| Cognito
+
+    PrepApi -->|"한 트랜잭션 · 멱등 키"| PrepDB
+    PrepApi ==>|"5분마다 다시 읽기"| Config
+    PrepApi -->|"탈퇴 때 계정 지우기"| Cognito
+
+    Scheduler -.->|"정해진 때 실행"| PrepWorker
+    PrepWorker -->|"판 끝 결과 · 알림 기록 먼저"| PrepDB
+    PrepWorker ==>|"5분마다 다시 읽기"| Config
+    PrepWorker -->|"발송 요청 · 분명한 실패만 3번 다시"| FCM
+    PrepWorker -->|"계정 지우기 다시 하기"| Cognito
+    FCM -.->|"푸시 알림"| Web
+
+    Recipe ==>|"Cache-Aside · TTL 5분"| Content
+    Recipe ==>|"5분마다 다시 읽기"| Config
+    ContentCI -.->|"검사 통과 때 올림 · 되돌림"| Content
+
+    classDef client fill:#BFDBFE,stroke:#3B82F6,stroke-width:2px
+    classDef gateway fill:#2E86AB,stroke:#1E3A8A,stroke-width:2px,color:#fff
+    classDef prep fill:#B4E33F,stroke:#343434,stroke-width:2px
+    classDef worker fill:#DDF5A0,stroke:#343434,stroke-width:2px
+    classDef recipe fill:#8B5CF6,stroke:#7C3AED,stroke-width:2px,color:#fff
+    classDef data fill:#F59E0B,stroke:#F97316,stroke-width:2px
+    classDef external fill:#E5E7EB,stroke:#9CA3AF,stroke-width:2px
+    classDef ops fill:#FCE7F3,stroke:#DB2777,stroke-width:2px
+
+    class Web client
+    class Gateway gateway
+    class PrepApi prep
+    class PrepWorker worker
+    class Recipe recipe
+    class PrepDB,Content,Config data
+    class Cognito,Kakao,FCM,Scheduler external
+    class ContentCI ops

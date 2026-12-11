@@ -1,0 +1,163 @@
+@startuml 06-맛바꾸기안내받기
+!theme mono
+
+title E06. 맛 바꾸기 안내 받기 (v1.1) - 외부 시퀀스 다이어그램
+
+' 근거: docs/plan/design/userstory.md E06 (UFR-PREP-270·280, UFR-RCP-060 ~ 080)
+'       docs/design/logical-architecture.md F6, 통신 표 T1 ~ T3·T6·T7·T13, 원칙 P1·P2·P3
+' 표기: -> / --> 동기 요청·응답, ->> / -->> 비동기(보낼 목록으로 보내는 기록)
+' 링크 판단(남은 통 2개 이하)은 prep-service 규칙, 안내 내용은 recipe-service. 두 서비스는 서로 부르지 않음 (P2)
+' recipe-service는 아무것도 저장하지 않음. 연 안내 번호·바꿔 먹음은 화면이 prep-service에 보냄 (NFR-C15)
+' 화면 번호: 10 오늘, 12 통을 더 만들었나요, 23 맛 바꾸기 (uiux.md)
+' API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리)
+
+actor "사용자" as user
+participant "mealprep-web\n(PWA, 기기 저장소)" as web
+participant "API Gateway" as gw
+participant "prep-service" as prep
+participant "recipe-service" as rcp
+database "밀프렙 저장소\n(RDS PostgreSQL)" as db
+participant "설정 값 저장소\n(Parameter Store)" as ssm
+database "레시피 내용 파일\n(S3)" as s3
+
+== 1. 들어오는 곳: "질리면 맛 바꾸기" 링크 (10 오늘) ==
+user -> web : 오늘 화면 열기 [UFR-PREP-270]
+activate web
+web -> gw : GET /api/prep/today (E05 1장과 같은 요청) [UFR-PREP-270]
+activate gw
+gw -> prep : 오늘 화면 조회 전달 (토큰 검증 뒤 사용자 번호, T2)
+activate prep
+opt 설정 값 메모리 캐시 만료 (5분, 가정)
+  prep -> ssm : 링크 기준 "남은 통 2개 이하" 등 규칙 숫자 다시 읽기 (T7)
+  ssm --> prep : 설정 값 (못 읽으면 마지막 값으로 계속)
+end
+prep -> db : 진행 중인 판·통 상태 읽기 (T6)
+db --> prep : 판·통 상태
+prep --> gw : 200 OK {오늘의 통, 남은 통 수, 맛 바꾸기 링크 표시 여부, ...} [UFR-PREP-270]
+deactivate prep
+gw --> web : 오늘 화면 값
+deactivate gw
+alt 남은 통 2개 이하
+  web --> user : "질리면 맛 바꾸기" 링크 표시 (체크를 막지 않음, 창 안 띄움) [UFR-PREP-270]
+else 남은 통 3개 이상
+  web --> user : 링크 보이지 않음 [UFR-PREP-270]
+end
+deactivate web
+note over user, web
+  다른 입구: E05 "못 먹음" 뒤 접힌 "남은 통 살리는 길 보기" (v1.1) [UFR-PREP-250]
+  → 아래 2장부터 같음
+end note
+
+== 2. 23 맛 바꾸기 화면 열기 ==
+user -> web : "질리면 맛 바꾸기" 누르기 [UFR-PREP-270]
+activate web
+web -> web : 판 사본에서 오늘의 통 레시피 번호·버전, 판의 소스 방식((나) 소스 따로 담음 여부) 읽기 (P2)
+web -> gw : GET /api/recipes/flavor-guides?recipeId={레시피 번호}&version={버전}\n(세 칸 안내를 한 번에 받음. 내 메뉴·메뉴 없는 통이면 recipeId 없이) [UFR-RCP-060, UFR-RCP-070, UFR-RCP-080]
+activate gw
+gw -> rcp : 맛 바꾸기 안내 조회 전달 (로그인 없이 읽기, T3)
+activate rcp
+opt 메모리 캐시 만료 (TTL 5분, 가정)
+  rcp -> s3 : 레시피 내용 파일 다시 읽기 (T13)
+  s3 --> rcp : 내용 파일 (사람이 만든 안내·보관 문구·출처·확인 날짜)
+end
+alt 정상 (확인 표에 공식 첫 줄 있음)
+  rcp --> gw : 200 OK {공식 첫 줄 "상태가 의심되면 먹지 않기"·출처·확인한 날짜,\n같은 재료 다른 한 끼 3 ~ 5가지(안내 번호), 녹이기 "확인 안 됨",\n다시 데우기 확인 문구·출처, 소스 목록(협찬 표시)}\n[UFR-RCP-060, UFR-RCP-070, UFR-RCP-080]
+  gw --> web : 맛 바꾸기 안내
+  web --> user : 맨 위 공식 첫 줄 카드 + [질렸어요] [얼린 통] [오늘 소스] 세 칸\n(오늘 소스 칸은 (나) 판에만) [UFR-RCP-070, UFR-RCP-080, UFR-RCP-060]
+else 메뉴 없는 통·내 메뉴 통
+  rcp --> gw : 200 OK {공식 첫 줄, 메뉴와 상관없는 안내만 또는 "아직 안내가 없어요"} [UFR-RCP-070]
+  gw --> web : 메뉴와 상관없는 안내
+  web --> user : 메뉴와 상관없는 안내 또는 "아직 안내가 없어요" [UFR-RCP-070]
+else 공식 첫 줄이 확인 표에 없음 (출시 조건 미충족)
+  rcp --> gw : 200 OK {안내 없음}
+  gw --> web : 안내 없음
+  web --> user : 안내 본문을 내놓지 않음 "아직 안내가 없어요" [UFR-RCP-070, UFR-RCP-080]
+else recipe-service 멈춤·시간 초과
+  rcp --> gw : 5xx / 응답 없음
+  gw --> web : 오류 응답
+  web --> user : "지금은 안내를 볼 수 없어요" 한 줄. 체크는 그대로 됨 (NFR-RCP-020)\n[UFR-RCP-060, UFR-RCP-070, UFR-RCP-080]
+end
+deactivate rcp
+deactivate gw
+deactivate web
+
+== 3. 질렸어요: 같은 재료, 다른 한 끼 ==
+user -> web : [질렸어요] 칸 누르기 [UFR-RCP-070]
+activate web
+web --> user : 공식 첫 줄 아래 바꿔 먹는 법 3 ~ 5가지 (예: 제육덮밥·제육볶음밥, 사람이 만든 문구) [UFR-RCP-070]
+web -> web : 연 안내 번호를 기기 저장소 보낼 목록에 넣기 (멱등 키)
+web ->> gw : POST /api/prep/plans/{planId}/guide-views (Idempotency-Key)\n{안내 종류 "같은 재료 다른 한 끼", 연 안내 번호, 통 번호, 연 시각} [UFR-RCP-070]
+activate gw
+gw ->> prep : 안내 열람 기록 전달 (T2)
+activate prep
+prep -> db : 열람 기록 넣기 (멱등 키 고유 제약, T6)
+db --> prep : 저장 완료
+prep -->> gw : 201 Created / 200 이미 반영됨
+deactivate prep
+gw -->> web : 기록됨 → 보낼 목록에서 지움 (끊김이면 남겨 재전송, E05 6장)
+deactivate gw
+deactivate web
+
+== 4. 얼린 통: 녹이는 법·다시 데우는 법 ==
+user -> web : [얼린 통] 칸 누르기 [UFR-RCP-080]
+activate web
+web --> user : 공식 첫 줄 + 녹이기 "확인 안 됨" + 다시 데우기 확인 문구와 출처\n(2장 응답 그대로, 출처·발행일·확인 날짜 빠진 문구는 숨김) [UFR-RCP-080]
+deactivate web
+
+== 5. 오늘 소스 고르기 ((나) 소스 따로 담은 판만) ==
+alt (나) 소스 따로 담은 판
+  user -> web : [오늘 소스] 칸 누르기 [UFR-RCP-060]
+  activate web
+  alt 소스 목록 있음
+    web --> user : 이 판에 담은 소스 목록 (후원 소스는 "협찬" 표시) [UFR-RCP-060]
+    user -> web : 오늘 쓸 소스 하나 고르기 [UFR-RCP-060]
+    web --> user : 약 5초 안 10 오늘 체크 화면으로 돌아감 (고른 내용 저장 안 함, 보내지 않음) [UFR-RCP-060]
+  else 소스 목록 비어 있음
+    web --> user : 같은 재료, 다른 한 끼 안내(3장)를 먼저 보여 줌 [UFR-RCP-060]
+  end
+  deactivate web
+else (가) 방식이거나 소스를 고르지 않은 판
+  web --> user : [오늘 소스] 칸 보이지 않음 [UFR-RCP-060]
+end
+
+== 6. 바꿔 먹은 통 체크 ==
+user -> web : "바꿔 먹었어요" 누르기 [UFR-PREP-280]
+activate web
+alt 판 사본에 "안 정함" 통이 없음
+  web --> user : 12 "이 판은 5통 모두 체크했어요. 통을 더 만들었나요?" (E05 2장과 같음) [UFR-PREP-280]
+else "안 정함" 통 있음
+  web -> web : 멱등 키 만들기, 기기 저장소에 "안 정함 → 먹음(바꿔 먹음)" 저장 + 보낼 목록 (P3) [UFR-PREP-280]
+  web --> user : 1초 안 10 오늘로 돌아가 "먹음(바꿔 먹음)" · 진행 현황 바뀜 [UFR-PREP-280]
+  web -> gw : POST /api/prep/plans/{planId}/containers/{containerId}/status-changes\n(Idempotency-Key) {새 상태 "먹음", 바꿔 먹음 표시, 연 안내 번호, 방법 "그때", 누른 시각} (T1) [UFR-PREP-280]
+  activate gw
+  gw -> prep : 상태 바꾸기 요청 전달 (T2)
+  activate prep
+  prep -> db : 한 트랜잭션: 상태 이력(바꿔 먹음 표시·연 안내 번호) 넣기 + 통 상태 바꾸기\n(멱등 키 고유 제약, T6) [UFR-PREP-280]
+  db --> prep : 저장 결과
+  alt 처음 받은 키
+    prep --> gw : 200 OK {바뀐 통, 진행 현황 (먹음과 똑같이 셈)} [UFR-PREP-280]
+    gw --> web : 반영됨
+    web -> web : 보낼 목록에서 지우고 판 사본 맞춤
+  else 이미 받은 키
+    prep --> gw : 200 OK {이미 반영됨}
+    gw --> web : 이미 반영됨
+    web -> web : 보낼 목록에서 지움
+  else 다른 기기에서 먼저 모든 통 체크됨
+    prep --> gw : 409 Conflict {모든 통 체크됨}
+    gw --> web : 거절
+    web -> web : 판 사본을 서버 값으로 되돌림
+    web --> user : 12 "통을 더 만들었나요?" 안내 [UFR-PREP-280]
+  end
+  deactivate prep
+  deactivate gw
+  alt 인터넷 끊김·401·5xx
+    web -> web : 보낼 목록에 남김. 다시 연결 때 토큰을 새로 받아(T16) 같은 멱등 키로 재전송 (E05 6장) [UFR-PREP-280]
+  end
+end
+deactivate web
+
+== 7. 길 잃었을 때: 닫고 돌아가기 ==
+user -> web : 맛 바꾸기 안내 닫기 (<)
+web --> user : 10 오늘 체크 화면으로 돌아감 (고른 내용 남지 않음) [UFR-RCP-070, UFR-RCP-080]
+
+@enduml

@@ -1,0 +1,76 @@
+@startuml prep-worker-챌린지기간끝처리
+!theme mono
+
+title prep-worker - 챌린지 기간 끝 처리 (아침 작업 2단계, v1.1)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-PREP-390, NFR-PREP-065, NFR-N7
+'       logical-architecture.md 챌린지 칸, F8, T9·T10 / 외부 시퀀스 08 5장
+' 그만두기(P27 DELETE .../participants/me)는 prep-service 2조 몫. 이 파일은 기간 끝만 그림
+' 기간 끝 안내는 앱 안에서만. 이 작업은 알림을 보내지 않음 (알림 3종에 후원·광고 0건)
+' 저장소 처리는 한글로 적음 (SQL 없음)
+
+participant "JobRunner" as runner
+participant "EndChallengePeriodUseCase" as periodUc
+participant "Challenge\n(챌린지 참가)" as challenge
+participant "ChallengeParticipationRepository" as chRepo
+participant "UnitOfWork" as uow
+database "RDS PostgreSQL(E)" as db
+
+runner -> periodUc : 챌린지 기간 끝 처리 (오늘 날짜, 한국 시간) [UFR-PREP-390]
+activate periodUc
+
+== 1. 기간이 끝난 챌린지 찾기 (밀린 날 몰아 처리) ==
+periodUc -> chRepo : 기간이 끝났는데 "기간 끝남"이 없는 참여 찾기 [UFR-PREP-390]
+activate chRepo
+chRepo -> db : 끝 날이 오늘 이전인 챌린지의 참여 가운데\n"챌린지 기간 끝남" 기록이 없고 그만두지 않은 참여 읽기 [UFR-PREP-390]
+db --> chRepo : 대상 챌린지·참여 목록 (하루 못 돌았으면 어제 끝난 것도 함께)
+deactivate chRepo
+chRepo --> periodUc : 대상 목록
+
+== 2. 참여마다 기간 끝 남기기 ==
+loop 대상 참여마다
+  periodUc -> uow : 트랜잭션 시작
+  periodUc -> challenge : 기간 끝 처리 (참여, 참여 판의 판 결과 유무·완주 여부) [UFR-PREP-390]
+  activate challenge
+  alt 참여 판 없음 (판을 시작하지 않음)
+    challenge --> periodUc : 기간 끝남 {완주 아님}
+  else 참여 판 끝남, 완주 결과 있음
+    challenge --> periodUc : 기간 끝남 {완주 결과 그대로}
+  else 참여 판이 아직 진행 중 (먹을 날이 남음)
+    challenge --> periodUc : 기간 끝남 {완주 판정은 판이 끝날 때 따로}
+    note right of challenge
+      판은 계속 쓰고 판 끝 판정(07 흐름)에서 따로 끝남.
+      그 때 JudgeChallengeCompletionUseCase가 참여 완주 결과를 남김
+    end note
+  end
+  deactivate challenge
+  periodUc -> chRepo : "챌린지 기간 끝남" 넣기 (참여 고유 키 1개) [UFR-PREP-390]
+  activate chRepo
+  chRepo -> db : 참여의 기간 끝남 기록 넣기, 이미 있으면 넣지 않음\n(판·통·통 상태 이력은 읽지도 고치지도 않음) [UFR-PREP-390]
+  db --> chRepo : 넣음 / 이미 있음
+  deactivate chRepo
+  alt 넣음
+    chRepo --> periodUc : 넣음
+    periodUc -> uow : 확정
+    uow -> db : 확정
+    db --> uow : 완료
+  else 이미 있음 (두 번 돈 작업)
+    chRepo --> periodUc : 이미 있음
+    periodUc -> uow : 되돌림 (바뀐 것 0건)
+  else 저장소 오류
+    chRepo --> periodUc : 오류
+    periodUc -> uow : 되돌림
+    periodUc -> periodUc : 실패 1건 세고 다음 참여로 (다음 실행 때 같은 고유 키로 다시)
+  end
+end
+
+periodUc --> runner : 결과 {기간 끝남 n건, 이미 있음 n건, 실패 n건} [UFR-PREP-390]
+deactivate periodUc
+
+note over runner, db
+  "다음 챌린지 안내"는 사용자가 앱을 열 때 P01·P20 응답으로 앱 안에서만 보임 (이번 판 먹은 끼니 먼저)
+  판·통 기록 지우기 0건 (UFR-PREP-390 검증 요구사항)
+end note
+
+@enduml

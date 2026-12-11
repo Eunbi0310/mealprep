@@ -1,0 +1,67 @@
+@startuml recipe-service-소스변주안내조회
+!theme mono
+
+title recipe-service - 소스 변주 안내 조회 (R03, v1.1)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-RCP-040, NFR-RCP-020, PRD 8.8 협찬 표시
+'       api-path-list.md 5장 R03 / logical-architecture.md T3·T13 / 외부 시퀀스 03 4장
+' 구조: Layered. Router → Service → ContentRepository(메모리 Cache-Aside 5분) → S3. 저장소 없음, 쓰기 0건, 공개 GET
+' 고른 방식((가)/(나))은 이 서비스가 남기지 않음. 화면이 P08 판 레시피 확정 때 prep-service로 넘김
+
+actor "mealprep-web\n(API Gateway 경유)(E)" as client
+participant "RecipeRouter\n(recipes 라우터, 공개 GET)" as router
+participant "SauceGuideService" as svc
+participant "StorageTextRule\n(보관 문구 표시 규칙)" as rule
+participant "ContentRepository\n(메모리 Cache-Aside 5분)" as repo
+database "S3 내용 파일(E)" as s3
+
+client -> router : GET /api/recipes/sauce-guides?method={a|b} [UFR-RCP-040]
+activate router
+router -> router : method 검사 (a = (가) 만드는 날 소스 달리 조리, b = (나) 소스 따로 담기)
+alt method 없음·a, b 밖
+  router --> client : 400 {"소스 방식은 (가) 또는 (나)"} [UFR-RCP-040]
+else 검사 통과
+  router -> svc : 소스 변주 안내 조회(방식) [UFR-RCP-040]
+  activate svc
+  svc -> repo : 현재 내용 가져오기
+  activate repo
+  alt 캐시 적중 (5분 안)
+    repo --> svc : 메모리 사본
+  else 캐시 만료
+    repo -> s3 : 레시피 내용 파일 읽기 (T13)
+    alt 읽기 성공
+      s3 --> repo : 내용 파일
+      repo -> repo : 메모리 사본 바꾸기
+      repo --> svc : 새 사본
+    else S3 읽기 실패 (지난 사본 있음)
+      s3 --> repo : 오류 / 시간 초과
+      repo --> svc : 지난 사본
+    else S3 읽기 실패 (사본 없음)
+      s3 --> repo : 오류
+      repo --> svc : 내용 없음 오류
+    end
+  end
+  deactivate repo
+
+  alt 내용 없음 오류
+    svc --> router : 내용 없음
+    router --> client : 503 (화면은 그 칸만 "지금은 볼 수 없어요", 방식 고르기는 그대로) [UFR-RCP-040]
+  else 내용 있음
+    svc -> svc : 안내 표에서 방식에 맞는 변주 방법·소스 목록 꺼내기 (협찬 여부 함께) [UFR-RCP-040]
+    svc -> rule : 소스 보관 문구 표시 여부 판단 (소스마다) [UFR-RCP-040]
+    activate rule
+    alt 출처·발행일·확인 날짜 셋 다 있음
+      rule --> svc : 문구 그대로 + 출처·발행일·확인 날짜
+    else 하나라도 빠짐
+      rule --> svc : "확인 안 됨"
+    end
+    deactivate rule
+    svc --> router : {방식, 변주 방법, 소스마다 이름·협찬 표시·보관 문구 또는 "확인 안 됨", 내용 버전}
+    router --> client : 200 OK 소스 변주 안내 [UFR-RCP-040]
+  end
+  deactivate svc
+end
+deactivate router
+
+@enduml

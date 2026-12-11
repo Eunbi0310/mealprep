@@ -1,0 +1,802 @@
+@startuml recipe-service
+!theme mono
+
+title recipe-service (mealprep.recipe) - 상세 클래스 다이어그램 (Layered)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 3-3 2단계 (서비스별 클래스 설계, recipe-service)
+' 근거: docs/design/api/recipe-service-api.yaml (operation 6개, x-controller RecipeRouter, 스키마),
+'       docs/design/sequence/inner/recipe-service-*.puml 5개 (Router → Service → StorageTextRule·ContentRepository → S3),
+'       docs/design/class/architecture-pattern-rationale.md 5장 (Layered, 모듈 규칙, Service+Impl 짝 없음),
+'       docs/design/class/common-base.puml (공통 클래스), logical-architecture.md T13 (메모리 Cache-Aside 5분)
+' 구조: controller → service → domain·repository, repository → domain. 거꾸로 0개
+' 약속(ABC)은 바깥 경계인 ContentRepository 하나. 구현은 {기술}{X} 규칙으로 S3ContentRepository
+' 표기: Python 3 + FastAPI·Pydantic v2. <<pydantic>> BaseModel, <<pydantic-settings>> BaseSettings,
+'       <<dataclass>> frozen dataclass, <<ABC>> 추상 바탕, <<exception>> 예외, <<module>> 모듈 함수 묶음
+' 공통 클래스는 '!include' 없이 이름만 다시 적음 (칸·메서드는 common-base.puml)
+' 저장소(DB)·쓰기·로그인·AI 0개. 보관 문구를 만들어 내는 클래스 0개 (내용 파일에 있는 문구만 읽어 그대로 넘김)
+
+' ================================================================ 공통 (이름만)
+package "mealprep.common (공통, common-base.puml 참조)" {
+  class CamelModel <<pydantic>>
+  class FieldError <<pydantic>>
+  class ApiError <<exception>>
+  class BadRequestError <<exception>>
+  class NotFoundError <<exception>>
+  class ServiceUnavailableError <<exception>>
+  abstract class Clock <<ABC>>
+  class BaseServiceSettings <<pydantic-settings>>
+  abstract class HealthCheck <<ABC>>
+  class HealthCheckResult <<pydantic>>
+  class ErrorPolicy <<dataclass>>
+  class AppFactory
+}
+
+package "mealprep.recipe" {
+
+  ' ============================================================== controller
+  package "controller" {
+    class RecipeRouter {
+      + router: APIRouter
+      - recipe_service: RecipeService
+      - sauce_guide_service: SauceGuideService
+      - storage_guide_service: StorageGuideService
+      - flavor_guide_service: FlavorGuideService
+      + __init__(recipe_service: RecipeService, sauce_guide_service: SauceGuideService, storage_guide_service: StorageGuideService, flavor_guide_service: FlavorGuideService)
+      + get_sauce_guide(method: SauceMethod): SauceGuideResponse
+      + get_common_storage_guide(): CommonStorageGuideResponse
+      + get_storage_guides_by_refs(refs: str): StorageGuidesResponse
+      + get_flavor_guide(recipe_id: Optional[str], version: Optional[int]): FlavorGuideResponse
+      + list_recipes(ingredients: Optional[str]): RecipeListResponse
+      + get_recipe(recipe_id: str): RecipeDetailResponse
+      - _register_routes(): None
+      - _parse_ingredients(raw: Optional[str]): list[str]
+      - _parse_refs(raw: str): list[RecipeRef]
+      - _check_version_pair(recipe_id: Optional[str], version: Optional[int]): None
+    }
+    note right of RecipeRouter
+      API x-controller 하나. 공개 메서드 6개 = operation 6개 (API에 없는 공개 메서드 0개)
+      _register_routes: R11 고정 글자 경로 먼저
+        sauce-guides → storage-guides/common → storage-guides → flavor-guides → (목록) → /{recipeId}
+      핸들러는 동기 def (FastAPI 스레드 풀). boto3가 동기라 이벤트 루프를 막지 않음
+      공개 GET이라 CurrentUserDependency를 쓰지 않음 (SC7)
+      _parse_ingredients: 쉼표로 나눔 → 앞뒤 공백·빈 값 버림 → 중복 한 번 → 0개면 전체 목록,
+        4개 이상·한 값 20자 넘음 → QueryValidationError(field=ingredients) [UFR-RCP-020]
+      _parse_refs: "번호:버전" 꼴, 1 ~ 28개, 같은 값 한 번만, 받은 순서 유지 [UFR-RCP-050]
+      _check_version_pair: recipeId가 있으면 version 필수 (field=version) [UFR-RCP-070]
+      recipeId 경로 변수·method enum·version 정수 검사는 FastAPI Path·Query 선언
+        → RequestValidationError → 공통 처리기가 400 VALIDATION_ERROR
+      재료 값은 로그에 남기지 않음 (NFR-S7)
+    end note
+
+    class QueryValidationError <<exception>> {
+      + code: str = "VALIDATION_ERROR"
+      + __init__(field: str, reason: str, message: str)
+    }
+    note bottom of QueryValidationError
+      FastAPI 선언만으로 못 하는 질의 검사(쉼표 목록·짝 검사) 실패
+      400, details=[{field, reason}], context=null
+      예) message "재료는 3개까지 고를 수 있어요", "요청 형식이 맞지 않아요"
+    end note
+
+    package "dto (응답 모델, camelCase)" {
+      class SourceInfoResponse <<pydantic>> {
+        + name: str
+        + url: Optional[str]
+        + published_on: date
+        + checked_on: date
+        + {static} from_domain(source: SourceInfo): SourceInfoResponse
+      }
+      class VerifiedTextResponse <<pydantic>> {
+        + status: VerificationStatus
+        + text: Optional[str]
+        + source: Optional[SourceInfoResponse]
+        + {static} from_domain(value: VerifiedText): VerifiedTextResponse
+      }
+      class RecipeSummaryResponse <<pydantic>> {
+        + recipe_id: str
+        + version: int
+        + name: str
+        + sponsored: bool
+        + storage_verified: bool
+        + ingredients: list[str]
+        + {static} from_result(item: RecipeListItem): RecipeSummaryResponse
+      }
+      class RecipeListResponse <<pydantic>> {
+        + recipes: list[RecipeSummaryResponse]
+        + filtered: bool
+        + no_match: bool
+        + applied_ingredients: list[str]
+        + content_version: str
+        + {static} from_result(result: RecipeListResult): RecipeListResponse
+      }
+      class RecipeStorageResponse <<pydantic>> {
+        + portioning: VerifiedTextResponse
+        + fridge: VerifiedTextResponse
+        + freezer: VerifiedTextResponse
+      }
+      class RecipeDetailResponse <<pydantic>> {
+        + recipe_id: str
+        + version: int
+        + name: str
+        + sponsored: bool
+        + ingredients: list[str]
+        + storage: RecipeStorageResponse
+        + content_version: str
+        + {static} from_result(result: RecipeDetailResult): RecipeDetailResponse
+      }
+      class SauceItemResponse <<pydantic>> {
+        + sauce_id: str
+        + name: str
+        + sponsored: bool
+        + storage: VerifiedTextResponse
+      }
+      class SauceGuideResponse <<pydantic>> {
+        + method: SauceMethod
+        + how_to: list[str]
+        + sauces: list[SauceItemResponse]
+        + content_version: str
+        + {static} from_result(result: SauceGuideResult): SauceGuideResponse
+      }
+      class CommonStorageLineResponse <<pydantic>> {
+        + line_no: int
+        + guide: VerifiedTextResponse
+      }
+      class CommonStorageGuideResponse <<pydantic>> {
+        + lines: list[CommonStorageLineResponse]
+        + content_version: str
+        + {static} from_result(result: CommonStorageGuideResult): CommonStorageGuideResponse
+      }
+      class StorageGuideItemResponse <<pydantic>> {
+        + recipe_id: str
+        + requested_version: int
+        + current_version: Optional[int]
+        + content_changed: bool
+        + found: bool
+        + name: Optional[str]
+        + fridge: VerifiedTextResponse
+        + freezer: VerifiedTextResponse
+      }
+      class StorageGuidesResponse <<pydantic>> {
+        + common: list[CommonStorageLineResponse]
+        + items: list[StorageGuideItemResponse]
+        + content_version: str
+        + {static} from_result(result: StorageGuidesResult): StorageGuidesResponse
+      }
+      class SameIngredientMealResponse <<pydantic>> {
+        + guide_id: str
+        + text: str
+      }
+      class FrozenGuideResponse <<pydantic>> {
+        + thawing: VerifiedTextResponse
+        + reheating: VerifiedTextResponse
+      }
+      class FlavorSauceResponse <<pydantic>> {
+        + sauce_id: str
+        + name: str
+        + sponsored: bool
+      }
+      class FlavorGuideResponse <<pydantic>> {
+        + available: bool
+        + safety_first_line: Optional[VerifiedTextResponse]
+        + scope: Optional[FlavorScope]
+        + recipe_id: Optional[str]
+        + requested_version: Optional[int]
+        + current_version: Optional[int]
+        + content_changed: bool
+        + same_ingredient_meals: list[SameIngredientMealResponse]
+        + frozen: Optional[FrozenGuideResponse]
+        + sauces: list[FlavorSauceResponse]
+        + content_version: str
+        + {static} from_result(result: FlavorGuideResult): FlavorGuideResponse
+      }
+      note bottom of FlavorGuideResponse
+        모든 응답 모델은 CamelModel 상속 (파이썬 snake_case ↔ API camelCase)
+        API 스키마 이름 = 클래스 이름에서 "Response"를 뗀 것 (최상위 6개는 그대로)
+          예) SourceInfoResponse = SourceInfo, VerifiedTextResponse = VerifiedText,
+              RecipeSummaryResponse = RecipeSummary, SameIngredientMealResponse = SameIngredientMeal
+        from_result·from_domain: 서비스 결과 → 응답 모양 바꾸기만 함 (문구를 고치지 않음)
+        RecipeListResponse.recipes·FlavorGuideResponse.sauces는 내용 파일 순서 그대로
+      end note
+    }
+  }
+
+  ' ============================================================== service
+  package "service" {
+    class RecipeService {
+      - content_repository: ContentRepository
+      - storage_text_rule: StorageTextRule
+      + list_recipes(ingredients: list[str]): RecipeListResult
+      + get_recipe(recipe_id: str): RecipeDetailResult
+      - _filter_by_ingredients(recipes: list[Recipe], ingredients: list[str]): list[Recipe]
+      - _to_list_item(recipe: Recipe): RecipeListItem
+    }
+    note bottom of RecipeService
+      R01·R02 (UFR-RCP-010·020·030)
+      _filter_by_ingredients: 고른 재료가 재료 칸에 모두 든 레시피만 (글자 그대로 같음, 사람이 정한 표 안 규칙)
+      걸렀는데 0개 → no_match=True + 전체 목록. 누른 재료는 저장 0건
+      get_recipe: 없는 번호 → RecipeNotFoundError (404 RECIPE_NOT_FOUND, context={recipeId})
+      나눠 담기·냉장·냉동 세 칸 모두 StorageTextRule.judge()를 거침
+      인공지능이 고르거나 추천하는 처리 0건 (PRD 8.8 R7)
+    end note
+
+    class SauceGuideService {
+      - content_repository: ContentRepository
+      - storage_text_rule: StorageTextRule
+      + get_sauce_guide(method: SauceMethod): SauceGuideResult
+      - _to_sauce_display(sauce: Sauce): SauceDisplay
+    }
+    note bottom of SauceGuideService
+      R03 (UFR-RCP-040). 방식에 맞는 변주 방법·소스 목록을 안내 표에서 꺼냄
+      소스마다 보관 문구는 StorageTextRule.judge() → VERIFIED 또는 UNVERIFIED
+      방식에 맞는 안내가 내용 파일에 없으면 how_to·sauces 빈 목록 (오류 아님)
+      고른 방식은 남기지 않음 (화면이 prep-service P08로 넘김)
+    end note
+
+    class StorageGuideService {
+      - content_repository: ContentRepository
+      - storage_text_rule: StorageTextRule
+      + get_common_guide(): CommonStorageGuideResult
+      + get_guides_by_refs(refs: list[RecipeRef]): StorageGuidesResult
+      - _common_lines(content: ContentFile): list[CommonLineDisplay]
+      - _guide_for(ref: RecipeRef, content: ContentFile): StorageGuideItemResult
+    }
+    note bottom of StorageGuideService
+      R04 (UFR-PREP-155, v1.0) · R05 (UFR-RCP-050, 조건부)
+      _common_lines: 1 ~ 3번 자리를 늘 채움. 내용 파일에 없는 줄·빠진 칸 줄 → UNVERIFIED (자리 수 3 유지)
+      _guide_for: 없는 번호 → found=False, 냉장·냉동 UNVERIFIED (오류 아님)
+        있음 → 늘 현재 버전 문구. 요청 버전 ≠ 현재 버전이면 content_changed=True
+        지난 버전 문구는 읽지 않음 (내용 파일은 레시피마다 현재 버전 하나)
+      items는 받은 refs 순서 그대로
+    end note
+
+    class FlavorGuideService {
+      - content_repository: ContentRepository
+      - storage_text_rule: StorageTextRule
+      + get_flavor_guide(recipe_id: Optional[str], version: Optional[int]): FlavorGuideResult
+      - _pick_entry(content: ContentFile, recipe_id: Optional[str]): tuple[FlavorScope, Optional[Recipe], Optional[FlavorGuideEntry]]
+    }
+    note bottom of FlavorGuideService
+      R06 (UFR-RCP-060·070·080, v1.1). 세 칸을 한 번에 (결정 8)
+      1) 출시 조건: judge_safety_first_line()이 None → FlavorGuideResult.not_available()
+      2) _pick_entry: recipe_id 없음·없는 번호 → GENERAL(content.general_flavor),
+         있음 → RECIPE(recipe.flavor). 요청 버전 ≠ 현재 버전이면 content_changed=True
+      3) [질렸어요] entry.same_ingredient_meals 그대로 (없으면 빈 목록 → 화면 "아직 안내가 없어요")
+      4) [얼린 통] StorageTextRule.judge_frozen()
+      5) [오늘 소스] content.find_sauces(entry.sauce_ids) (보이기 판단은 화면 몫)
+      안내 문장은 사람이 만든 내용 파일 것만. 인공지능 문장 0건
+    end note
+
+    package "results (서비스 결과, frozen dataclass)" {
+      class RecipeListItem <<dataclass>> {
+        + recipe: Recipe
+        + storage_verified: bool
+      }
+      class RecipeListResult <<dataclass>> {
+        + items: list[RecipeListItem]
+        + filtered: bool
+        + no_match: bool
+        + applied_ingredients: list[str]
+        + content_version: str
+      }
+      class RecipeDetailResult <<dataclass>> {
+        + recipe: Recipe
+        + portioning: VerifiedText
+        + fridge: VerifiedText
+        + freezer: VerifiedText
+        + content_version: str
+      }
+      class SauceDisplay <<dataclass>> {
+        + sauce: Sauce
+        + storage: VerifiedText
+      }
+      class SauceGuideResult <<dataclass>> {
+        + method: SauceMethod
+        + how_to: list[str]
+        + sauces: list[SauceDisplay]
+        + content_version: str
+      }
+      class CommonLineDisplay <<dataclass>> {
+        + line_no: int
+        + guide: VerifiedText
+      }
+      class CommonStorageGuideResult <<dataclass>> {
+        + lines: list[CommonLineDisplay]
+        + content_version: str
+      }
+      class StorageGuideItemResult <<dataclass>> {
+        + recipe_id: str
+        + requested_version: int
+        + current_version: Optional[int]
+        + content_changed: bool
+        + found: bool
+        + name: Optional[str]
+        + fridge: VerifiedText
+        + freezer: VerifiedText
+      }
+      class StorageGuidesResult <<dataclass>> {
+        + common: list[CommonLineDisplay]
+        + items: list[StorageGuideItemResult]
+        + content_version: str
+      }
+      class FlavorGuideResult <<dataclass>> {
+        + available: bool
+        + safety_first_line: Optional[VerifiedText]
+        + scope: Optional[FlavorScope]
+        + recipe_id: Optional[str]
+        + requested_version: Optional[int]
+        + current_version: Optional[int]
+        + content_changed: bool
+        + same_ingredient_meals: list[SameIngredientMeal]
+        + frozen: Optional[FrozenDisplay]
+        + sauces: list[Sauce]
+        + content_version: str
+        + {static} not_available(content_version: str): FlavorGuideResult
+      }
+      note bottom of FlavorGuideResult
+        서비스는 controller의 응답 모델을 모름 (의존 방향 지킴)
+        결과 → 응답 모양 바꾸기는 controller dto의 from_result()
+      end note
+    }
+  }
+
+  ' ============================================================== domain
+  package "domain" {
+
+    package "content (내용 파일 모델, Pydantic frozen)" {
+      class ContentModel <<pydantic>> {
+        + model_config: ConfigDict
+      }
+      note right of ContentModel
+        내용 파일 모델의 바탕. frozen=True(메모리 사본을 여러 요청이 같이 읽음),
+        extra="ignore"(넣은 사람·도구 같은 운영 칸은 읽지 않고 넘김)
+        API 모델이 아니라 CamelModel을 쓰지 않음. 파일 키는 snake_case (데이터 설계에서 확정)
+        근거서 5-2의 "frozen dataclass" 대신 Pydantic: S3에서 읽을 때 형식 검사를 한 번에 하기 위함
+      end note
+
+      class ContentFile <<pydantic>> {
+        + version: ContentVersion
+        + recipes: list[Recipe]
+        + common_storage_lines: list[CommonStorageLine]
+        + sauce_guides: list[SauceMethodGuide]
+        + sauces: list[Sauce]
+        + safety_first_line: Optional[GuideText]
+        + general_flavor: Optional[FlavorGuideEntry]
+        - _recipe_index: dict[str, Recipe]
+        - _sauce_index: dict[str, Sauce]
+        + find_recipe(recipe_id: str): Optional[Recipe]
+        + find_sauces(sauce_ids: list[str]): list[Sauce]
+        + sauce_guide(method: SauceMethod): Optional[SauceMethodGuide]
+        + common_line(line_no: int): Optional[CommonStorageLine]
+        - _build_index(): ContentFile
+      }
+      note right of ContentFile
+        S3 내용 파일 한 벌 = 메모리 사본 하나 (T13)
+        _build_index: model_validator(mode="after"). 레시피·소스 번호 겹침, 공통 줄 번호 1 ~ 3 밖·겹침이면
+        형식 검사 실패 → 저장소가 읽기 실패로 다룸 (지난 사본 유지)
+        문구 칸이 비거나 출처 칸이 빠진 것은 형식 오류가 아님 (StorageTextRule이 "확인 안 됨"으로 막음)
+        find_sauces: 없는 소스 번호는 건너뜀
+      end note
+
+      class ContentVersion <<pydantic>> {
+        + value: str
+        + schema_version: int
+        + published_at: datetime
+      }
+      note bottom of ContentVersion
+        value: 응답 contentVersion (예: 2026.12.11-01). 캐시 확인·되돌림 추적
+        schema_version: 파일 형식 번호. 서비스가 모르는 번호면 형식 검사 실패
+      end note
+
+      class Recipe <<pydantic>> {
+        + recipe_id: str
+        + version: int
+        + name: str
+        + sponsored: bool
+        + ingredients: list[str]
+        + storage: RecipeStorage
+        + flavor: Optional[FlavorGuideEntry]
+      }
+      note bottom of Recipe
+        recipe_id: ^[a-z0-9][a-z0-9-]{0,39}$ (데이터 설계 확정), version: 1 이상 (고칠 때마다 +1, NFR-RCP-010)
+        번호·버전·이름은 화면이 prep-service P08로 판에 복사 (공표된 언어)
+      end note
+
+      class RecipeStorage <<pydantic>> {
+        + portioning: Optional[GuideText]
+        + fridge: Optional[GuideText]
+        + freezer: Optional[GuideText]
+      }
+
+      class GuideText <<pydantic>> {
+        + text: Optional[str]
+        + source: Optional[SourceInfo]
+      }
+      note bottom of GuideText
+        내용 파일에 적힌 문구 한 칸 (확인 전 날것)
+        밖으로 나갈 때는 반드시 StorageTextRule을 거쳐 VerifiedText가 됨
+      end note
+
+      class SourceInfo <<pydantic>> {
+        + name: Optional[str]
+        + url: Optional[str]
+        + published_on: Optional[date]
+        + checked_on: Optional[date]
+      }
+      note bottom of SourceInfo
+        출처 이름·자료 발행일·확인한 날짜 셋이 모두 있어야 문구를 보임 (url은 선택)
+        셋을 Optional로 받는 까닭: 한 칸이 빠져도 파일 전체가 안 읽히지 않게 하고
+        그 문구만 "확인 안 됨"으로 돌림 (CI 검사 + 서비스 검사 두 겹, NFR-RCP-010·030)
+      end note
+
+      class CommonStorageLine <<pydantic>> {
+        + line_no: int
+        + guide: GuideText
+      }
+
+      class SauceMethodGuide <<pydantic>> {
+        + method: SauceMethod
+        + how_to: list[str]
+        + sauce_ids: list[str]
+      }
+
+      class Sauce <<pydantic>> {
+        + sauce_id: str
+        + name: str
+        + sponsored: bool
+        + storage: Optional[GuideText]
+      }
+
+      class FlavorGuideEntry <<pydantic>> {
+        + same_ingredient_meals: list[SameIngredientMeal]
+        + thawing: Optional[GuideText]
+        + reheating: Optional[GuideText]
+        + sauce_ids: list[str]
+      }
+      note bottom of FlavorGuideEntry
+        맛 바꾸기 세 칸 안내 한 묶음. 레시피마다(Recipe.flavor) + 메뉴와 상관없는 것(ContentFile.general_flavor)
+        same_ingredient_meals: 레시피 묶음은 3 ~ 5개, 최대 5개 (형식 검사)
+      end note
+
+      class SameIngredientMeal <<pydantic>> {
+        + guide_id: str
+        + text: str
+      }
+    }
+
+    package "rule (표시 규칙)" {
+      class StorageTextRule {
+        - thawing_allowed: bool = False
+        + judge(guide: Optional[GuideText]): VerifiedText
+        + is_storage_verified(storage: RecipeStorage): bool
+        + judge_safety_first_line(guide: Optional[GuideText]): Optional[VerifiedText]
+        + judge_frozen(thawing: Optional[GuideText], reheating: Optional[GuideText]): FrozenDisplay
+        - _has_all_source_fields(source: Optional[SourceInfo]): bool
+      }
+      note right of StorageTextRule
+        UFR-RCP-030 · NFR-RCP-030 핵심 규칙. HTTP·S3 없이 단위 시험
+        judge: 문구 있음 + 출처 이름·발행일·확인 날짜 셋 다 있음 → VERIFIED(문구 한 글자도 안 바꿈)
+               하나라도 빠짐·문구 없음 → UNVERIFIED (문구·출처 넘기지 않음)
+        is_storage_verified: 나눠 담기·냉장·냉동 세 칸 모두 VERIFIED (목록 storageVerified, 확인 필요)
+        judge_safety_first_line: VERIFIED일 때만 값, 아니면 None (맛 바꾸기 출시 조건)
+        judge_frozen: 녹이기는 thawing_allowed=False 동안 늘 UNVERIFIED (공식 자료 찾기 전, UFR-RCP-080)
+                      다시 데우기는 judge() 그대로
+        문구를 만들거나 다듬는 메서드 0개. 판정하는 말·금지어는 내용 파일 CI 몫
+      end note
+    }
+
+    package "model (값 객체)" {
+      enum VerificationStatus {
+        VERIFIED
+        UNVERIFIED
+      }
+      enum SauceMethod {
+        A = "a"
+        B = "b"
+      }
+      enum FlavorScope {
+        RECIPE
+        GENERAL
+      }
+      class VerifiedText <<dataclass>> {
+        + status: VerificationStatus
+        + text: Optional[str]
+        + source: Optional[SourceInfo]
+        + {static} verified(text: str, source: SourceInfo): VerifiedText
+        + {static} unverified(): VerifiedText
+        + is_verified(): bool
+      }
+      note bottom of VerifiedText
+        규칙을 거친 문구 한 칸 (API VerifiedText 모양)
+        unverified(): text=None, source=None → 화면이 "확인 안 됨"
+      end note
+      class FrozenDisplay <<dataclass>> {
+        + thawing: VerifiedText
+        + reheating: VerifiedText
+      }
+      class RecipeRef <<dataclass>> {
+        + recipe_id: str
+        + version: int
+        + {static} parse(raw: str): RecipeRef
+      }
+      note bottom of RecipeRef
+        R05 refs 한 칸 "번호:버전" (판에 복사된 값)
+        parse: 꼴이 틀리면 ValueError → Router가 QueryValidationError(field=refs)로 바꿈
+      end note
+    }
+
+    package "errors (업무 오류)" {
+      class RecipeNotFoundError <<exception>> {
+        + code: str = "RECIPE_NOT_FOUND"
+        + __init__(recipe_id: str)
+      }
+      class ContentUnavailableError <<exception>> {
+        + code: str = "CONTENT_UNAVAILABLE"
+        + __init__(cause: Optional[Exception])
+      }
+      note bottom of ContentUnavailableError
+        503 "지금은 볼 수 없어요". 내용 파일을 못 읽었고 메모리 사본도 없을 때만
+        지난 사본이 있으면 던지지 않음 (지난 사본으로 200, NFR-RCP-020)
+      end note
+    }
+  }
+
+  ' ============================================================== repository
+  package "repository" {
+    abstract class ContentRepository <<ABC>> {
+      + {abstract} current(): ContentFile
+      + {abstract} has_snapshot(): bool
+    }
+    note right of ContentRepository
+      서비스가 아는 유일한 약속. 시험 때 가짜(메모리 내용)로 바꿈
+      current(): 늘 쓸 수 있는 내용을 주거나 ContentUnavailableError
+    end note
+
+    class S3ContentRepository {
+      - s3_client: S3Client
+      - bucket: str
+      - key: str
+      - cache: ContentCache
+      - clock: Clock
+      - logger: Logger
+      + warm_up(): None
+      + current(): ContentFile
+      + has_snapshot(): bool
+      - _reload(): ContentFile
+      - _fetch_object(): bytes
+      - _parse(raw: bytes): ContentFile
+    }
+    note right of S3ContentRepository
+      Cache-Aside 5분 (T13). 흐름:
+      1) cache.fresh(now) 있음 → 바로 돌려줌 (캐시 적중)
+      2) 만료 + 지난 사본 있음 → cache.try_begin_refresh(blocking=False)
+         잡은 한 요청만 _reload(), 못 잡은 요청은 cache.stale() (지난 사본)
+      3) 사본 없음(시작 직후) → try_begin_refresh(blocking=True)로 기다린 뒤
+         다른 요청이 채웠으면 그 사본, 아니면 직접 _reload()
+      _reload 실패(S3 오류·시간 초과·형식 검사 실패):
+         지난 사본 있음 → 구조화 로그 "내용 파일 읽기 실패" + 지난 사본 (다음 만료 때 다시 시도)
+         사본 없음 → ContentUnavailableError
+      warm_up: 시작 때 한 번 읽음. 실패해도 앱은 뜸 (/health 실패 + 다음 요청 때 다시 시도)
+      _fetch_object: get_object(Bucket, Key), 현재 버전만 읽음 (지난 판은 되돌림 운영용)
+    end note
+
+    class ContentCache {
+      - ttl: timedelta
+      - snapshot: Optional[ContentSnapshot]
+      - refresh_lock: Lock
+      + fresh(now: datetime): Optional[ContentFile]
+      + stale(): Optional[ContentFile]
+      + put(content: ContentFile, now: datetime): None
+      + try_begin_refresh(blocking: bool): bool
+      + end_refresh(): None
+      + has_snapshot(): bool
+    }
+    note bottom of ContentCache
+      메모리 사본 하나 + 다시 읽기 잠금 (만료 때 한 요청만 S3를 읽음)
+      threading.Lock (핸들러가 스레드 풀에서 돌기 때문)
+      띄운 수만큼 사본이 따로라 최대 5분 차이 허용. 되돌림 때 캐시 비우기는 운영 절차 (범위 밖)
+    end note
+
+    class ContentSnapshot <<dataclass>> {
+      + content: ContentFile
+      + loaded_at: datetime
+    }
+
+    class ContentHealthCheck {
+      + name: str = "content"
+      - content_repository: ContentRepository
+      + check(): HealthCheckResult
+    }
+    note bottom of ContentHealthCheck
+      /health 확인 항목: 메모리 사본 있음 (T13, HEM)
+      사본 없음 → ok=False → /health 503 DOWN (진입점·감시가 알게 함)
+    end note
+  }
+
+  ' ============================================================== 설정·조립
+  class RecipeSettings <<pydantic-settings>> {
+    + content_bucket: str
+    + content_key: str
+    + content_cache_seconds: int = 300
+    + s3_timeout_seconds: float = 2.0
+  }
+  note bottom of RecipeSettings
+    mealprep.recipe.settings. 시작 때 환경 변수에서 한 번 읽음
+    content_key 예) recipes/content.json, 시간 초과 2초는 가정 (물리 설계에서 확정)
+    recipe는 바뀌는 규칙 숫자가 없어 ConfigProvider를 쓰지 않음
+  end note
+
+  class main <<module>> {
+    + app: FastAPI
+    + create_app(settings: RecipeSettings): FastAPI
+    - _error_policy(): ErrorPolicy
+  }
+  note bottom of main
+    mealprep.recipe.main. 조립 (모든 계층을 아는 유일한 곳)
+    S3ContentRepository(+ContentCache, SystemClock) → StorageTextRule → 서비스 4개 → RecipeRouter
+    → AppFactory.create_app(settings, [recipe_router.router], [ContentHealthCheck], _error_policy())
+    → 시작 때 warm_up()
+    _error_policy: validation_code=VALIDATION_ERROR, internal_code=INTERNAL_ERROR,
+    empty_context_as_null=True (prep-service와 통일, API ErrorResponse context 없으면 null)
+  end note
+}
+
+' ================================================================ 관계
+' --- 공통 상속
+RecipeSettings --|> BaseServiceSettings
+QueryValidationError --|> BadRequestError
+RecipeNotFoundError --|> NotFoundError
+ContentUnavailableError --|> ServiceUnavailableError
+BadRequestError --|> ApiError
+NotFoundError --|> ApiError
+ServiceUnavailableError --|> ApiError
+ApiError o-- FieldError : details
+ContentHealthCheck --|> HealthCheck
+ContentHealthCheck ..> HealthCheckResult : 만듦
+
+SourceInfoResponse --|> CamelModel
+VerifiedTextResponse --|> CamelModel
+RecipeSummaryResponse --|> CamelModel
+RecipeListResponse --|> CamelModel
+RecipeStorageResponse --|> CamelModel
+RecipeDetailResponse --|> CamelModel
+SauceItemResponse --|> CamelModel
+SauceGuideResponse --|> CamelModel
+CommonStorageLineResponse --|> CamelModel
+CommonStorageGuideResponse --|> CamelModel
+StorageGuideItemResponse --|> CamelModel
+StorageGuidesResponse --|> CamelModel
+SameIngredientMealResponse --|> CamelModel
+FrozenGuideResponse --|> CamelModel
+FlavorSauceResponse --|> CamelModel
+FlavorGuideResponse --|> CamelModel
+
+' --- controller
+RecipeRouter --> RecipeService
+RecipeRouter --> SauceGuideService
+RecipeRouter --> StorageGuideService
+RecipeRouter --> FlavorGuideService
+RecipeRouter ..> QueryValidationError : 던짐
+RecipeRouter ..> RecipeRef : parse
+RecipeRouter ..> RecipeListResponse : 돌려줌
+RecipeRouter ..> RecipeDetailResponse : 돌려줌
+RecipeRouter ..> SauceGuideResponse : 돌려줌
+RecipeRouter ..> CommonStorageGuideResponse : 돌려줌
+RecipeRouter ..> StorageGuidesResponse : 돌려줌
+RecipeRouter ..> FlavorGuideResponse : 돌려줌
+
+RecipeListResponse *-- "0..*" RecipeSummaryResponse
+RecipeDetailResponse *-- RecipeStorageResponse
+RecipeStorageResponse *-- "3" VerifiedTextResponse
+VerifiedTextResponse *-- "0..1" SourceInfoResponse
+SauceGuideResponse *-- "0..*" SauceItemResponse
+SauceItemResponse *-- VerifiedTextResponse
+CommonStorageGuideResponse *-- "3" CommonStorageLineResponse
+CommonStorageLineResponse *-- VerifiedTextResponse
+StorageGuidesResponse *-- "3" CommonStorageLineResponse
+StorageGuidesResponse *-- "0..28" StorageGuideItemResponse
+StorageGuideItemResponse *-- "2" VerifiedTextResponse
+FlavorGuideResponse *-- "0..5" SameIngredientMealResponse
+FlavorGuideResponse *-- "0..1" FrozenGuideResponse
+FlavorGuideResponse *-- "0..*" FlavorSauceResponse
+FrozenGuideResponse *-- "2" VerifiedTextResponse
+
+RecipeListResponse ..> RecipeListResult : from_result
+RecipeDetailResponse ..> RecipeDetailResult : from_result
+SauceGuideResponse ..> SauceGuideResult : from_result
+CommonStorageGuideResponse ..> CommonStorageGuideResult : from_result
+StorageGuidesResponse ..> StorageGuidesResult : from_result
+FlavorGuideResponse ..> FlavorGuideResult : from_result
+VerifiedTextResponse ..> VerifiedText : from_domain
+
+' --- service
+RecipeService --> ContentRepository
+RecipeService --> StorageTextRule
+SauceGuideService --> ContentRepository
+SauceGuideService --> StorageTextRule
+StorageGuideService --> ContentRepository
+StorageGuideService --> StorageTextRule
+FlavorGuideService --> ContentRepository
+FlavorGuideService --> StorageTextRule
+
+RecipeService ..> RecipeListResult : 만듦
+RecipeService ..> RecipeDetailResult : 만듦
+RecipeService ..> RecipeNotFoundError : 던짐
+SauceGuideService ..> SauceGuideResult : 만듦
+StorageGuideService ..> CommonStorageGuideResult : 만듦
+StorageGuideService ..> StorageGuidesResult : 만듦
+StorageGuideService ..> RecipeRef
+FlavorGuideService ..> FlavorGuideResult : 만듦
+FlavorGuideService ..> FlavorScope
+
+RecipeListResult *-- "0..*" RecipeListItem
+RecipeListItem o-- Recipe
+RecipeDetailResult o-- Recipe
+SauceGuideResult *-- "0..*" SauceDisplay
+SauceDisplay o-- Sauce
+CommonStorageGuideResult *-- "3" CommonLineDisplay
+StorageGuidesResult *-- "3" CommonLineDisplay
+StorageGuidesResult *-- "0..28" StorageGuideItemResult
+FlavorGuideResult o-- "0..5" SameIngredientMeal
+FlavorGuideResult *-- "0..1" FrozenDisplay
+FlavorGuideResult o-- "0..*" Sauce
+
+' --- domain
+Recipe --|> ContentModel
+ContentFile --|> ContentModel
+ContentVersion --|> ContentModel
+RecipeStorage --|> ContentModel
+GuideText --|> ContentModel
+SourceInfo --|> ContentModel
+CommonStorageLine --|> ContentModel
+SauceMethodGuide --|> ContentModel
+Sauce --|> ContentModel
+FlavorGuideEntry --|> ContentModel
+SameIngredientMeal --|> ContentModel
+
+ContentFile *-- ContentVersion
+ContentFile *-- "0..*" Recipe
+ContentFile *-- "0..3" CommonStorageLine
+ContentFile *-- "0..2" SauceMethodGuide
+ContentFile *-- "0..*" Sauce
+ContentFile *-- "0..1" GuideText : safety_first_line
+ContentFile *-- "0..1" FlavorGuideEntry : general_flavor
+Recipe *-- RecipeStorage
+Recipe *-- "0..1" FlavorGuideEntry : flavor
+RecipeStorage *-- "0..3" GuideText
+GuideText *-- "0..1" SourceInfo
+CommonStorageLine *-- GuideText
+Sauce *-- "0..1" GuideText : storage
+SauceMethodGuide --> SauceMethod
+SauceMethodGuide ..> Sauce : sauce_ids
+FlavorGuideEntry *-- "0..5" SameIngredientMeal
+FlavorGuideEntry *-- "0..2" GuideText : thawing·reheating
+FlavorGuideEntry ..> Sauce : sauce_ids
+
+StorageTextRule ..> GuideText : 읽음
+StorageTextRule ..> RecipeStorage : 읽음
+StorageTextRule ..> VerifiedText : 만듦
+StorageTextRule ..> FrozenDisplay : 만듦
+VerifiedText --> VerificationStatus
+VerifiedText o-- "0..1" SourceInfo
+FrozenDisplay *-- "2" VerifiedText
+
+' --- repository
+S3ContentRepository --|> ContentRepository
+S3ContentRepository *-- ContentCache
+S3ContentRepository --> Clock : 만료 계산
+S3ContentRepository ..> ContentFile : 읽어 검사
+S3ContentRepository ..> ContentUnavailableError : 던짐
+ContentCache *-- "0..1" ContentSnapshot
+ContentSnapshot o-- ContentFile
+ContentRepository ..> ContentFile : 돌려줌
+ContentHealthCheck --> ContentRepository
+
+' --- 조립
+main ..> RecipeSettings
+main ..> AppFactory : create_app
+main ..> ErrorPolicy : 만듦
+main ..> S3ContentRepository : 만듦
+main ..> RecipeRouter : 만듦
+main ..> ContentHealthCheck : 만듦
+
+@enduml

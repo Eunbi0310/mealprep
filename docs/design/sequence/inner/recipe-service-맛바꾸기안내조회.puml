@@ -1,0 +1,102 @@
+@startuml recipe-service-맛바꾸기안내조회
+!theme mono
+
+title recipe-service - 맛 바꾸기 세 칸 안내 조회 (R06, v1.1)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-RCP-060·070·080 (PREP-250·270이 입구), NFR-RCP-020, PRD 8.8 R1·R7
+'       api-path-list.md 5장 R06, 8장 4번(version이 현재와 다를 때) / logical-architecture.md T3·T13
+'       외부 시퀀스 06 2장
+' 구조: Layered. Router → Service → ContentRepository(메모리 Cache-Aside 5분) → S3. 저장소 없음, 쓰기 0건, 공개 GET
+' 세 칸([질렸어요] [얼린 통] [오늘 소스])을 한 번에 줌 (결정 8). 안내 문장은 사람이 만든 내용 파일 것만, 인공지능 문장 0건
+' 연 안내 번호·바꿔 먹음은 화면이 prep-service(P13·P11)로 보냄. 고른 오늘 소스는 어디에도 남지 않음
+
+actor "mealprep-web\n(API Gateway 경유)(E)" as client
+participant "RecipeRouter\n(recipes 라우터, 공개 GET)" as router
+participant "FlavorGuideService" as svc
+participant "StorageTextRule\n(보관 문구 표시 규칙)" as rule
+participant "ContentRepository\n(메모리 Cache-Aside 5분)" as repo
+database "S3 내용 파일(E)" as s3
+
+client -> router : GET /api/recipes/flavor-guides?recipeId=&version=\n(내 메뉴·메뉴 없는 통이면 recipeId 없이) [UFR-RCP-060, UFR-RCP-070, UFR-RCP-080]
+activate router
+router -> router : 검사: recipeId가 있으면 version도 있어야 함 (숫자)
+alt recipeId만 있고 version 없음·형식 오류
+  router --> client : 400
+else 검사 통과
+  router -> svc : 맛 바꾸기 안내 조회(레시피 번호·버전 또는 없음) [UFR-RCP-070]
+  activate svc
+
+  == 1. 내용 읽기 (Cache-Aside, T13) ==
+  svc -> repo : 현재 내용 가져오기
+  activate repo
+  alt 캐시 적중 (5분 안)
+    repo --> svc : 메모리 사본
+  else 캐시 만료
+    repo -> s3 : 레시피 내용 파일 읽기 (T13)
+    alt 읽기 성공
+      s3 --> repo : 내용 파일
+      repo -> repo : 메모리 사본 바꾸기
+      repo --> svc : 새 사본
+    else S3 읽기 실패 (지난 사본 있음)
+      s3 --> repo : 오류 / 시간 초과
+      repo --> svc : 지난 사본
+    else S3 읽기 실패 (사본 없음)
+      s3 --> repo : 오류
+      repo --> svc : 내용 없음 오류
+    end
+  end
+  deactivate repo
+
+  alt 내용 없음 오류
+    svc --> router : 내용 없음
+    router --> client : 503 (화면 "지금은 안내를 볼 수 없어요" 한 줄, 체크는 그대로, NFR-RCP-020)\n[UFR-RCP-060, UFR-RCP-070, UFR-RCP-080]
+  else 내용 있음
+    == 2. 출시 조건: 공식 첫 줄 확인 [UFR-RCP-070] [UFR-RCP-080] ==
+    svc -> rule : 공식 첫 줄("상태가 의심되면 먹지 않기"에 해당) 표시 여부 판단
+    activate rule
+    rule --> svc : 확인 표에 있음(문구·출처·확인 날짜) / 없음
+    deactivate rule
+    alt 공식 첫 줄이 확인 표에 없음 (출시 조건 미충족)
+      svc --> router : 안내 없음
+      router --> client : 200 OK {안내 없음} (화면 "아직 안내가 없어요", 06 안내를 내놓지 않음) [UFR-RCP-070, UFR-RCP-080]
+    else 공식 첫 줄 있음
+      == 3. 레시피 찾기와 버전 맞추기 ==
+      svc -> svc : 사본에서 레시피 번호로 찾기
+      alt recipeId 없음 (내 메뉴·메뉴 없는 통) 또는 없는 번호
+        svc -> svc : 메뉴와 상관없는 안내만 고름 (없으면 "아직 안내가 없어요") [UFR-RCP-070]
+      else 있음, 요청 버전 = 현재 버전
+        svc -> svc : 그 레시피의 세 칸 안내 고름
+      else 있음, 요청 버전 != 현재 버전 (판 시작 뒤 내용이 고쳐짐)
+        svc -> svc : 현재 버전의 세 칸 안내 고름 + {요청 버전, 현재 버전, "내용이 바뀜" 표시}
+        note right of svc
+          8장 4번 결정 제안: 현재(가장 최근 확인된) 내용으로 답하고
+          버전 차이를 응답에 알림. 지난 버전 문구는 읽지 않음
+        end note
+      end
+
+      == 4. 세 칸 채우기 (내용 파일 문구 그대로) ==
+      svc -> svc : [질렸어요] 같은 재료 다른 한 끼 3 ~ 5가지 {안내 번호, 문구} [UFR-RCP-070]
+      svc -> rule : [얼린 통] 녹이기·다시 데우기 문구 표시 여부 판단 [UFR-RCP-080]
+      activate rule
+      rule -> rule : 녹이기: 공식 자료를 찾기 전까지 모든 메뉴 "확인 안 됨"
+      alt 다시 데우기 문구에 출처·발행일·확인 날짜 셋 다 있음
+        rule --> svc : 녹이기 "확인 안 됨" + 다시 데우기 문구 그대로·출처·발행일·확인 날짜
+      else 하나라도 빠짐
+        rule --> svc : 녹이기 "확인 안 됨" + 다시 데우기 숨김("확인 안 됨")
+      end
+      deactivate rule
+      svc -> svc : [오늘 소스] 이 레시피에 맞는 소스 목록 {이름, 협찬 표시}\n((나) 판에만 칸을 보이는 판단은 화면 몫, 판의 소스 방식은 판 사본에 있음) [UFR-RCP-060]
+      svc --> router : {공식 첫 줄·출처·확인 날짜, 같은 재료 다른 한 끼, 녹이기·다시 데우기,\n소스 목록, 레시피 요청·현재 버전, 내용 버전}
+      router --> client : 200 OK 맛 바꾸기 안내 [UFR-RCP-060, UFR-RCP-070, UFR-RCP-080]
+    end
+  end
+  deactivate svc
+end
+deactivate router
+
+note over client, s3
+  소스 목록이 비면 화면이 [질렸어요] 안내를 먼저 보여 줌 (UFR-RCP-060). 판정하는 말·"며칠까지 안전" 단정 0건 (CI 금지어)
+end note
+
+@enduml

@@ -1,0 +1,161 @@
+@startuml 03-레시피고르기와보관방법확인
+!theme mono
+
+title E03 레시피 고르기와 보관 방법 확인 - 외부 시퀀스 다이어그램 (레시피 목록 · 재료 단추 · 보관 방법 · 소스 변주 · 내 메뉴 · 판 레시피 확정)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 외부 시퀀스 (1조)
+' 근거: userstory.md E03 (UFR-RCP-010 ~ 040, UFR-PREP-130·140), uiux.md 06·07·09 화면,
+'       logical-architecture.md F2·F6, 통신 표 T1 ~ T3·T6·T13, 레시피 값 전달 안 A (P2)
+' 표기: -> / --> 동기 요청·응답, ->> / -->> 비동기 (보낼 목록으로 나중에 보냄)
+' prep-service와 recipe-service는 서로 부르지 않음. 레시피 번호·버전·이름은 화면이 넘김
+' 조건부: 레시피 목록(RCP-010)은 "공식 자료 확인 절반 이상" 통과 때만 v1.0, 아니면 v1.1
+' API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리)
+
+actor "사용자" as user
+participant "mealprep-web\n(PWA·기기 저장소)" as web
+participant "API Gateway" as gw
+participant "recipe-service" as rcp
+database "레시피 내용 파일\n(S3 버전 관리)" as s3
+participant "prep-service" as prep
+database "밀프렙 저장소\n(RDS PostgreSQL)" as db
+
+note over web, rcp
+  /api/recipes/* 는 GET만, 로그인 없이 받음 (요청 상한만, 정의서와 다른 점 1, 2026-12-11 확정)
+  recipe-service는 메모리 사본(5분, 가정)을 먼저 쓰고 만료 때만 내용 파일을 읽음 (T13)
+  mealprep-web은 recipe-service 응답을 "연결 먼저, 끊겼을 때만 기기 사본"으로 씀
+end note
+
+== 1. 레시피 목록 보기 (조건부) [UFR-RCP-010] ==
+user -> web : 판 시작 뒤 레시피 고르기 화면으로 감 [UFR-RCP-010]
+web -> gw : GET /api/recipes (목록) [UFR-RCP-010]
+gw -> rcp : 레시피 목록 조회 전달 (공개) [UFR-RCP-010]
+opt 메모리 사본이 5분 지남 (Cache-Aside)
+  rcp -> s3 : 레시피 내용 파일 읽기 (현재 버전) [UFR-RCP-010]
+  alt 읽기 성공
+    s3 --> rcp : 레시피·보관 문구·출처·내용 버전 [UFR-RCP-010]
+  else 읽기 실패
+    s3 --> rcp : 오류 (마지막 읽은 내용으로 계속) [UFR-RCP-010]
+  end
+end
+rcp --> gw : 200 OK {레시피마다 번호·버전·이름·협찬 여부·보관 확인 여부·재료, 내용 버전} [UFR-RCP-010]
+gw --> web : 레시피 목록 [UFR-RCP-010]
+alt 목록 받음
+  web --> user : 레시피 목록 ("협찬" 표시, 협찬 아닌 레시피 늘 함께, 보관 확인 칩) [UFR-RCP-010]
+else recipe-service 멈춤·5xx·끊김 (기기 사본도 없음)
+  web --> user : "지금은 목록을 볼 수 없어요" + "내 메뉴 이름 적기" 버튼 [UFR-RCP-010]
+  note right of web : 끼니 체크·오늘 화면은 영향 없음 (NFR-RCP-020)
+end
+
+== 2. 재료 단추 거르개 (v1.2) [UFR-RCP-020] ==
+opt 재료 단추로 거르기
+  user -> web : 재료 단추 누르기 (1 ~ 3개) [UFR-RCP-020]
+  alt 4개째를 누름
+    web --> user : "3개까지 고를 수 있어요" (보내지 않음) [UFR-RCP-020]
+  else 1 ~ 3개
+    web -> gw : GET /api/recipes?ingredients=계란,양파 [UFR-RCP-020]
+    gw -> rcp : 재료 거르기 조회 전달 [UFR-RCP-020]
+    rcp --> gw : 200 OK {재료 칸이 똑같이 맞는 확인된 레시피} (누른 재료 저장 0건) [UFR-RCP-020]
+    gw --> web : 걸러진 목록 [UFR-RCP-020]
+    alt 맞는 레시피 있음
+      web --> user : 걸러진 레시피 목록 [UFR-RCP-020]
+    else 맞는 레시피 없음
+      web --> user : "이 재료로는 아직 레시피가 없어요" + 전체 목록 [UFR-RCP-020]
+    end
+    web -> web : 기기에 "이 판에서 재료 단추 씀" 표시 하나만 둠 (누른 재료는 두지 않음) [UFR-RCP-020]
+  end
+end
+
+== 3. 보관 방법 표시 [UFR-RCP-030] ==
+user -> web : 레시피 카드 누르기 [UFR-RCP-030]
+web -> gw : GET /api/recipes/{recipeId} [UFR-RCP-030]
+gw -> rcp : 레시피 상세 조회 전달 [UFR-RCP-030]
+opt 메모리 사본이 5분 지남
+  rcp -> s3 : 레시피 내용 파일 읽기 [UFR-RCP-030]
+  s3 --> rcp : 보관 문구·출처·자료 발행일·확인한 날짜 [UFR-RCP-030]
+end
+rcp --> gw : 200 OK {번호, 버전, 이름, 나눠 담기·보관 문구, 출처, 발행일, 확인 날짜\n또는 "확인 안 됨"(셋 중 하나라도 빠지면)} [UFR-RCP-030]
+gw --> web : 레시피 상세 [UFR-RCP-030]
+alt 공식 자료로 확인된 메뉴
+  web --> user : 보관 방법 (내용 파일 문구 그대로) + 출처·발행일·확인한 날짜 [UFR-RCP-030]
+else 확인 안 된 메뉴
+  web --> user : "보관 방법 확인 안 됨" + "공통 보관 안내는 만든 통 기록 화면에 있어요" [UFR-RCP-030]
+else recipe-service 멈춤·끊김
+  web --> user : 그 칸만 "지금은 볼 수 없어요" [UFR-RCP-030]
+end
+
+== 3-1. 안내 열람 기록 보내기 (판이 있을 때만, 보낼 목록) [UFR-RCP-030] [UFR-RCP-020] ==
+alt 판 번호 있음 (판 시작 뒤)
+  web -> web : 보낼 목록에 넣기 {안내 종류 "보관 방법"(레시피 번호·버전, 연 시각),\n안내 종류 "재료 단추 씀"(있으면), Idempotency-Key} [UFR-RCP-030]
+  web ->> gw : POST /api/prep/plans/{planId}/guide-views (토큰, Idempotency-Key)\n(04·06과 같은 경로, 기록마다 한 요청) [UFR-RCP-030]
+  gw -> prep : 열람 기록 전달 (사용자 번호) [UFR-RCP-030]
+  prep -> db : 열람 기록 넣기 (멱등 키 고유, "재료 단추 씀"은 판마다 1개) [UFR-RCP-020]
+  db --> prep : 완료 [UFR-RCP-030]
+  prep --> gw : 201 Created / 200 이미 반영됨 (이미 받은 키) [UFR-RCP-030]
+  gw -->> web : 응답 → 보낼 목록에서 지움 [UFR-RCP-030]
+  alt 끊김·401·5xx
+    web -> web : 보낼 목록에 남김. 다시 연결되면 토큰을 새로 받아(T16) 다시 보냄 (E05 6장) [UFR-RCP-030]
+  end
+else 가입 전 둘러보기 (판 없음)
+  web -> web : 기록하지 않고 재료 단추 씀 표시도 지움 [UFR-RCP-020]
+end
+
+== 4. 소스 변주 방식 고르기 (v1.1) [UFR-RCP-040] ==
+opt 소스 방식 고르기 (안 골라도 다음으로 감)
+  user -> web : (가) 만드는 날 소스 달리 조리 / (나) 소스 따로 담기 고르기 [UFR-RCP-040]
+  web -> gw : GET /api/recipes/sauce-guides?method={a|b} [UFR-RCP-040]
+  gw -> rcp : 소스 변주 안내 조회 전달 [UFR-RCP-040]
+  rcp --> gw : 200 OK {변주 방법, 소스 보관 문구(확인분만, 아니면 "확인 안 됨"), 협찬 표시} [UFR-RCP-040]
+  gw --> web : 소스 변주 안내 [UFR-RCP-040]
+  web --> user : 소스 변주 방법과 소스 보관 방법 [UFR-RCP-040]
+  web -> web : 고른 방식을 판 레시피 확정 때 넘길 값으로 둠 [UFR-RCP-040]
+  alt recipe-service 멈춤·끊김
+    web --> user : 그 칸만 "지금은 볼 수 없어요" (방식 고르기는 그대로 둠) [UFR-RCP-040]
+  end
+end
+
+== 5. 내 메뉴 이름 적기 [UFR-PREP-130] ==
+user -> web : "+ 내 메뉴 이름 적기" → 이름 적기 (건강 정보 적지 않음 안내 늘 보임) [UFR-PREP-130]
+alt 빈 이름 또는 21자 이상
+  web --> user : "메뉴 이름을 한 글자 이상 적어 주세요" / "20자까지 적을 수 있어요" (보내지 않음) [UFR-PREP-130]
+else 1 ~ 20자
+  web -> gw : POST /api/prep/plans/{planId}/my-menus (Idempotency-Key) {이름} [UFR-PREP-130]
+  gw -> prep : 내 메뉴 이름 저장 전달 (사용자 번호) [UFR-PREP-130]
+  prep -> db : 본인 판에 내 메뉴 이름 넣기 (레시피 목록과 섞이지 않음) [UFR-PREP-130]
+  db --> prep : 완료 [UFR-PREP-130]
+  alt 내 메뉴 이름 적힘
+    prep --> gw : 201 Created {내 메뉴 번호, 보관 방법 "확인 안 됨"} [UFR-PREP-130]
+    gw --> web : 응답 [UFR-PREP-130]
+    web --> user : 내 메뉴가 고르기 목록에 보임, 보관 방법 "확인 안 됨" [UFR-PREP-130]
+  else 범위 밖 (화면 검사를 거치지 않은 요청)
+    prep --> gw : 400 {1 ~ 20자} [UFR-PREP-130]
+    gw --> web : 거절 응답 [UFR-PREP-130]
+  end
+  alt 끊김·5xx
+    web --> user : "저장하지 못했어요. 다시 눌러 주세요" (적은 이름은 칸에 그대로) [UFR-PREP-130]
+  end
+end
+
+== 6. 이번 판 레시피 확정 (v1.1) [UFR-PREP-140] ==
+user -> web : "이번 판 레시피로 정하기 · n개" 누르기 [UFR-PREP-140]
+alt 하나도 고르지 않음
+  web --> user : 건너뛰기로 보고 만든 통 기록(E04)으로 감 (서버 호출 없음) [UFR-PREP-140]
+else 1개 이상 고름
+  web -> gw : PUT /api/prep/plans/{planId}/recipes (목록 전체 덮어쓰기라 멱등 키 없음)\n{레시피마다 번호·버전·이름 문구(recipe-service 응답에서 꺼냄),\n내 메뉴 번호, 소스 방식} [UFR-PREP-140]
+  gw -> prep : 판 레시피 확정 전달 [UFR-PREP-140]
+  prep -> db : 판에 레시피 번호·버전·이름 문구 복사 (형식만 검사, recipe-service 부르지 않음) [UFR-PREP-140]
+  db --> prep : 완료 [UFR-PREP-140]
+  prep --> gw : 200 OK {판 레시피 목록} [UFR-PREP-140]
+  gw --> web : 판 레시피 정해짐 [UFR-PREP-140]
+  web -> web : 오늘 판 사본에 판 레시피 반영 [UFR-PREP-140]
+  web --> user : 만든 통 기록 화면, 메뉴 고르기에 이 레시피가 먼저 보임 (E04) [UFR-PREP-140]
+  alt 끊김·5xx
+    web --> user : "레시피를 정하지 못했어요. 다시 눌러 주세요" (같은 목록을 다시 보냄) [UFR-PREP-140]
+  end
+end
+
+note over web, db
+  판에 복사한 이름 문구로 보이므로 recipe-service가 멈추거나 내용이 바뀌어도 이 판의 통 이름은 그대로 (NFR-A3) [UFR-PREP-140]
+  v1.0에서는 판 레시피 확정 대신 E04 UFR-PREP-155 통마다 메뉴 붙이기로 대신함 [UFR-PREP-140]
+end note
+
+@enduml

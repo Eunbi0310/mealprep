@@ -1,0 +1,115 @@
+@startuml recipe-service-보관안내조회
+!theme mono
+
+title recipe-service - 공통 보관 안내와 담은 통 보관 방법 다시 보기 (R04 · R05)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-PREP-155(공통 3줄을 읽음)·UFR-RCP-050(조건부)·030(표시 규칙), NFR-RCP-010·020
+'       api-path-list.md 5장 R04·R05, 8장 4번(version이 현재와 다를 때) / logical-architecture.md T3·T13
+'       외부 시퀀스 04 1·4장
+' 구조: Layered. Router → Service → ContentRepository(메모리 Cache-Aside 5분) → S3. 저장소 없음, 쓰기 0건, 공개 GET
+' 내용 파일은 레시피마다 현재 버전 하나만 둠. 지난 버전 문구는 읽지 않음 (S3 지난 판은 되돌림 운영용)
+' 보관 다시 보기 열람 기록은 화면이 prep-service P13 guide-views로 보냄
+
+actor "mealprep-web\n(API Gateway 경유)(E)" as client
+participant "RecipeRouter\n(recipes 라우터, 공개 GET)" as router
+participant "StorageGuideService" as svc
+participant "StorageTextRule\n(보관 문구 표시 규칙)" as rule
+participant "ContentRepository\n(메모리 Cache-Aside 5분)" as repo
+database "S3 내용 파일(E)" as s3
+
+== 1. 공통 보관 안내 3줄 (R04, v1.0 기본) ==
+client -> router : GET /api/recipes/storage-guides/common [UFR-PREP-155]
+activate router
+router -> svc : 공통 보관 안내 조회 [UFR-PREP-155]
+activate svc
+svc -> repo : 현재 내용 가져오기
+activate repo
+alt 캐시 적중 (5분 안)
+  repo --> svc : 메모리 사본
+else 캐시 만료
+  repo -> s3 : 레시피 내용 파일 읽기 (T13)
+  alt 읽기 성공
+    s3 --> repo : 내용 파일
+    repo -> repo : 메모리 사본 바꾸기
+    repo --> svc : 새 사본
+  else S3 읽기 실패 (지난 사본 있음)
+    s3 --> repo : 오류 / 시간 초과
+    repo --> svc : 지난 사본
+  else S3 읽기 실패 (사본 없음)
+    s3 --> repo : 오류
+    repo --> svc : 내용 없음 오류
+  end
+end
+deactivate repo
+alt 내용 없음 오류
+  svc --> router : 내용 없음
+  router --> client : 503 (화면은 보관 안내 자리만 "지금은 볼 수 없어요", 통 수 기록은 그대로) [UFR-PREP-155]
+else 내용 있음
+  svc -> rule : 공통 3줄 각각 표시 여부 판단 [UFR-PREP-155]
+  activate rule
+  alt 줄마다 출처·발행일·확인 날짜 셋 다 있음
+    rule --> svc : 그 줄 그대로 + 출처·발행일·확인 날짜
+  else 빠진 칸이 있는 줄
+    rule --> svc : 그 줄은 빼고 "확인 안 됨" 표시값
+  end
+  deactivate rule
+  svc --> router : {공통 줄들 또는 "확인 안 됨", 내용 버전}
+  router --> client : 200 OK 공통 보관 안내 [UFR-PREP-155]
+end
+deactivate svc
+deactivate router
+
+== 2. 담은 통 메뉴의 보관 방법 다시 보기 (R05, 조건부) ==
+client -> router : GET /api/recipes/storage-guides?refs={레시피 번호:버전,...}\n(판에 복사된 번호·버전) [UFR-RCP-050]
+activate router
+router -> router : refs 검사: "번호:버전" 꼴, 1 ~ 28개(판 통 수 범위), 같은 값은 한 번만
+alt 형식 오류·개수 밖
+  router --> client : 400
+else 검사 통과
+  router -> svc : 보관 방법 다시 보기(레시피 번호·버전 목록) [UFR-RCP-050]
+  activate svc
+  svc -> repo : 현재 내용 가져오기 (1장과 같은 Cache-Aside, 캐시 만료·S3 실패 처리 같음)
+  activate repo
+  repo --> svc : 사본 또는 내용 없음 오류
+  deactivate repo
+  alt 내용 없음 오류
+    svc --> router : 내용 없음
+    router --> client : 503 (화면은 "지금은 볼 수 없어요" + 통 이름은 판에 남긴 문구, 체크는 그대로) [UFR-RCP-050]
+  else 내용 있음
+    loop 받은 레시피 번호·버전마다
+      svc -> svc : 사본에서 레시피 번호로 찾기
+      alt 없는 번호 (내용 파일에서 빠진 레시피)
+        svc -> svc : 그 메뉴는 "보관 방법 확인 안 됨" [UFR-RCP-050]
+      else 있음, 요청 버전 = 현재 버전
+        svc -> rule : 냉장·냉동 보관 문구 표시 여부 판단 [UFR-RCP-050]
+        activate rule
+        rule --> svc : 문구 그대로 + 출처·발행일·확인 날짜 / "확인 안 됨"
+        deactivate rule
+      else 있음, 요청 버전 != 현재 버전 (판 시작 뒤 내용이 고쳐짐)
+        svc -> rule : 현재 버전의 냉장·냉동 보관 문구 표시 여부 판단 [UFR-RCP-050]
+        activate rule
+        rule --> svc : 문구 그대로 + 출처·발행일·확인 날짜 / "확인 안 됨"
+        deactivate rule
+        svc -> svc : 그 메뉴에 {요청 버전, 현재 버전, "내용이 바뀜" 표시} 붙임
+        note right of svc
+          8장 4번 결정 제안: 늘 가장 최근에 확인된 현재 문구를 보여 줌
+          (보관 안전 문구는 최신 확인분이 맞음, 지난 버전은 읽지 않음)
+          판의 통 이름은 판에 복사된 문구 그대로 (NFR-RCP-010)
+        end note
+      end
+    end
+    svc -> svc : 공통 3줄 붙이기 (1장과 같은 규칙, 내 메뉴 통 안내용)
+    svc --> router : {공통 3줄, 메뉴마다 번호·요청 버전·현재 버전·보관 문구 또는 "확인 안 됨"·출처·발행일·확인 날짜, 내용 버전}
+    router --> client : 200 OK 보관 방법 [UFR-RCP-050]
+  end
+  deactivate svc
+end
+deactivate router
+
+note over client, s3
+  내 메뉴 통은 레시피 번호가 없어 refs에 넣지 않음 → 화면이 "보관 방법 확인 안 됨" + 공통 3줄로 보임 (04 4장)
+  날짜 숫자로 경고하지 않고 체크를 막지 않음 (UFR-RCP-050)
+end note
+
+@enduml

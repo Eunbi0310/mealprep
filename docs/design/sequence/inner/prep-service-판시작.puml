@@ -1,0 +1,238 @@
+@startuml prep-service-판시작
+!theme mono
+
+title prep-service - 판 시작 (P06 첫 가입+판 시작 · 가입한 사람 판 시작 · 1통 지름길 · 다음 판 시작)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-PREP-020·100·120·430 (360 이어짐), 외부 시퀀스 01 2장·02 5장·7장·09 5장·08 참여 note,
+'       api-path-list.md 1장 결정 3·5, 4장 P06, logical-architecture.md F1·F5, T2·T6·T7·T15, SC1·SC3·SC8
+' 구조: Clean Architecture. Router → UseCase → 엔티티 / Repository(약속, 구현은 gateway의 SqlAlchemy 저장소)
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+' 2026-12-11 클래스 설계 통합 검증(3단계)으로 고침: 챌린지 묶기는 StartPlanUseCase가 사건 PlanStarted를 보내고
+'   InProcessEventDispatcher가 같은 트랜잭션에서 LinkChallengePlanUseCase로 넘김 (T15, plan → challenge import 0개)
+
+participant "PlanRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "StartPlanUseCase" as uc
+participant "ConfigProvider" as cfg
+participant "IdempotencyRepository" as idem
+participant "MemberRepository" as memberRepo
+participant "Member" as member
+participant "PlanRepository" as planRepo
+participant "NextScheduleRepository" as schRepo
+participant "NextSchedule\n(다음 판 일정, 2조 정의)" as sch
+participant "Plan" as plan
+participant "ReminderReservationRepository" as notiRepo
+participant "EventDispatcher\n(InProcessEventDispatcher,\n같은 트랜잭션)" as disp
+participant "LinkChallengePlanUseCase\n(challenge 칸, v1.1)" as link
+participant "ChallengeParticipationRepository\n(challenge 칸, v1.1)" as chal
+database "Parameter Store(E)" as param
+database "RDS PostgreSQL(E)" as db
+
+note over router, uc
+  같은 경로·같은 본문 하나로 네 경우를 받음 (결정 3)
+  - 첫 가입+판 시작: 동의 {만 14세 확인, 처리방침 판 번호}가 함께 옴 (외부 01 2장)
+  - 가입한 사람 판 시작: 동의 없음 (외부 02 5장)
+  - 1통 지름길(v1.1): 먹을 날 [오늘], 통 1, 지름길 "예" (외부 02 7장)
+  - 다음 판 시작: 지난 판 번호를 받지 않고 서버가 본인 마지막 끝난 판을 찾음 (외부 09 5장)
+end note
+
+== 1. 요청 받기·형식 검사 ==
+-> router : POST /api/prep/plans (Idempotency-Key)\n{먹을 날 목록, 확정 통 수, 안내 통 수, 안내 규칙 번호,\n동의(첫 가입 때만), 1통 지름길(v1.1)} [UFR-PREP-100]
+activate router
+router -> router : 토큰 검증 의존성: 진입점이 검증한 사용자 번호(sub) 꺼내기\n(없으면 401, 경로·본문의 사용자 번호는 받지 않음, SC1) [UFR-PREP-020]
+router -> router : 본문 형식 검사 (Pydantic: 날짜 형식, 정수, 멱등 키 머리글 있음) [UFR-PREP-100]
+alt 형식이 틀림 (2.5통, 날짜 아님, 멱등 키 없음)
+  <-- router : 400 {범위 안내} (FastAPI 기본 422를 400으로 바꿔 돌려줌, R10) [UFR-PREP-100]
+end
+router -> uc : 판 시작 실행 (sub, 멱등 키, 판 시작 명령) [UFR-PREP-100]
+activate uc
+
+== 2. 규칙 값 읽기 (메모리 사본 5분) ==
+uc -> cfg : 범위 값·출시 번호·규칙 버전·기본 일수(7일) 요청 [UFR-PREP-100]
+activate cfg
+opt 메모리 사본이 5분 지남 (T7)
+  cfg -> param : 규칙 숫자·출시 번호 읽기
+  alt 읽기 실패
+    param --> cfg : 오류 (마지막 읽은 값으로 계속)
+  else 읽기 성공
+    param --> cfg : 설정 값
+  end
+end
+cfg --> uc : 범위 값 {먹을 날 1 ~ 14, 통 수 1 ~ 28}, 출시 번호, 규칙 버전, 기본 일수
+deactivate cfg
+
+uc -> uc : 범위 검사 (SC8) [UFR-PREP-100]
+note right of uc
+  - 먹을 날 1 ~ 14일, 날짜 겹침 없음
+  - 확정 통 수·안내 통 수 1 ~ 28 정수
+  - 안내 규칙 번호 1 ~ 5
+  - 1통 지름길이면 먹을 날 [오늘(한국 날짜)] 하나, 확정 통 수 1 [UFR-PREP-120]
+  화면 파일의 첫 판 기본값이 낡았어도 여기서 걸림 (결정 4)
+end note
+alt 범위 밖 (화면 검사를 거치지 않은 요청)
+  uc --> router : 범위 밖 오류
+  <-- router : 400 {범위 안내} [UFR-PREP-100]
+end
+
+== 3. 한 트랜잭션: 멱등 키 확인 → 회원 → 판 ==
+group 한 트랜잭션 (UseCase가 저장소 세션 하나를 열고 닫음, T6)
+  uc -> idem : 멱등 키 찾기 (sub + 멱등 키) [UFR-PREP-100]
+  activate idem
+  idem -> db : 이 사용자의 같은 멱등 키 기록 읽기
+  db --> idem : 기록 또는 없음
+  idem --> uc : 저장해 둔 응답 또는 없음
+  deactivate idem
+  alt 이미 받은 멱등 키 (끊김 뒤 다시 누름)
+    uc --> router : 저장해 둔 결과 {판 번호} (새로 만들지 않음)
+    <-- router : 200 OK {이미 만든 판 번호} [UFR-PREP-100]
+  end
+
+  uc -> memberRepo : sub로 회원 찾기 (같은 회원의 판 시작이 동시에 오면 차례로 처리되게 잠가 읽기) [UFR-PREP-020]
+  activate memberRepo
+  memberRepo -> db : 고유 번호(sub)가 같은 회원 줄 잠가 읽기
+  db --> memberRepo : 회원 또는 없음
+  memberRepo --> uc : 회원 또는 없음
+  deactivate memberRepo
+
+  alt 처음 보는 sub (첫 가입)
+    alt 동의 값 없음 또는 만 14세 확인 안 됨 (SC3)
+      uc -> uc : 트랜잭션 되돌림
+      uc --> router : 사용자 만들기 거절
+      <-- router : 400 {동의 필요} (화면은 가입 안내 창을 다시 보여 줌) [UFR-PREP-020]
+    end
+    uc -> member : 회원 만들기 (sub, 동의 기록 {만 14세 확인, 처리방침 판 번호, 동의한 때})\n이름·이메일·전화번호 칸 없음 (SC2) [UFR-PREP-020]
+    activate member
+    member --> uc : 새 회원 ("회원 가입됨")
+    deactivate member
+    uc -> memberRepo : 새 회원 넣기 [UFR-PREP-020]
+    activate memberRepo
+    memberRepo -> db : 회원 줄 넣기 (sub 고유, 동의 기록 함께)
+    db --> memberRepo : 완료
+    memberRepo --> uc : 회원 번호
+    deactivate memberRepo
+  else 이미 가입한 회원
+    note right of uc : 본문에 동의 값이 와도 다시 쓰지 않음 (처음 동의 기록 유지) [UFR-PREP-020]
+  end
+
+  uc -> planRepo : 이 회원의 진행 중 판 찾기 (판 끝 전인 판) [UFR-PREP-100]
+  activate planRepo
+  planRepo -> db : 본인 판 가운데 상태가 "통 기록 전"·"진행 중"인 판 읽기
+  db --> planRepo : 판 또는 없음
+  planRepo --> uc : 진행 중 판 또는 없음
+  deactivate planRepo
+  alt 진행 중 판 있음 (다른 기기에서 먼저 시작, 이전 판이 아직 진행 중)
+    uc -> uc : 트랜잭션 되돌림 (회원을 막 만들었어도 함께 되돌림)
+    uc --> router : 진행 중 판 있음 {진행 중 판 번호}
+    <-- router : 409 Conflict {진행 중 판 번호} (화면 "진행 중인 판이 있어요") [UFR-PREP-100] [UFR-PREP-120] [UFR-PREP-430]
+  end
+
+  uc -> planRepo : 본인 마지막 끝난 판 찾기 [UFR-PREP-430]
+  activate planRepo
+  planRepo -> db : 본인 판 가운데 "판 끝남"인 판을 끝난 날 최근 순으로 하나 읽기
+  db --> planRepo : 지난 판 또는 없음
+  planRepo --> uc : 지난 판 또는 없음
+  deactivate planRepo
+
+  opt 지난 판 있음 (다음 판 시작)
+    uc -> schRepo : 지난 판의 다음 판 일정 읽기 (처음 정한 일수·예정일) [UFR-PREP-430]
+    activate schRepo
+    schRepo -> db : 지난 판 번호로 다음 판 일정 한 줄 읽기
+    db --> schRepo : 일정 또는 없음
+    schRepo --> uc : 다음 판 일정 또는 없음
+    deactivate schRepo
+    uc -> sch : 이어 하기 판정 (새 판 시작 날, 지난 판 마친 날, 기본 일수) [UFR-PREP-430]
+    activate sch
+    note right of sch
+      처음 정한 일수로 판정 (NFR-C8). 미룬 일수로 판정하지 않음
+      마친 날 0일째 ~ 처음 일수째 23:59 안이면 이어 감 (2조 다음판일정정하기와 같은 규칙)
+      일정이 없으면(예정일을 끝내 못 보냄) 기본 7일로 셈
+    end note
+    sch --> uc : 이어 하기 여부 (이어 감 / 쉬었다 옴)
+    deactivate sch
+  end
+
+  uc -> plan : 판 시작 (회원 번호, 먹을 날 목록, 확정·안내 통 수, 안내 규칙 번호,\n그대로/고침 = 확정과 안내가 같은지, 출시 번호, 규칙 버전,\n지난 판 번호·이어 하기 여부) [UFR-PREP-100]
+  activate plan
+  plan -> plan : 상태 "통 기록 전"으로 만들기 ("판 시작됨") [UFR-PREP-100]
+  opt 1통 지름길 "예" (v1.1)
+    plan -> plan : 만든 통 1개 "안 정함" 붙이기 (통 번호 1, 먹을 날 순서 1)\n통 수 = 통 목록 개수 = 1, 상태 "진행 중" ("만든 통 기록됨") [UFR-PREP-120]
+    note right of plan : 기본 흐름(P06 → P09)으로 만든 1통 판과 같은 기록이 남음 [UFR-PREP-120]
+  end
+  plan --> uc : 새 판
+  deactivate plan
+
+  uc -> planRepo : 새 판 넣기 [UFR-PREP-100]
+  activate planRepo
+  planRepo -> db : 판 줄 넣기 (먹을 날 목록, 통 수 칸, 규칙 번호, 출시 번호·규칙 버전, 이어 하기 여부)\n+ 지름길이면 통 1줄 함께 넣기
+  db --> planRepo : 판 번호 (지름길이면 통 번호)
+  planRepo --> uc : 판 번호
+  deactivate planRepo
+
+  opt 지난 판 있음 (다음 판 시작)
+    uc -> notiRepo : 지난 판의 예정일 알림·3일 쉼 알림 예약 취소 [UFR-PREP-430]
+    activate notiRepo
+    notiRepo -> db : 지난 판에 걸린 보내지 않은 알림 예약을 "취소됨"으로 바꾸기
+    db --> notiRepo : 취소한 개수
+    notiRepo --> uc : 완료
+    deactivate notiRepo
+  end
+
+  uc -> disp : dispatch(PlanStarted {판 번호, 회원 번호, 시작 시각}) (사건 "판 시작됨", T15) [UFR-PREP-360]
+  activate disp
+  opt v1.1: 받는 쪽 등록됨 (wiring.register_event_handlers)
+    disp -> link : execute(PlanStarted): 참가 중인데 아직 판이 없는 참가에 이 판 묶기 [UFR-PREP-360]
+    activate link
+    link -> chal : 이 회원의 판 없는 진행 중 참가 찾기 (find_unlinked_active)
+    activate chal
+    chal -> db : 회원 번호로 진행 중이고 판 번호가 빈 챌린지 참가 읽기
+    db --> chal : 참가 목록 (없으면 비어 있음)
+    chal --> link : 참가 목록
+    deactivate chal
+    opt 묶을 참가 있음 (참여 중인 반 챌린지)
+      link -> chal : 참가에 판 번호 붙여 저장 (save)
+      activate chal
+      chal -> db : 참가 한 줄의 판 번호 채우기
+      db --> chal : 완료
+      chal --> link : 완료
+      deactivate chal
+    end
+    link --> disp : 묶은 참가 수
+    deactivate link
+  end
+  disp --> uc : 완료 (받는 쪽 예외는 그대로 → 판 시작도 함께 되돌림)
+  deactivate disp
+
+  uc -> idem : 멱등 키와 응답 요약 넣기 {201, 판 번호, 회원 새로 만듦 여부, 통 번호} [UFR-PREP-100]
+  activate idem
+  idem -> db : 멱등 키 줄 넣기 (sub + 멱등 키, ON CONFLICT DO NOTHING RETURNING)
+  alt 같은 키가 동시에 먼저 들어감 (고유 제약 걸림)
+    db --> idem : 넣은 줄 없음 (예외 없음)
+    idem --> uc : 이미 있음
+    uc -> uc : 트랜잭션 되돌림 → 새 트랜잭션에서 먼저 들어간 응답 다시 읽기
+    uc --> router : 저장해 둔 결과 {판 번호}
+    <-- router : 200 OK {이미 만든 판 번호} [UFR-PREP-100]
+  else 처음 넣음
+    db --> idem : 완료
+    idem --> uc : 완료
+  end
+  deactivate idem
+  uc -> uc : 트랜잭션 확정 (커밋)
+end
+
+alt 저장소 오류·시간 초과
+  uc -> uc : 트랜잭션 되돌림 (반쯤 만든 회원·판 없음)
+  uc --> router : 저장 실패
+  <-- router : 500 (화면은 같은 멱등 키로 다시 보냄) [UFR-PREP-100]
+else 판 시작됨
+  uc --> router : 판 시작 결과 {판 번호, 회원 새로 만듦 여부, (지름길) 통 번호, (다음 판) 지난 판 번호·시작 날}
+  deactivate uc
+  <-- router : 201 Created {판 번호, 회원 새로 만듦 여부, 통 번호(지름길), 지난 판 번호·시작 날} [UFR-PREP-020] [UFR-PREP-120] [UFR-PREP-430]
+end
+deactivate router
+
+note over uc, db
+  카카오·Cognito는 이 경로에서 부르지 않음 (가입은 토큰의 sub만 씀, P1)
+  recipe-service도 부르지 않음 (P2). 레시피는 P08·P09에서 화면이 넘긴 값을 복사
+end note
+
+@enduml

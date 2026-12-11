@@ -1,0 +1,311 @@
+@startuml prep-service-erd
+!theme mono
+
+title prep-service - Entity Relationship Diagram (PostgreSQL, 스키마 prep, 표 21개)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 4 데이터 설계 (prep-service 담당)
+' 근거: docs/design/class/prep-service.puml {X}Row 21개, docs/design/database/prep-service-schema.md (DDL)
+' 외래 키는 prep-service 안에서만. recipe-service 저장소 참조 0개 (recipe_id는 값 복사)
+' 표기: <b>굵게</b> = 기본 키, <i>기울임</i> = 외래 키, <u>밑줄</u> = 고유. 선 = 외래 키 (서비스 안)
+
+!define TABLE(name,desc) class name as "desc" << (T,#FFAAAA) >>
+!define PK(x) <b>x</b>
+!define FK(x) <i>x</i>
+!define UNIQUE(x) <u>x</u>
+
+hide methods
+hide stereotypes
+
+package "member 칸" {
+  TABLE(members, "members\n(회원 / MemberRow)") {
+    PK(member_id: BIGINT IDENTITY)
+    --
+    UNIQUE(sub: VARCHAR(64)) NOT NULL
+    over14_confirmed: BOOLEAN NOT NULL (참만)
+    privacy_policy_version: VARCHAR(20) NOT NULL
+    agreed_at: TIMESTAMPTZ NOT NULL
+    notification_status: VARCHAR(16) NOT NULL
+    device_token: VARCHAR(4096) (ACCEPTED일 때만)
+    notification_answered_at: TIMESTAMPTZ
+    notification_asked: BOOLEAN NOT NULL
+    created_at: TIMESTAMPTZ NOT NULL
+  }
+
+  TABLE(pending_cleanups, "pending_cleanups\n(탈퇴 뒷정리 대기 / PendingCleanupRow)") {
+    PK(cleanup_id: BIGINT IDENTITY)
+    --
+    UNIQUE(sub: VARCHAR(64)) NOT NULL
+    created_at: TIMESTAMPTZ NOT NULL
+    attempt_count: INTEGER NOT NULL
+    last_tried_at: TIMESTAMPTZ
+  }
+}
+
+package "shared · worker" {
+  TABLE(idempotency_records, "idempotency_records\n(멱등 키 / IdempotencyRow)") {
+    PK(owner_sub: VARCHAR(64))
+    PK(idempotency_key: VARCHAR(64))
+    --
+    operation: VARCHAR(40) NOT NULL
+    status_code: SMALLINT NOT NULL (200, 201)
+    response_summary: JSONB NOT NULL
+    created_at: TIMESTAMPTZ NOT NULL (색인)
+  }
+
+  TABLE(job_records, "job_records\n(작업 잠금·기록 / JobRecordRow)") {
+    PK(job_name: VARCHAR(16))
+    --
+    locked_at: TIMESTAMPTZ (임대 잠금)
+    last_success_date: DATE
+    last_success_at: TIMESTAMPTZ
+    last_failed_steps: VARCHAR(40)[] NOT NULL
+    last_counts: JSONB NOT NULL
+  }
+}
+
+package "plan 칸" {
+  TABLE(plans, "plans\n(판 / PlanRow)") {
+    PK(plan_id: BIGINT IDENTITY)
+    --
+    FK(member_id: BIGINT) NOT NULL
+    status: VARCHAR(16) NOT NULL
+    meal_dates: DATE[] NOT NULL (1 ~ 14개)
+    confirmed_container_count: SMALLINT NOT NULL
+    last_container_id: INTEGER NOT NULL
+    suggested_container_count: SMALLINT NOT NULL
+    kept_suggestion: BOOLEAN NOT NULL
+    guide_rule_no: SMALLINT NOT NULL
+    release_no: VARCHAR(20) NOT NULL
+    rule_version: VARCHAR(20) NOT NULL
+    FK(previous_plan_id: BIGINT)
+    continuation: VARCHAR(24) NOT NULL
+    sauce_method: VARCHAR(8)
+    evening_enabled: BOOLEAN NOT NULL
+    evening_time: TIME
+    evening_asked: BOOLEAN NOT NULL
+    started_at: TIMESTAMPTZ NOT NULL
+    ended_at: TIMESTAMPTZ
+    --
+    UNIQUE(plan_id + member_id)
+    고유(부분): member_id WHERE 기록 전·진행 중
+  }
+
+  TABLE(containers, "containers\n(통 / ContainerRow)") {
+    PK(FK(plan_id: BIGINT))
+    PK(container_id: INTEGER)
+    --
+    meal_day_order: SMALLINT NOT NULL
+    status: VARCHAR(20) NOT NULL
+    menu_kind: VARCHAR(8)
+    recipe_id: VARCHAR(40)
+    recipe_version: INTEGER
+    menu_name: VARCHAR(40)
+    FK(my_menu_id: BIGINT)
+  }
+
+  TABLE(container_status_histories, "container_status_histories\n(통 상태 이력 / ContainerStatusHistoryRow)") {
+    PK(history_id: BIGINT IDENTITY)
+    --
+    FK(plan_id: BIGINT) NOT NULL
+    container_id: INTEGER NOT NULL (값만)
+    before_status: VARCHAR(20) NOT NULL
+    after_status: VARCHAR(20) NOT NULL
+    method: VARCHAR(20) NOT NULL
+    swapped: BOOLEAN NOT NULL
+    opened_guide_id: VARCHAR(40)
+    pressed_at: TIMESTAMPTZ NOT NULL
+    received_at: TIMESTAMPTZ NOT NULL
+    elapsed_seconds: INTEGER
+  }
+
+  TABLE(container_count_changes, "container_count_changes\n(통 수 고친 이력 / ContainerCountChangeRow)") {
+    PK(change_id: BIGINT IDENTITY)
+    --
+    FK(plan_id: BIGINT) NOT NULL
+    before_count: SMALLINT NOT NULL
+    after_count: SMALLINT NOT NULL
+    changed_at: TIMESTAMPTZ NOT NULL
+  }
+
+  TABLE(my_menus, "my_menus\n(내 메뉴 / MyMenuRow)") {
+    PK(my_menu_id: BIGINT IDENTITY)
+    --
+    FK(plan_id: BIGINT) NOT NULL
+    name: VARCHAR(20) NOT NULL
+    storage_info: VARCHAR(16) NOT NULL
+  }
+
+  TABLE(plan_recipes, "plan_recipes\n(판 레시피 / PlanRecipeRow)") {
+    PK(FK(plan_id: BIGINT))
+    PK(recipe_id: VARCHAR(40))
+    --
+    recipe_version: INTEGER NOT NULL
+    name: VARCHAR(40) NOT NULL
+  }
+
+  TABLE(plan_results, "plan_results\n(판 결과 / PlanResultRow)") {
+    PK(FK(plan_id: BIGINT))
+    --
+    FK(member_id: BIGINT) NOT NULL
+    ended_date: DATE NOT NULL
+    no_container_record: BOOLEAN NOT NULL
+    all_checked_in_time: BOOLEAN NOT NULL
+    includes_fill: BOOLEAN NOT NULL
+    confirmed_numbers: JSONB NOT NULL (확정 값)
+    latest_numbers: JSONB NOT NULL (최신 값)
+    first_viewed_at: TIMESTAMPTZ
+  }
+
+  TABLE(next_schedules, "next_schedules\n(다음 판 일정 / NextScheduleRow)") {
+    PK(FK(plan_id: BIGINT))
+    --
+    FK(member_id: BIGINT) NOT NULL
+    ended_date: DATE NOT NULL
+    first_days: SMALLINT
+    current_days: SMALLINT
+    scheduled_date: DATE
+    postpone_count: SMALLINT NOT NULL
+    next_started: BOOLEAN NOT NULL
+  }
+
+  TABLE(reflections, "reflections\n(판 돌아보기 / ReflectionRow)") {
+    PK(FK(plan_id: BIGINT))
+    --
+    portion_answer: VARCHAR(16)
+    answered_at: TIMESTAMPTZ NOT NULL
+  }
+
+  TABLE(container_reflections, "container_reflections\n(통별 까닭 / ContainerReflectionRow)") {
+    PK(FK(plan_id: BIGINT))
+    PK(FK(container_id: INTEGER))
+    --
+    answer: VARCHAR(16) NOT NULL
+  }
+
+  TABLE(personal_standards, "personal_standards\n(나만의 기준 / PersonalStandardRow)") {
+    PK(FK(member_id: BIGINT))
+    PK(version: INTEGER)
+    --
+    next_container_count: SMALLINT NOT NULL
+    menu_pair: VARCHAR(40)[] NOT NULL (0 ~ 2개)
+    changed_reasons: VARCHAR(16)[] NOT NULL
+    rule_no: SMALLINT NOT NULL
+    UNIQUE(FK(base_plan_id: BIGINT)) NOT NULL
+    decided_at: TIMESTAMPTZ NOT NULL
+  }
+
+  TABLE(guide_views, "guide_views\n(안내 열람 기록 / GuideViewRow)") {
+    PK(guide_view_id: BIGINT IDENTITY)
+    --
+    FK(plan_id: BIGINT) NOT NULL
+    kind: VARCHAR(32) NOT NULL
+    recipe_id: VARCHAR(40)
+    recipe_version: INTEGER
+    guide_id: VARCHAR(40)
+    container_id: INTEGER (값만)
+    opened_at: TIMESTAMPTZ NOT NULL
+    --
+    고유(부분): plan_id WHERE 재료 단추 씀
+  }
+
+  TABLE(reminder_reservations, "reminder_reservations\n(알림 예약 / ReminderReservationRow)") {
+    PK(reservation_id: BIGINT IDENTITY)
+    --
+    FK(member_id: BIGINT) NOT NULL
+    FK(plan_id: BIGINT) NOT NULL
+    kind: VARCHAR(24) NOT NULL
+    send_date: DATE NOT NULL
+    status: VARCHAR(16) NOT NULL (RESERVED·CANCELLED·SENT, SENT = 차례 씀)
+    --
+    고유(부분): plan_id + kind + send_date WHERE 취소 아님
+  }
+
+  TABLE(notification_records, "notification_records\n(알림 기록 / NotificationRecordRow)") {
+    PK(record_id: BIGINT IDENTITY)
+    --
+    FK(member_id: BIGINT) NOT NULL
+    notice_date: DATE NOT NULL
+    kind: VARCHAR(24) NOT NULL
+    FK(reservation_id: BIGINT)
+    status: VARCHAR(16) NOT NULL
+    created_at: TIMESTAMPTZ NOT NULL
+    finished_at: TIMESTAMPTZ
+    --
+    UNIQUE(member_id + notice_date)
+    고유(부분): reservation_id WHERE 값 있음
+  }
+}
+
+package "challenge 칸 (v1.1)" {
+  TABLE(challenges, "challenges\n(반 챌린지 / ChallengeRow)") {
+    PK(challenge_id: BIGINT IDENTITY)
+    --
+    name: VARCHAR(40) NOT NULL
+    UNIQUE(invite_code: VARCHAR(10)) NOT NULL
+    start_date: DATE NOT NULL
+    end_date: DATE NOT NULL
+    days: SMALLINT NOT NULL
+  }
+
+  TABLE(challenge_participations, "challenge_participations\n(챌린지 참가 / ChallengeParticipationRow)") {
+    PK(participation_id: BIGINT IDENTITY)
+    --
+    FK(challenge_id: BIGINT) NOT NULL
+    FK(member_id: BIGINT) NOT NULL
+    status: VARCHAR(8) NOT NULL
+    FK(plan_id: BIGINT)
+    completed: BOOLEAN
+    joined_at: TIMESTAMPTZ NOT NULL
+    quit_at: TIMESTAMPTZ
+    --
+    UNIQUE(member_id + challenge_id)
+    고유(부분): plan_id WHERE 값 있음
+  }
+
+  TABLE(challenge_period_ends, "challenge_period_ends\n(챌린지 기간 끝남 / ChallengePeriodEndRow)") {
+    PK(FK(participation_id: BIGINT))
+    --
+    outcome: VARCHAR(24) NOT NULL
+    ended_on: DATE NOT NULL
+  }
+}
+
+' ---------------------------------------------------------------- 관계 (외래 키, 지우기 규칙)
+members ||--o{ plans : "member_id\n(CASCADE)"
+plans |o--o{ plans : "previous_plan_id\n(지난 판)"
+plans ||--o{ containers : "plan_id (CASCADE)"
+plans ||--o{ container_status_histories : "plan_id (CASCADE)"
+plans ||--o{ container_count_changes : "plan_id (CASCADE)"
+plans ||--o{ my_menus : "plan_id (CASCADE)"
+plans ||--o{ plan_recipes : "plan_id (CASCADE)"
+my_menus |o--o{ containers : "plan_id + my_menu_id"
+plans ||--o| plan_results : "plan_id + member_id (CASCADE)"
+plans ||--o| next_schedules : "plan_id + member_id (CASCADE)"
+plans ||--o| reflections : "plan_id (CASCADE)"
+reflections ||--o{ container_reflections : "plan_id (CASCADE)"
+containers ||--o| container_reflections : "plan_id + container_id"
+members ||--o{ personal_standards : "member_id (CASCADE)"
+plans ||--o| personal_standards : "base_plan_id + member_id"
+plans ||--o{ guide_views : "plan_id (CASCADE)"
+plans ||--o{ reminder_reservations : "plan_id + member_id (CASCADE)"
+members ||--o{ notification_records : "member_id (CASCADE)"
+reminder_reservations |o--o| notification_records : "reservation_id"
+challenges ||--o{ challenge_participations : "challenge_id (RESTRICT)"
+members ||--o{ challenge_participations : "member_id (CASCADE)"
+plans |o--o| challenge_participations : "plan_id + member_id"
+challenge_participations ||--o| challenge_period_ends : "participation_id (CASCADE)"
+
+note as N_FREE
+  외래 키 없는 표 (까닭)
+  - idempotency_records: Cognito sub로 묶음 (가입 전 첫 판 시작에도 씀). 탈퇴 때 sub로 지움
+    30일(가정) 지난 줄은 prep-worker 아침 작업 5단계가 지움
+  - pending_cleanups: 회원 줄을 지운 뒤 남는 표. sub만 둠
+  - job_records: 작업 2줄 (MORNING, EVENING). 개인정보 없음
+end note
+
+note as N_DELETE
+  탈퇴 = DELETE members 1줄 → CASCADE로 판·통·이력·결과·기준·열람·예약·알림·참가 모두 지움
+  + DELETE idempotency_records (sub) + INSERT pending_cleanups (sub), 한 트랜잭션
+  챌린지(반) 줄은 개인 기록이 아니라 남김
+end note
+@enduml

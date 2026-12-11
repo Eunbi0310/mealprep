@@ -1,0 +1,139 @@
+@startuml 08-완주챌린지참여하기
+!theme mono
+
+title 08. 기본 완주 챌린지 참여하기 - 외부 시퀀스 (E08, v1.1, UFR-PREP-360 ~ 390)
+
+' 근거: docs/plan/design/userstory.md E08, docs/design/logical-architecture.md F8·T2·T6·T9·T15,
+'       docs/plan/think/es/08-완주챌린지참여하기.puml, docs/plan/design/uiux/uiux.md 24 반 챌린지
+' 표기: -> 동기 요청, --> 동기 응답, ->> 비동기 요청, -->> 비동기 응답. 서비스 안 처리는 그리지 않음
+' 챌린지는 prep-service 안 challenge 칸 (v1.1). 밀프렙 기록 칸 → 챌린지 칸은 같은 서비스 안 사건 이름 호출(T15)이라
+'   따로 선을 긋지 않고 note로만 적음
+' 가정: 반은 초대 번호로 묶음 (UFR-PREP-360 점수 가정). 묶는 방법·챌린지 여는 사람은 [사용자 팀 결정 필요],
+'   v1.1 첫 묶음 전(11주차 전)에 확정. 정해지면 1장 경로만 바뀜 (api-path-list.md 결정 9)
+' 후원·보상 0개. API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리)
+
+actor "사용자" as user
+participant "mealprep-web\n(PWA, 기기 저장소)" as web
+participant "API Gateway" as gw
+participant "Amazon Cognito" as cognito
+participant "prep-service" as prep
+participant "스케줄러\n(EventBridge Scheduler)" as sched
+participant "prep-worker" as worker
+database "밀프렙 저장소\n(RDS PostgreSQL)" as db
+
+== 1. 반 챌린지 안내 보기 ==
+user -> web : 반 안내의 초대 번호로 24 반 챌린지 열기 [UFR-PREP-360]
+web -> gw : GET /api/prep/challenge-invites/{inviteCode}\n초대 번호로 챌린지 안내 조회 (토큰) [UFR-PREP-360]
+activate gw
+opt 받아 둔 토큰 서명 키가 없음
+  gw -> cognito : 토큰 서명 키 받기 (캐시 우선) [UFR-PREP-360]
+  cognito --> gw : 서명 키
+end
+gw -> prep : 챌린지 안내 조회 전달 (사용자 번호) [UFR-PREP-360]
+activate prep
+prep -> db : 챌린지·기간·참여 여부 읽기, 반 진행 숫자 계산용 합계 읽기 [UFR-PREP-370]
+db --> prep : 챌린지, 참여자 수, 체크 중인 사람 수
+alt 챌린지를 찾음
+  prep --> gw : 200 챌린지 번호, "우리 반 7일 완주 챌린지", 기간,\n반 진행 숫자 (참여자 5명 미만이면 뺌) [UFR-PREP-370]
+  gw --> web : 200 챌린지 안내 [UFR-PREP-360]
+  web --> user : 24 안내 + "우리 반 12명 중 8명 체크 중" (이름·순위 없음) + "참여" [UFR-PREP-370]
+else 반 소속을 확인하지 못함 (없는 초대 번호)
+  prep --> gw : 404 챌린지 없음 [UFR-PREP-360]
+  gw --> web : 404 [UFR-PREP-360]
+  web --> user : "반 안내를 다시 확인해 주세요" [UFR-PREP-360]
+end
+deactivate prep
+deactivate gw
+
+== 2. 참여 ==
+user -> web : "참여" 누름 [UFR-PREP-360]
+web -> gw : POST /api/prep/challenges/{challengeId}/participants (Idempotency-Key)\n챌린지 참여 [UFR-PREP-360]
+gw -> prep : 챌린지 참여 전달 [UFR-PREP-360]
+prep -> db : 참여 넣기 (사용자·챌린지 고유), 진행 중 판 여부 읽기 [UFR-PREP-360]
+db --> prep : 참여됨, 진행 중 판 여부
+alt 진행 중인 판이 없음
+  prep --> gw : 201 챌린지 참여됨 (다음에 시작하는 판부터 셈) [UFR-PREP-360]
+  gw --> web : 201 [UFR-PREP-360]
+  web --> user : 02 먹을 날 고르기로 이동 (판 시작은 02 흐름과 같은 호출) [UFR-PREP-360]
+else 진행 중인 판이 있음
+  prep --> gw : 201 챌린지 참여됨 (지금 판은 세지 않음) [UFR-PREP-360]
+  gw --> web : 201 [UFR-PREP-360]
+  web --> user : "챌린지는 다음에 시작하는 판부터 세요" 띠 → 10 오늘 [UFR-PREP-360]
+else 연결 끊김 또는 5xx
+  web --> user : 참여되지 않음, 다시 누르기 (같은 멱등 키) [UFR-PREP-360]
+end
+note over prep, db
+  참여 뒤 처음 시작한 판이 챌린지 판이 됨.
+  02 판 시작 요청 때 prep-service가 같은 트랜잭션에서 챌린지 판으로 묶음 (T15)
+end note
+
+== 3. 반 진행 숫자 (10 오늘 화면, 체크할 때마다) ==
+user -> web : 오늘 화면 열기 또는 끼니 체크 뒤 [UFR-PREP-370]
+web -> gw : GET /api/prep/challenges/{challengeId}/progress\n반 진행 숫자 조회 (GET /api/prep/today 와 따로, 챌린지 번호는 참여 응답·오늘 화면 값) [UFR-PREP-370]
+gw -> prep : 반 진행 숫자 조회 전달 [UFR-PREP-370]
+prep -> db : 내 판 숫자, 반 참여자 수·오늘 체크한 사람 수 읽기 (읽을 때 계산) [UFR-PREP-370]
+db --> prep : 합친 숫자
+alt 참여자 5명 이상
+  prep --> gw : 200 내 판 숫자 + 반 숫자 [UFR-PREP-370]
+  gw --> web : 200 [UFR-PREP-370]
+  web --> user : "이번 판 5통 중 3통 먹음 · 우리 반 12명 중 8명 체크 중" (내 판 먼저) [UFR-PREP-370]
+else 참여자 5명 미만
+  prep --> gw : 200 내 판 숫자만 (반 숫자 없음) [UFR-PREP-370]
+  gw --> web : 200 [UFR-PREP-370]
+  web --> user : 내 판 숫자만 보임 [UFR-PREP-370]
+else 반 숫자를 못 불러옴 (끊김·5xx)
+  web --> user : 반 숫자 줄만 숨김, 끼니 체크는 그대로 됨 [UFR-PREP-370]
+end
+
+== 4. 완주 판정 (챌린지 판 끝) ==
+note over prep, worker
+  판 끝 판정은 07 흐름과 같음 (prep-worker 08:00 또는 앱 열 때).
+  "판 결과 기록됨"·"판 결과 고쳐짐"을 챌린지 칸이 같은 트랜잭션에서 받아
+  빈칸 0개면 완주로 남김 (T15). 먹음까지 요구하지 않고 상해서 버림도 완주 [UFR-PREP-380]
+end note
+user -> web : 17 판 결과 열기 (챌린지 판) [UFR-PREP-380]
+web -> gw : GET /api/prep/plans/{planId}/result\n판 결과 조회 [UFR-PREP-380]
+gw -> prep : 판 결과 조회 전달 [UFR-PREP-380]
+prep -> db : 판 결과·챌린지 완주 여부 읽기 (최신 값 기준) [UFR-PREP-380]
+db --> prep : 판 결과, 완주 여부
+prep --> gw : 200 판 결과 + 챌린지 완주 여부 [UFR-PREP-380]
+gw --> web : 200 [UFR-PREP-380]
+alt 빈칸 0개
+  web --> user : 카드 위 "챌린지 완주" 표시 (보상 없음) [UFR-PREP-380]
+else 빈칸이 남음
+  web --> user : 완주 아님, 탓하는 말 없이 다음 챌린지 안내 [UFR-PREP-380]
+end
+
+== 5. 기간 끝 (매일 08:00 KST) ==
+sched ->> worker : 아침 작업 실행 (08:00 KST) [UFR-PREP-390]
+activate worker
+worker -> db : 기간이 끝난 챌린지 찾기 (밀린 날 몰아 처리) [UFR-PREP-390]
+db --> worker : 대상 챌린지·참여 목록
+worker -> db : "챌린지 기간 끝남" 넣기 (참여마다 고유 키 1개),\n판 없는 참여는 완주 아님으로 남김. 판·통 기록은 건드리지 않음 [UFR-PREP-390]
+db --> worker : 넣음 / 이미 있음
+deactivate worker
+note right of worker
+  기간 끝 안내는 앱 안에서만 (알림 3종에 후원·광고 0건).
+  기간이 끝나도 먹을 날이 남은 판은 계속 쓰고 07 흐름에서 따로 끝남
+end note
+
+== 6. 그만두기 ==
+user -> web : "챌린지 그만두기" → 확인 한 번 [UFR-PREP-390]
+web -> gw : DELETE /api/prep/challenges/{challengeId}/participants/me\n챌린지 그만두기 [UFR-PREP-390]
+alt 토큰 유효
+  gw -> prep : 그만두기 전달 (사용자 번호) [UFR-PREP-390]
+  prep -> db : "챌린지 포기됨" 남기기 (판·통 기록 지우기 0건) [UFR-PREP-390]
+  db --> prep : 저장됨
+  prep --> gw : 200 포기됨 + 다음 챌린지 안내 (이번 판 먹은 끼니 먼저) [UFR-PREP-390]
+  gw --> web : 200 [UFR-PREP-390]
+  web --> user : 챌린지에서만 빠짐, 판은 그대로 + 다음 챌린지 안내 [UFR-PREP-390]
+else 401 토큰 만료
+  gw --> web : 401 [UFR-PREP-390]
+  web -> cognito : 토큰 새로 받기 (T16) [UFR-PREP-390]
+  cognito --> web : 새 토큰
+  web -> gw : 같은 요청 다시 보냄 [UFR-PREP-390]
+else 연결 끊김 또는 5xx
+  web --> user : 그만두지 않은 상태 그대로, 다시 누르기 [UFR-PREP-390]
+end
+
+@enduml

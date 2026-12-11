@@ -1,0 +1,85 @@
+@startuml recipe-service-레시피보관방법조회
+!theme mono
+
+title recipe-service - 레시피 상세와 보관 방법 조회 (R02)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-RCP-030, NFR-RCP-010·020·030, PRD 8.8 R1·R7
+'       api-path-list.md 5장 R02 / logical-architecture.md T3·T13 / 외부 시퀀스 03 3장
+' 구조: Layered. Router → Service → ContentRepository(메모리 Cache-Aside 5분) → S3. 저장소 없음, 쓰기 0건, 공개 GET
+' 보관 문구는 내용 파일의 확인된 문구를 한 글자도 바꾸지 않고 넘김. 문구를 만들거나 다듬는 처리 없음
+' "보관 방법이 보인 기록"(지표 9)은 화면이 prep-service P13 guide-views로 보냄 (이 서비스는 남기지 않음)
+
+actor "mealprep-web\n(API Gateway 경유)(E)" as client
+participant "RecipeRouter\n(recipes 라우터, 공개 GET)" as router
+participant "RecipeService" as svc
+participant "StorageTextRule\n(보관 문구 표시 규칙)" as rule
+participant "ContentRepository\n(메모리 Cache-Aside 5분)" as repo
+database "S3 내용 파일(E)" as s3
+
+client -> router : GET /api/recipes/{recipeId} [UFR-RCP-030]
+activate router
+router -> router : 경로 변수 형식 검사 (레시피 번호)
+alt 형식 오류
+  router --> client : 400
+else 형식 맞음
+  router -> svc : 레시피 상세 조회(레시피 번호) [UFR-RCP-030]
+  activate svc
+
+  == 1. 내용 읽기 (Cache-Aside, T13) ==
+  svc -> repo : 현재 내용 가져오기
+  activate repo
+  alt 캐시 적중 (5분 안)
+    repo --> svc : 메모리 사본
+  else 캐시 만료
+    repo -> s3 : 레시피 내용 파일 읽기 (T13)
+    alt 읽기 성공
+      s3 --> repo : 내용 파일
+      repo -> repo : 메모리 사본 바꾸기
+      repo --> svc : 새 사본
+    else S3 읽기 실패 (지난 사본 있음)
+      s3 --> repo : 오류 / 시간 초과
+      repo --> svc : 지난 사본 (마지막 내용으로 계속)
+    else S3 읽기 실패 (사본 없음)
+      s3 --> repo : 오류
+      repo --> svc : 내용 없음 오류
+    end
+  end
+  deactivate repo
+
+  alt 내용 없음 오류
+    svc --> router : 내용 없음
+    router --> client : 503 (화면은 그 칸만 "지금은 볼 수 없어요", NFR-RCP-020) [UFR-RCP-030]
+  else 내용 있음
+    == 2. 레시피 찾기와 보관 문구 고르기 ==
+    svc -> svc : 사본에서 레시피 번호로 찾기
+    alt 없는 레시피 번호
+      svc --> router : 없음
+      router --> client : 404 {레시피 없음}
+    else 레시피 있음
+      svc -> rule : 보관 문구 표시 여부 판단 (나눠 담기·냉장·냉동 문구마다) [UFR-RCP-030]
+      activate rule
+      rule -> rule : 문구마다 출처·자료 발행일·확인한 날짜 셋 다 있는지 확인 [UFR-RCP-030]
+      alt 셋 다 있음 (공식 자료로 확인된 문구)
+        rule --> svc : 문구 그대로 + 출처·발행일·확인 날짜 [UFR-RCP-030]
+      else 하나라도 빠짐, 또는 문구 없음 (확인 안 된 메뉴)
+        rule --> svc : "확인 안 됨" 표시값 (문구는 넘기지 않음) [UFR-RCP-030]
+      end
+      deactivate rule
+      note right of rule
+        CI가 빠진 칸 문구를 이미 막지만(NFR-RCP-010) 서비스에서 한 번 더 막음 (두 겹)
+        판정하는 말("아직 괜찮아요")·"며칠까지 안전" 단정은 내용 파일 단계(CI 금지어)에서 막음
+      end note
+      svc --> router : 상세 {번호, 버전, 이름, 협찬 여부, 나눠 담기·보관 문구 또는 "확인 안 됨", 출처, 발행일, 확인 날짜, 내용 버전}
+      router --> client : 200 OK 레시피 상세 [UFR-RCP-030]
+    end
+  end
+  deactivate svc
+end
+deactivate router
+
+note over client, s3
+  응답의 번호·버전·이름은 화면이 P08 PUT .../recipes로 판에 복사함 (03 6장). recipe-service는 prep-service를 부르지 않음
+end note
+
+@enduml

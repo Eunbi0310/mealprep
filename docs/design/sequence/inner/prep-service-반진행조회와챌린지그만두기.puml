@@ -1,0 +1,121 @@
+@startuml prep-service-반진행조회와챌린지그만두기
+!theme mono
+
+title prep-service - 반 진행 숫자 조회와 챌린지 그만두기 (P26, P27, v1.1)
+
+' 근거: sequence/outer/08 3·6장, api-path-list.md 3장(today와 나눈 까닭)·4장 P26·P27
+' 관련 UFR: PREP-370(반 진행 숫자, 5명 미만 숨김), 390(그만두기, 판·통 기록 지우기 0건)
+' 반 진행 숫자는 읽을 때 계산함 (따로 쌓는 숫자 표 없음). 그래서 끼니 체크(P11) 경로에 챌린지 쓰기가 없음
+
+' 2026-12-11 클래스 설계 통합 검증(3단계)으로 고침: 회원 번호는 sub로 받고
+'   MemberRepository.find_by_sub로 회원 번호를 찾음 (없으면 401 MEMBER_NOT_FOUND)
+
+participant "ChallengeRouter\n(prep 라우터,\n토큰 검증 의존성)" as router
+participant "GetChallengeProgressUseCase" as progUc
+participant "QuitChallengeUseCase" as quitUc
+participant "MemberRepository" as memberRepo
+participant "ChallengeParticipation\n(챌린지 참가)" as part
+participant "ChallengeProgressPolicy\n(5명 미만 숨김)" as progPol
+participant "ChallengeParticipationRepository" as partRepo
+participant "PlanRepository" as planRepo
+participant "ConfigProvider\n(메모리 5분)" as cfg
+database "RDS PostgreSQL(E)" as db
+
+== 1. 반 진행 숫자 (P26, 오늘 화면을 열 때·체크한 뒤, today와 따로) ==
+-> router : GET /api/prep/challenges/{challengeId}/progress [UFR-PREP-370]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼냄 (없으면 401)
+router -> progUc : 반 진행 숫자 조회(sub, 챌린지 번호, 오늘 KST)
+activate progUc
+progUc -> memberRepo : find_by_sub(sub): sub로 회원 찾기 (탈퇴 뒤 남은 토큰 막기)
+activate memberRepo
+memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+db --> memberRepo : 회원 또는 없음
+memberRepo --> progUc : Member(회원 번호) 또는 없음
+deactivate memberRepo
+alt 회원 없음 (탈퇴 뒤 남은 토큰)
+  progUc --> router : MemberNotFoundError
+  <-- router : 401 MEMBER_NOT_FOUND
+end
+progUc -> partRepo : 내 참가 읽기
+partRepo -> db : 회원 번호 + 챌린지 번호로 참가 한 줄 조회
+db --> partRepo : 참가 / 없음
+partRepo --> progUc : ChallengeParticipation / 없음
+alt 참가 없음 또는 포기함
+  progUc --> router : 404 참가 없음
+else 참여 중
+  progUc -> planRepo : 내 챌린지 판 숫자 읽기 (챌린지 판이 아직 없으면 지금 판)
+  planRepo -> db : 판 번호로 만든·먹은 통 수 세기
+  db --> planRepo : 내 판 숫자
+  planRepo --> progUc : 만든·먹은 통 수
+  progUc -> partRepo : 반 참여자 수·오늘 체크한 사람 수 세기
+  partRepo -> db : 챌린지 번호로 포기 안 한 참가 수 세기,\n그 참가자들의 챌린지 판 상태 이력에서 오늘 체크가 있는 사람 수 세기 (이름·순위 읽지 않음)
+  db --> partRepo : 참여자 수, 체크 중인 사람 수
+  partRepo --> progUc : 합계
+  progUc -> cfg : 반 숫자를 보일 최소 인원 읽기
+  cfg --> progUc : 5
+  progUc -> progPol : 반 숫자 보일지(참여자 수, 최소 인원)
+  progPol --> progUc : 보임 / 숨김
+  alt 참여자 5명 이상
+    progUc --> router : 내 판 숫자 + 반 숫자
+  else 참여자 5명 미만
+    progUc --> router : 내 판 숫자만 (반 숫자 칸 없음, NFR-S5)
+  end
+end
+deactivate progUc
+router --> : 200 OK {"이번 판 5통 중 3통 먹음", 반 참여자 수·체크 중인 사람 수(5명 이상만)} / 404\n[UFR-PREP-370]
+deactivate router
+note right of progUc
+  읽을 때 계산 (캐시 없음): 참여자 100 ~ 1,000명(가정)에서
+  챌린지 번호·날짜로 세는 읽기 1 ~ 2번이면 충분.
+  실패(5xx)는 화면이 반 숫자 줄만 숨김, 끼니 체크와 무관
+end note
+
+== 2. 챌린지 그만두기 (P27, DELETE라 멱등 키 없음) ==
+-> router : DELETE /api/prep/challenges/{challengeId}/participants/me [UFR-PREP-390]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼냄 (없으면 401)
+router -> quitUc : 챌린지 그만두기(sub, 챌린지 번호, 지금 시각)
+activate quitUc
+quitUc -> memberRepo : find_by_sub(sub): sub로 회원 찾기 (탈퇴 뒤 남은 토큰 막기)
+activate memberRepo
+memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+db --> memberRepo : 회원 또는 없음
+memberRepo --> quitUc : Member(회원 번호) 또는 없음
+deactivate memberRepo
+alt 회원 없음 (탈퇴 뒤 남은 토큰)
+  quitUc --> router : MemberNotFoundError
+  <-- router : 401 MEMBER_NOT_FOUND
+end
+group 한 트랜잭션
+  quitUc -> partRepo : 내 참가 읽기 (잠금)
+  partRepo -> db : 회원 번호 + 챌린지 번호로 참가 한 줄 조회(잠금)
+  db --> partRepo : 참가 / 없음
+  partRepo --> quitUc : ChallengeParticipation / 없음
+  alt 참가 없음
+    quitUc --> router : 404 참가 없음
+  else 이미 포기함 (다시 보냄)
+    quitUc --> router : 포기됨 (바뀜 없음, DELETE는 두 번 와도 결과 같음)
+  else 참여 중
+    quitUc -> part : 포기하기(지금 시각)
+    part -> part : 상태 "챌린지 포기됨"·포기한 때 남김 (판·통 기록은 건드리지 않음)
+    part --> quitUc : 바뀐 참가
+    quitUc -> partRepo : 참가 저장
+    partRepo -> db : 참가 한 줄의 상태·포기한 때 칸 고침 (판·통·상태 이력 지우기 0건)
+    db --> partRepo : 저장됨
+    quitUc -> planRepo : 이번 판 먹은 통 수 읽기 (다음 챌린지 안내에 먼저 보임)
+    planRepo -> db : 챌린지 판(없으면 지금 판)의 먹은·만든 통 수 세기
+    db --> planRepo : 통 수
+    quitUc --> router : 포기됨 + 다음 챌린지 안내 {이번 판 먹은 끼니}
+  end
+end
+deactivate quitUc
+router --> : 200 OK {챌린지 포기됨, 이번 판 먹은 끼니, 다음 챌린지 안내} / 404 [UFR-PREP-390]
+deactivate router
+
+note over router, db
+  다음 챌린지 안내는 앱 안 응답으로만 (알림 3종에 후원·광고 0건, NFR-N7)
+  기간 끝 처리("챌린지 기간 끝남")는 prep-worker 08:00 작업 (3조). 여기 그만두기와 같은 참가 상태 칸을 씀
+end note
+
+@enduml

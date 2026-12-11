@@ -1,0 +1,130 @@
+@startuml prep-service-판짜기안내조회
+!theme mono
+
+title prep-service - 판 짜기 안내 조회 (P03 통 수 안내 바탕 · 메뉴 짝 · 나눔 일수 · 진행 중 판)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-PREP-060·070·075·080·090·430, 외부 시퀀스 02 2장·4장, 09 5장,
+'       api-path-list.md 4장 P03, logical-architecture.md F1·F5, T2·T6·T7
+' 구조: Router → UseCase → 정책(도메인 규칙) / Repository(약속). 읽기만 함, 쓰기 0건
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+
+participant "PlanRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "GetPlanGuideUseCase" as uc
+participant "ConfigProvider" as cfg
+participant "MemberRepository" as memberRepo
+participant "PlanRepository" as planRepo
+participant "PlanResultRepository" as resultRepo
+participant "PersonalStandardRepository" as stdRepo
+participant "ReflectionRepository" as refRepo
+participant "PortionGuidePolicy" as policy
+database "Parameter Store(E)" as param
+database "RDS PostgreSQL(E)" as db
+
+== 1. 요청 받기 ==
+-> router : GET /api/prep/plan-guide [UFR-PREP-075]
+activate router
+router -> router : 토큰 검증 의존성: 진입점이 검증한 sub 꺼내기 (없으면 401, SC1)
+router -> uc : 판 짜기 안내 바탕 조회 (sub) [UFR-PREP-075]
+activate uc
+uc -> memberRepo : sub로 회원 찾기
+activate memberRepo
+memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+db --> memberRepo : 회원 또는 없음
+memberRepo --> uc : 회원 또는 없음
+deactivate memberRepo
+alt 회원 없음 (탈퇴 뒤 남은 토큰)
+  uc --> router : 회원 없음
+  <-- router : 401 MEMBER_NOT_FOUND (화면은 토큰을 새로 받다가 실패하면 다시 로그인, T16)
+end
+
+== 2. 규칙 값 읽기 (메모리 사본 5분) ==
+uc -> cfg : 범위 값·나눔 안내 일수·규칙 버전 요청 [UFR-PREP-060]
+activate cfg
+opt 메모리 사본이 5분 지남 (T7)
+  cfg -> param : 규칙 숫자 읽기 (먹을 날 1 ~ 14, 통 수 1 ~ 28, 나눔 안내 일수)
+  param --> cfg : 설정 값 (실패하면 마지막 읽은 값으로 계속)
+end
+cfg --> uc : 범위 값, 나눔 안내 일수(v1.2, 가정 값), 규칙 버전
+deactivate cfg
+
+== 3. 지난 판 결과 읽기 (읽기 전용 세션) ==
+uc -> planRepo : 이 회원의 진행 중 판 찾기 [UFR-PREP-100]
+activate planRepo
+planRepo -> db : 본인 판 가운데 "통 기록 전"·"진행 중"인 판 번호 읽기
+db --> planRepo : 판 번호 또는 없음
+planRepo --> uc : 진행 중 판 번호 또는 없음
+deactivate planRepo
+
+uc -> planRepo : 본인 마지막 끝난 판 찾기 [UFR-PREP-075]
+activate planRepo
+planRepo -> db : 본인 판 가운데 "판 끝남"인 판을 끝난 날 최근 순으로 하나 읽기\n(메뉴를 붙인 통이 있는지 함께)
+db --> planRepo : 지난 판 또는 없음
+planRepo --> uc : 지난 판 또는 없음
+deactivate planRepo
+opt 지난 판 있음
+  uc -> resultRepo : 지난 판 결과(확정 값) 읽기 [UFR-PREP-075]
+  activate resultRepo
+  resultRepo -> db : 판 번호로 판 결과 한 줄 읽기
+  db --> resultRepo : 판 결과
+  resultRepo --> uc : 판 결과
+  deactivate resultRepo
+  uc -> stdRepo : 이 회원의 나만의 기준 읽기 (통 수·메뉴 짝) [UFR-PREP-075] [UFR-PREP-430]
+  activate stdRepo
+  stdRepo -> db : 회원 번호로 지금 나만의 기준 읽기
+  db --> stdRepo : 나만의 기준 또는 없음
+  stdRepo --> uc : 나만의 기준
+  deactivate stdRepo
+  uc -> refRepo : 지난 판 통별 까닭·양 답 읽기 [UFR-PREP-075] [UFR-PREP-080]
+  activate refRepo
+  refRepo -> db : 판 번호로 통별 까닭·양 답 읽기 (건너뜀 포함)
+  db --> refRepo : 까닭·양 답 목록
+  refRepo --> uc : 까닭·양 답 목록
+  deactivate refRepo
+end
+note right of uc
+  판 결과·나만의 기준·까닭 저장소 이름은 2조(판 끝 돌아보기) 파일과 같음.
+  여기서는 읽기만 함
+end note
+
+== 4. 통 수 안내 규칙 고르기 (도메인 규칙) ==
+uc -> policy : 안내 규칙 정하기 (지난 판 결과, 범위 값) [UFR-PREP-070] [UFR-PREP-075]
+activate policy
+alt 끝난 판 없음 (첫 판)
+  policy -> policy : 규칙 1 첫 판. 기준 통 수 없음 (화면이 고른 날 수로 셈) [UFR-PREP-070]
+else 지난 판 까닭·양을 모두 건너뜀
+  policy -> policy : 규칙 5 모두 건너뜀. 기준 통 수 = 나만의 기준 (줄이지 않음) [UFR-PREP-075]
+else 지난 판 양 답에 "모자랐음" 있음
+  policy -> policy : 규칙 3 모자랐음 +1. 기준 통 수 = 나만의 기준 + 1 [UFR-PREP-075]
+else 그 밖 (나만의 기준 있음)
+  policy -> policy : 규칙 2 나만의 기준. 기준 통 수 = 나만의 기준 통 수 [UFR-PREP-075] [UFR-PREP-430]
+end
+policy -> policy : 기준 통 수를 1 ~ 28 안으로 맞춤 (넘으면 28) [UFR-PREP-075]
+opt v1.1 메뉴 짝 안내
+  policy -> policy : 지난 판 까닭에 "질림"이 있고 메뉴를 붙인 통이 있으면 "예"\n("건너뜀"뿐이거나 첫 판이면 "아니오") [UFR-PREP-080]
+end
+policy --> uc : 안내 규칙 번호, 기준 통 수, 메뉴 짝 안내 여부
+deactivate policy
+note right of policy
+  규칙 4 "불러오기 실패"는 서버가 고르지 않음.
+  이 응답을 못 받았을 때 화면이 고르고, 판 시작(P06) 때 규칙 4를 보냄 [UFR-PREP-075]
+  나눔 안내(v1.2)는 일수만 넘기고 비교는 화면이 함. 안전 기준처럼 쓰지 않음 [UFR-PREP-090]
+end note
+
+== 5. 응답 ==
+alt 저장소 오류·시간 초과
+  uc --> router : 읽기 실패
+  <-- router : 500 (화면은 규칙 4로 고른 날 수만큼 안내) [UFR-PREP-075]
+else 정상
+  uc --> router : 안내 바탕
+  deactivate uc
+  <-- router : 200 OK {안내 규칙 번호(1·2·3·5), 기준 통 수, 메뉴 짝 안내 여부(v1.1),\n나눔 안내 일수(v1.2), 범위 값, 진행 중 판 번호} [UFR-PREP-070] [UFR-PREP-430]
+end
+deactivate router
+
+note over uc, db
+  읽기만 하므로 멱등 키·트랜잭션 쓰기 없음. 안내 규칙 번호는 판 시작(P06) 때 판에 남김 (NFR-C13)
+  안내 문구("지난번 4통 먹었어요")는 화면이 만듦. 탓하는 말 0건 [UFR-PREP-075]
+end note
+
+@enduml

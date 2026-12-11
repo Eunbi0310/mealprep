@@ -1,0 +1,138 @@
+@startuml prep-service-안내열람기록
+!theme mono
+
+title prep-service - 안내 열람 기록 (P13 보관 방법 · 보관 다시 보기 · 같은 재료 다른 한 끼 · 재료 단추 씀)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-RCP-020·030·050·070 (NFR-C15), 외부 시퀀스 03 3-1장·04 4장·06 3장,
+'       api-path-list.md 1장 결정 5·7, 4장 P13, logical-architecture.md F6, 보낼 목록 범위 표, T2·T6, SC1·SC8
+' 구조: Router → UseCase → GuideView(엔티티) / Repository(약속, 구현은 gateway의 SqlAlchemy 저장소)
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+
+participant "GuideViewRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "RecordGuideViewUseCase" as uc
+participant "IdempotencyRepository" as idem
+participant "MemberRepository" as memberRepo
+participant "PlanRepository" as planRepo
+participant "GuideView" as view
+participant "GuideViewRepository" as viewRepo
+database "RDS PostgreSQL(E)" as db
+
+note over router, uc
+  보낼 목록 경로: 화면은 기기에 먼저 넣고 보냄. 끊기면 같은 멱등 키로 다시 보냄 (결정 5)
+  기록마다 한 요청. 화면은 응답을 기다리지 않고 안내를 이미 보여 줌 (지표용 기록, NFR-C15)
+  recipe-service를 부르지 않음. 레시피 번호·버전·안내 번호는 화면이 넘긴 값 그대로 남김 (P2)
+end note
+
+== 1. 요청 받기·형식 검사 ==
+-> router : POST /api/prep/plans/{planId}/guide-views (Idempotency-Key)\n{안내 종류, 레시피 번호·버전, 안내 번호, 통 번호, 연 시각} [UFR-RCP-030]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼내기 (없으면 401, SC1)\n본문 형식 검사 (안내 종류 값 넷 중 하나, 연 시각 날짜·시각 형식, 멱등 키 머리글)
+router -> uc : 열람 기록 (sub, 판 번호, 멱등 키, 열람 내용) [UFR-RCP-030]
+activate uc
+uc -> uc : 종류별 필수 값 검사 (SC8)
+note right of uc
+  - 보관 방법: 레시피 번호·버전 필수 [UFR-RCP-030]
+  - 보관 다시 보기: 판 번호·연 시각만 [UFR-RCP-050]
+  - 같은 재료 다른 한 끼: 안내 번호·통 번호 필수 [UFR-RCP-070]
+  - 재료 단추 씀: 누른 재료는 받지 않음 (값 0개) [UFR-RCP-020]
+  - 연 시각이 지금보다 크게 앞섬(가정 10분 넘게) → 400
+end note
+alt 필수 값 빠짐·종류 밖 값·누른 재료가 실려 옴
+  uc --> router : 범위 밖
+  <-- router : 400 {안내} (화면은 보낼 목록에서 지움, 다시 보내도 같은 결과)
+end
+
+== 2. 한 트랜잭션: 멱등 키 → 판 확인 → 기록 넣기 ==
+group 한 트랜잭션 (T6)
+  uc -> idem : 멱등 키 찾기 (sub + 멱등 키)
+  activate idem
+  idem -> db : 이 사용자의 같은 멱등 키 기록 읽기
+  db --> idem : 기록 또는 없음
+  idem --> uc : 저장해 둔 응답 또는 없음
+  deactivate idem
+  alt 이미 받은 멱등 키 (보낼 목록 재전송)
+    uc --> router : 이미 반영됨
+    <-- router : 200 OK {이미 반영됨} (화면은 보낼 목록에서 지움) [UFR-RCP-030]
+  end
+  uc -> memberRepo : sub로 회원 찾기
+  activate memberRepo
+  memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+  db --> memberRepo : 회원 번호
+  memberRepo --> uc : 회원 번호 (없으면 401 MEMBER_NOT_FOUND)
+  deactivate memberRepo
+  uc -> planRepo : 본인 판이 있는지 확인 (판 번호, 회원 번호) [UFR-RCP-030]
+  activate planRepo
+  planRepo -> db : 판 번호와 회원 번호가 함께 맞는 판 읽기 (잠그지 않음)
+  db --> planRepo : 판 또는 없음
+  planRepo --> uc : 있음 / 없음
+  deactivate planRepo
+  alt 판 없음 (남의 판 포함)
+    uc --> router : 판 없음
+    <-- router : 404 (화면은 보낼 목록에서 지움)
+  end
+  note right of uc
+    판 끝남이어도 받음: 끊긴 동안 연 기록이 판 끝 뒤에 늦게 올 수 있음
+    통 번호는 값으로만 남김 (줄여서 지운 통일 수 있어 통과 묶지 않음)
+  end note
+
+  alt 안내 종류 "재료 단추 씀" (v1.2, 판마다 1개)
+    uc -> viewRepo : 이 판에 "재료 단추 씀" 기록이 있는지 확인 [UFR-RCP-020]
+    activate viewRepo
+    viewRepo -> db : 판 번호 + 종류 "재료 단추 씀" 기록 읽기
+    db --> viewRepo : 있음 / 없음
+    viewRepo --> uc : 있음 / 없음
+    deactivate viewRepo
+  end
+
+  alt "재료 단추 씀"이 이미 있음
+    uc -> uc : 새 기록 넣지 않음 (판마다 1개)
+  else 그 밖
+    uc -> view : 열람 기록 만들기 (판 번호, 안내 종류, 레시피 번호·버전, 안내 번호, 통 번호, 연 시각) [UFR-RCP-030] [UFR-RCP-050] [UFR-RCP-070]
+    activate view
+    view --> uc : 새 열람 기록
+    deactivate view
+    uc -> viewRepo : 열람 기록 넣기
+    activate viewRepo
+    viewRepo -> db : 열람 기록 줄 넣기 ("재료 단추 씀"은 판 번호 + 종류 고유 제약으로 두 번째를 막음)
+    db --> viewRepo : 완료
+    viewRepo --> uc : 완료
+    deactivate viewRepo
+  end
+
+  uc -> idem : 멱등 키와 응답 요약 넣기 {201}
+  activate idem
+  idem -> db : 멱등 키 줄 넣기 (sub + 멱등 키, ON CONFLICT DO NOTHING RETURNING)
+  alt 같은 키가 동시에 먼저 들어감
+    db --> idem : 넣은 줄 없음 (예외 없음)
+    idem --> uc : 이미 있음
+    uc -> uc : 트랜잭션 되돌림
+    uc --> router : 이미 반영됨
+    <-- router : 200 OK {이미 반영됨}
+  else 처음 넣음
+    db --> idem : 완료
+    idem --> uc : 완료
+  end
+  deactivate idem
+  uc -> uc : 트랜잭션 확정 (커밋)
+end
+
+alt 저장소 오류
+  uc --> router : 저장 실패 (되돌림)
+  <-- router : 500 (화면은 보낼 목록에 남겨 재전송, E05 6장)
+else 이미 있던 "재료 단추 씀"
+  uc --> router : 이미 반영됨
+  <-- router : 200 OK {이미 반영됨} [UFR-RCP-020]
+else 기록됨
+  uc --> router : 기록됨
+  <-- router : 201 Created [UFR-RCP-030] [UFR-RCP-050] [UFR-RCP-070]
+end
+deactivate uc
+deactivate router
+
+note over uc, db
+  가입 전 둘러보기(판 없음)에서는 화면이 이 경로를 부르지 않음 (외부 03 3-1장) [UFR-RCP-020]
+  열람 기록은 탈퇴 때 지울 목록에 듦 (UFR-PREP-040, 회원탈퇴 파일)
+end note
+
+@enduml

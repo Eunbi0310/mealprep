@@ -1,0 +1,85 @@
+@startuml recipe-service-레시피목록조회
+!theme mono
+
+title recipe-service - 레시피 목록 조회와 재료 거르기 (R01)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-RCP-010(조건부)·020(v1.2), NFR-RCP-020, PRD NFR-S7·C15
+'       api-path-list.md 5장 R01 / logical-architecture.md T3·T13, 캐시 표 / 외부 시퀀스 03 1·2장
+' 구조: Layered. Router → Service → ContentRepository(내용 파일 읽기 + 메모리 Cache-Aside 5분) → S3
+' 저장소(DB) 없음, 쓰기 0건. 공개 GET (진입점 요청 상한만, 로그인 확인 없음)
+' 레시피·문구는 내용 파일에 있는 것만 읽어 그대로 넘김. 문구를 만들거나 고치는 처리 없음 (PRD 8.8 R7)
+
+actor "mealprep-web\n(API Gateway 경유)(E)" as client
+participant "RecipeRouter\n(recipes 라우터, 공개 GET)" as router
+participant "RecipeService" as svc
+participant "ContentRepository\n(메모리 Cache-Aside 5분)" as repo
+database "S3 내용 파일(E)" as s3
+
+== 1. 요청 받기와 입력 검사 ==
+client -> router : GET /api/recipes (?ingredients= 선택, 1 ~ 3개) [UFR-RCP-010, UFR-RCP-020]
+activate router
+router -> router : 질의 검사: 재료 0개(전체 목록) 또는 1 ~ 3개, 빈 값·중복 정리 [UFR-RCP-020]
+alt 재료 4개 이상 또는 형식 오류 (화면 검사를 거치지 않은 요청)
+  router --> client : 400 {"재료는 3개까지 고를 수 있어요"} [UFR-RCP-020]
+else 검사 통과
+  router -> svc : 레시피 목록 조회(재료 목록 또는 없음) [UFR-RCP-010]
+  activate svc
+
+  == 2. 내용 읽기 (Cache-Aside, T13) ==
+  svc -> repo : 현재 내용 가져오기 [UFR-RCP-010]
+  activate repo
+  alt 메모리 사본 있음, 읽은 지 5분 안 (캐시 적중)
+    repo --> svc : 메모리 사본 (내용 버전 포함)
+  else 메모리 사본 만료 또는 없음 (캐시 만료)
+    repo -> repo : 다시 읽기 잠금 (한 요청만 S3를 읽고, 나머지는 지난 사본으로 응답)
+    repo -> s3 : 레시피 내용 파일 읽기 (현재 버전) (T13)
+    alt 읽기 성공
+      s3 --> repo : 내용 파일 {내용 버전, 레시피 목록, 보관 문구 표, 안내 표}
+      repo -> repo : 형식 검사 후 메모리 사본 바꾸기 + 읽은 시각 남김
+      repo --> svc : 새 사본
+    else S3 읽기 실패 + 지난 사본 있음
+      s3 --> repo : 오류 / 시간 초과
+      repo -> repo : 구조화 로그 "내용 파일 읽기 실패" (지난 사본 유지, 다음 요청 때 다시 시도)
+      repo --> svc : 지난 사본 (마지막 내용으로 계속)
+    else S3 읽기 실패 + 사본 없음 (시작 직후 첫 읽기 실패)
+      s3 --> repo : 오류
+      repo --> svc : 내용 없음 오류
+      svc --> router : 내용 없음
+      router --> client : 503, 처리 끝 (화면은 "지금은 목록을 볼 수 없어요" + 내 메뉴 이름 적기, NFR-RCP-020) [UFR-RCP-010]
+      note right of repo : /health도 실패로 답해 진입점·감시가 알게 함 (HEM)
+    end
+  end
+  deactivate repo
+
+  == 3. 목록 만들기 (메모리 안에서만) ==
+  opt 재료 1 ~ 3개를 받음 (v1.2)
+    svc -> svc : 재료 칸에 고른 재료가 모두 든 레시피만 남김\n(내용 파일 재료 칸과 똑같이 맞추기, 사람이 정한 표 안 규칙) [UFR-RCP-020]
+    note right of svc
+      누른 재료는 어디에도 저장하지 않음 (저장 0건, NFR-S7)
+      앱 로그에 재료 값을 남기지 않음
+      (진입점 접근 로그의 질의 문자열 처리는 물리 설계에서 확인)
+    end note
+  end
+  svc -> svc : 레시피마다 응답 칸 고르기 {번호, 버전, 이름, 협찬 여부, 보관 확인 여부, 재료}\n보관 확인 여부 = 보관 문구에 출처·발행일·확인 날짜가 모두 있음 [UFR-RCP-010]
+  note right of svc
+    협찬 레시피만 남는 목록 0개: 협찬 아닌 레시피는 늘 함께 (내용 파일 규칙, CI에서 검사)
+    인공지능이 고르거나 추천하는 처리 0건 (PRD 8.8 R7)
+  end note
+  alt 맞는 레시피 있음 (또는 거르기 없음)
+    svc --> router : 목록 {레시피들, 내용 버전, 걸러짐 여부}
+    router --> client : 200 OK {레시피 목록, 내용 버전} [UFR-RCP-010]
+  else 재료로 걸렀는데 맞는 레시피 0개
+    svc --> router : 빈 목록 + 전체 목록
+    router --> client : 200 OK {맞는 레시피 없음 표시, 전체 목록, 내용 버전}\n(화면 "이 재료로는 아직 레시피가 없어요") [UFR-RCP-020]
+  end
+  deactivate svc
+end
+deactivate router
+
+note over client, s3
+  "재료 단추 씀" 표시(판마다 1개)는 화면이 prep-service P13 guide-views로 보냄. recipe-service는 아무것도 남기지 않음
+  여러 개 떠 있으면 사본이 따로라 최대 5분 차이 허용. 내용을 되돌릴 때는 운영 절차로 캐시를 비움 (F9, 이 파일 범위 밖)
+end note
+
+@enduml

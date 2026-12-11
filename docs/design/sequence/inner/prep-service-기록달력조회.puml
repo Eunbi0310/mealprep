@@ -1,0 +1,106 @@
+@startuml prep-service-기록달력조회
+!theme mono
+
+title prep-service - 기록 달력 조회 (P04 달력 · P05 기록 있는 지난 날 그날 기록)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-PREP-060, 외부 시퀀스 02 3장, uiux 사용자 팀 피드백(달력은 첫 판 시작 주부터,
+'       지난 날은 기록 있는 날만 눌러 봄), api-path-list.md 4장 P04·P05, R4({date} = 한국 날짜), T2·T6
+' 구조: Router → UseCase → 읽기 전용 Repository(약속). 쓰기 0건
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+
+participant "CalendarRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "GetCalendarUseCase" as uc
+participant "MemberRepository" as memberRepo
+participant "PlanReadRepository\n(읽기 전용 조회 약속)" as readRepo
+database "RDS PostgreSQL(E)" as db
+
+note over router, uc
+  공통: 토큰 검증 의존성이 sub를 꺼냄 (없으면 401). sub로 회원을 찾고, 없으면 401 (탈퇴 뒤 남은 토큰)
+  모든 조회에 회원 번호 조건을 붙임 (본인 기록만, SC1·NFR-S11)
+end note
+
+== 1. 달력 (P04) ==
+-> router : GET /api/prep/calendar?from={첫 판 시작 주}&to={오늘+4주} [UFR-PREP-060]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼내기
+router -> router : 질의 값 형식 검사 (YYYY-MM-DD 한국 날짜) [UFR-PREP-060]
+alt 날짜 형식이 틀림, from이 to보다 늦음, 기간이 너무 김 (가정: 최대 26주)
+  <-- router : 400 {조회 기간 안내}
+end
+router -> uc : 달력 조회 (sub, from, to) [UFR-PREP-060]
+activate uc
+uc -> memberRepo : sub로 회원 찾기
+activate memberRepo
+memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+db --> memberRepo : 회원 또는 없음
+memberRepo --> uc : 회원 번호 또는 없음
+deactivate memberRepo
+alt 회원 없음
+  uc --> router : 회원 없음
+  <-- router : 401 MEMBER_NOT_FOUND
+end
+uc -> readRepo : 첫 판 시작 날 읽기 [UFR-PREP-060]
+activate readRepo
+readRepo -> db : 본인 판 가운데 가장 이른 시작 날 읽기
+db --> readRepo : 날짜 또는 없음 (첫 판 전)
+readRepo --> uc : 첫 판 시작 날
+deactivate readRepo
+uc -> readRepo : 기간 안 기록 있는 날 목록 읽기 [UFR-PREP-060]
+activate readRepo
+readRepo -> db : 본인 통 상태 이력 가운데 기간 안에 체크한 날(한국 날짜)을 겹침 없이 모으기
+db --> readRepo : 날짜 목록
+readRepo --> uc : 기록 있는 날 목록
+deactivate readRepo
+note right of uc
+  "기록 있는 날" = 그날 먹음·못 먹음·버림 체크가 하나라도 있는 날 (가정, P05와 같은 기준)
+  먹을 날 고르기·기본 7일은 화면이 함. 서버는 지난 기록만 줌
+end note
+alt 저장소 오류
+  uc --> router : 읽기 실패
+  <-- router : 500 (화면은 지난 날 점 없이 오늘이 든 주부터 보임, 고르기는 계속) [UFR-PREP-060]
+else 정상
+  uc --> router : 달력 값
+  <-- router : 200 OK {첫 판 시작 날, 기록 있는 날 목록} [UFR-PREP-060]
+end
+deactivate uc
+deactivate router
+
+== 2. 기록 있는 지난 날 그날 기록 (P05, 보기만) ==
+-> router : GET /api/prep/calendar/{date} [UFR-PREP-060]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼내기
+router -> router : {date} 형식 검사 (YYYY-MM-DD 한국 날짜)
+alt 형식이 틀림
+  <-- router : 400 {날짜 형식 안내}
+end
+router -> uc : 그날 기록 조회 (sub, date) [UFR-PREP-060]
+activate uc
+uc -> memberRepo : sub로 회원 찾기
+activate memberRepo
+memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+db --> memberRepo : 회원
+memberRepo --> uc : 회원 번호 (없으면 401 MEMBER_NOT_FOUND)
+deactivate memberRepo
+uc -> readRepo : 그날 체크한 통 읽기 [UFR-PREP-060]
+activate readRepo
+readRepo -> db : 본인 통 상태 이력 가운데 그날 체크한 줄과\n그 통의 판 번호·통 번호·통에 복사된 메뉴 이름·지금 상태 읽기
+db --> readRepo : 통 목록
+readRepo --> uc : 그날 체크한 통 목록
+deactivate readRepo
+alt 그날 기록 없음
+  uc --> router : 빈 목록
+  <-- router : 200 OK {통 목록 비어 있음} (화면은 점 있는 날만 누르게 함) [UFR-PREP-060]
+else 기록 있음
+  uc --> router : 그날 기록
+  <-- router : 200 OK {그날 체크한 통 [판 번호, 통 번호, 메뉴 이름, 상태]} [UFR-PREP-060]
+end
+deactivate uc
+deactivate router
+
+note over uc, db
+  메뉴 이름은 통에 복사해 둔 문구로 보임 (recipe-service를 부르지 않음, P2·NFR-A3)
+  보기만 하는 화면이라 이 경로로 지난 날 기록을 고치지 않음 (고치기는 P11, 2조)
+end note
+
+@enduml

@@ -1,0 +1,127 @@
+@startuml prep-worker-아침알림보내기
+!theme mono
+
+title prep-worker - 아침 알림 고르기·보내기 (예정일 하루 전 · 3일 쉼, 아침 작업 3단계)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-PREP-420·425·450, NFR-PREP-050·065 (PRD NFR-N1 ~ N7, NFR-A4, NFR-S8)
+'       logical-architecture.md P1·P4, T7·T10·T11·T12, FCM 얇은 감싸기(FcmGateway) / pattern-definition.md RT·IK
+'       외부 시퀀스 09 3장
+' 알림 고르기 규칙(NotificationPolicy)은 prep-service와 함께 쓰는 한 곳 (P4). 예약 만들기·취소(P22·P23·P06)는 2조 몫
+' "보냈다" 기록을 먼저 확정한 뒤 보냄: 같은 알림 두 번 0건이 놓침 0건보다 앞섬 (NFR-N3)
+' 예약 줄(사용자·판·종류, 취소됨 상태)은 2조 prep-service-알림설정·판시작이 만들고 취소함
+' 예약 상태 SENT = "알림 차례를 씀"(보냄·앱 안내 모두). 전달 결과(보냄·실패·앱 안내 등)는 알림 기록 상태에만 둠 (데이터 설계 남은 확인 3, 2026-12-11)
+' 저장소 처리는 한글로 적음 (SQL 없음)
+
+participant "JobRunner" as runner
+participant "SendNotificationsUseCase" as notifyUc
+participant "NotificationPolicy\n(알림 규칙, prep-service와 공용)" as policy
+participant "ReminderReservationRepository" as schRepo
+participant "NotificationRecordRepository" as logRepo
+participant "FcmGateway" as fcmGw
+database "RDS PostgreSQL(E)" as db
+participant "FCM(E)" as fcm
+
+runner -> notifyUc : 아침 알림 고르기·보내기 (오늘 날짜, 설정 값: 쉼 일수 3일) [UFR-PREP-420]
+activate notifyUc
+
+== 0. 지난 실행에서 "보내는 중"으로 멈춘 기록 정리 [UFR-PREP-420] ==
+notifyUc -> logRepo : "보내는 중"으로 남은 지난 기록 읽기 (작업이 보내다 멈춤) [UFR-PREP-420]
+activate logRepo
+logRepo -> db : 상태 "보내는 중"이고 만든 시각이 이번 실행 전인 알림 기록 읽기
+db --> logRepo : 멈춘 기록 목록
+logRepo --> notifyUc : 멈춘 기록 목록
+opt 멈춘 기록 있음
+  notifyUc -> logRepo : 다시 보내지 않고 "앱 안내"로 바꾸기 (같은 알림 두 번 0건) [UFR-PREP-420]
+  logRepo -> db : 해당 알림 기록 상태를 "앱 안내"로 고치기
+  logRepo -> db : 그 기록의 예약 줄(있으면)을 "보냄"으로 고치기 (차례 씀, 3일 쉼 예약이 날마다 다시 잡히지 않게)
+  db --> logRepo : 완료
+end
+deactivate logRepo
+
+== 1. 오늘 보낼 알림 고르기 [UFR-PREP-425] [UFR-PREP-450] ==
+notifyUc -> schRepo : 오늘 알림 후보 읽기 [UFR-PREP-420]
+activate schRepo
+schRepo -> db : "보내기 전" 상태(취소됨 아님) 알림 예약 가운데 아래 둘을 조회 (사용자 동의·알림 켬·기기 토큰 함께)\n- 종류 "예정일 하루 전": 보낼 날 <= 오늘 (미뤘으면 P23이 새 예정일로 다시 예약, 지난 날 것은 아래에서 앱 안내로)\n- 종류 "3일 쉼"(v1.1): 보낼 날(예정일 + 쉼 일수) <= 오늘이고 그 뒤 새 판 없음 [UFR-PREP-425, UFR-PREP-450]
+db --> schRepo : 후보 목록 {사용자, 예약 번호, 예정일, 동의, 알림 켬, 기기 토큰, 탈퇴 여부}
+deactivate schRepo
+schRepo --> notifyUc : 후보 목록
+
+notifyUc -> policy : 오늘 보낼 알림 고르기 (후보 목록, 오늘, 오늘 이미 간 알림) [UFR-PREP-420]
+activate policy
+policy -> policy : 빼기: 동의 없음·알림 끔·탈퇴·기기 토큰 없음 (NFR-S8) [UFR-PREP-420]
+policy -> policy : 빼기: "예정일 하루 전" 중 보낼 날 < 오늘 (그날 작업을 못 돎) → 보내지 않고 예약만 "보냄"(차례 씀)\n앱은 10 오늘 상태 C 예정일 안내로 대신함 (NFR-A4, HLA 12.3.1)
+policy -> policy : 빼기: 예정일 전에 새 판을 이미 시작함 (예약 취소된 것과 같게 봄) [UFR-PREP-425]
+policy -> policy : 빼기: 같은 쉼(같은 예정일)에 3일 쉼 알림이 이미 감 (한 쉼에 1번, NFR-N4) [UFR-PREP-450]
+policy -> policy : 한 사람에 하루 1개만: 겹치면 예정일 > 3일 쉼 (> 저녁은 저녁 작업에서) [UFR-PREP-420]
+policy -> policy : 문구 고르기: 정해 둔 권함 문구만, 후원·광고 0건 (NFR-N5·N7)\n예정일 "내일 새 판을 시작해 볼까요?" / 3일 쉼 "쉬어도 기록은 그대로예요. 1통만 기록해 볼까요?"
+policy --> notifyUc : 보낼 목록 {사용자, 종류, 문구, 열 화면(예정일 → 10 오늘 / 3일 쉼 → 1통 지름길), 기기 토큰}
+deactivate policy
+note right of policy
+  밀린 날을 몰아 처리해도 오늘 날짜 것만 고름 → 추가 알림 0건 (NFR-PREP-065)
+  "예정일 하루 전"을 놓친 날은 보내지 않음. 3일 쉼은 "3일 이상 지남"이라 다음 실행에서 1번 잡힘
+end note
+
+== 2. 알림마다 "보냈다" 기록 먼저, 그 다음 보내기 ==
+loop 보낼 알림마다
+  notifyUc -> logRepo : 알림 기록 먼저 넣기 {사용자, 날짜, 종류, 예약 번호, 상태 "보내는 중"} [UFR-PREP-420]
+  activate logRepo
+  logRepo -> db : 알림 기록 넣고 바로 확정 (고유 키: 사용자 + 날짜, 하루 1회)\n3일 쉼은 같은 예정일에 1개만 (두 번째 고유 키) [UFR-PREP-420, UFR-PREP-450]
+  db --> logRepo : 넣음 / 이미 있음
+  deactivate logRepo
+  alt 이미 있음 (두 번 돈 작업, 또는 오늘 다른 알림이 이미 감)
+    logRepo --> notifyUc : 이미 있음
+    notifyUc -> notifyUc : 보내지 않고 건너뜀 (추가 알림 0건) [UFR-PREP-420]
+  else 넣음
+    logRepo --> notifyUc : 넣음
+    notifyUc -> fcmGw : 알림 보내기 {기기 토큰, 문구, 열 화면} [UFR-PREP-420]
+    activate fcmGw
+    fcmGw -> fcm : 푸시 보내기 요청 (서비스 계정 키, 시간 제한 있음) (T11)
+    alt 보냄 성공
+      fcm --> fcmGw : 받음 (메시지 번호)
+      fcmGw --> notifyUc : 보냄
+      fcm -->> fcm : 휴대폰에 알림 전달 (T12) [UFR-PREP-425, UFR-PREP-450]
+    else 분명한 실패 (일시 불가·요청 많음)
+      fcm --> fcmGw : 실패 응답
+      loop 다시 보내기 최대 3번 (간격 점점 늘림, Retry)
+        fcmGw -> fcm : 푸시 보내기 다시 요청 [UFR-PREP-420]
+        fcm --> fcmGw : 결과
+      end
+      fcmGw --> notifyUc : 보냄 또는 "끝내 실패"
+    else 받을 수 없는 기기 (기기 토큰 무효·앱 지움)
+      fcm --> fcmGw : 등록되지 않은 기기 응답
+      fcmGw --> notifyUc : "받을 수 없는 기기" (다시 보내지 않음)
+    else 응답 없음 (시간 초과·끊김)
+      fcm --> fcmGw : 시간 초과
+      fcmGw --> notifyUc : "응답 없음" (닿았을 수 있어 다시 보내지 않음)
+    end
+    deactivate fcmGw
+    note right of fcmGw
+      얇은 감싸기(FcmGateway): FCM 응답을 우리 말 4가지
+      (보냄 / 끝내 실패 / 받을 수 없는 기기 / 응답 없음)로 바꿈
+      FCM 오류 이름은 UseCase로 넘기지 않음
+    end note
+
+    notifyUc -> logRepo : 결과 남기기 [UFR-PREP-420]
+    activate logRepo
+    alt 보냄
+      logRepo -> db : 알림 기록 상태를 "보냄"으로 고치기 (보낸 시각) [UFR-PREP-420]
+      logRepo -> db : 같은 예약 줄을 "보냄"으로 고치기 (차례 씀, 다음 실행에서 다시 고르지 않음)
+    else 끝내 실패·받을 수 없는 기기·응답 없음
+      logRepo -> db : 알림 기록 상태를 "앱 안내"로 고치기 (까닭 함께)\n→ 다음 접속 때 P01 응답의 "앱 안내"로 같은 안내가 보임 [UFR-PREP-420]
+      logRepo -> db : 같은 예약 줄도 "보냄"으로 고치기 (차례 씀. 예약 상태는 RESERVED·CANCELLED·SENT 3개 그대로,\n실제 전달 결과는 알림 기록 상태 하나에만 남김)
+    end
+    db --> logRepo : 완료
+    deactivate logRepo
+  end
+end
+
+notifyUc --> runner : 결과 {보냄 n건, 앱 안내 n건, 건너뜀 n건}\n(받은 사람·못 받은 사람 나눠 셀 수 있게 기록에 남음) [UFR-PREP-420]
+deactivate notifyUc
+
+note over runner, fcm
+  FCM이 멈춰도 판 끝 판정·판 시작·끼니 체크는 그대로 됨 (NFR-PREP-010, P1). 알림 보내기는 prep-worker만 함
+  광고성 알림 여부 법률 검토 결과가 "해당"이면 동의 칸·문구 머리 "(광고)"·밤 시간 제한을 알림규칙에 더함 (NFR-PREP-050, 사용자 팀 결정 필요)
+end note
+
+@enduml

@@ -1,0 +1,195 @@
+@startuml 09-다음판이어하기
+!theme mono
+
+title 09. 다음 판 이어 하기 - 외부 시퀀스 (E09, UFR-PREP-400 ~ 450)
+
+' 근거: docs/plan/design/userstory.md E09, docs/design/logical-architecture.md F5·T1 ~ T12,
+'       docs/plan/think/es/09-다음판이어하기.puml, docs/plan/design/uiux/uiux.md 17·18·19·10 상태 C·4-25 알림 문구
+' 표기: -> 동기 요청, --> 동기 응답, ->> 비동기 요청, -->> 비동기 응답. 서비스 안 처리는 그리지 않음
+' 알림 규칙(하루 1회, 예정일 > 3일 쉼 > 저녁, 기록 먼저)은 prep-service 한 곳에 두고 prep-worker가 함께 씀 (P4)
+' 출시: 400·410·420·425·430 = v1.0, 440·450 = v1.1. API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리)
+' 이 흐름의 쓰기(예정일·알림 동의·미루기·판 시작)는 보낼 목록에 넣지 않고 응답을 기다림 (보낼 목록 범위 표)
+
+actor "사용자" as user
+participant "mealprep-web\n(PWA, 기기 저장소)" as web
+participant "API Gateway" as gw
+participant "Amazon Cognito" as cognito
+participant "prep-service" as prep
+participant "스케줄러\n(EventBridge Scheduler)" as sched
+participant "prep-worker" as worker
+participant "설정 값 저장소\n(Parameter Store)" as param
+database "밀프렙 저장소\n(RDS PostgreSQL)" as db
+participant "(E) FCM\n(알림 발송)" as fcm
+
+== 1. 다음 판까지 일수 정하기 (17 → 18 아래 창) ==
+user -> web : 17에서 "다음 판 정하기" 또는 "바꾸기" [UFR-PREP-400]
+web --> user : 18 "다음 판은 언제 시작할까요?" (7일 미리 정함, 17 응답 값) [UFR-PREP-400]
+alt "그날 시작할게요" (일수 1 ~ 60) 또는 정하지 않고 닫음 (7일)
+  web -> web : 화면에서 범위 먼저 확인 (1 ~ 60) [UFR-PREP-400]
+  web -> gw : PUT /api/prep/plans/{planId}/next-schedule\n다음 판 예정일 정하기 {일수} (토큰, 값 덮어쓰기라 멱등 키 없음) [UFR-PREP-400]
+  activate gw
+  opt 받아 둔 토큰 서명 키가 없음
+    gw -> cognito : 토큰 서명 키 받기 (캐시 우선) [UFR-PREP-400]
+    cognito --> gw : 서명 키
+  end
+  gw -> prep : 예정일 정하기 전달 (사용자 번호) [UFR-PREP-400]
+  activate prep
+  opt 설정 값 메모리가 5분 지남
+    prep -> param : 기본 일수·일수 범위 다시 읽기 (캐시 우선) [UFR-PREP-400]
+    param --> prep : 기본 7일, 1 ~ 60
+  end
+  alt 일수가 1 ~ 60
+    prep -> db : 처음 정한 일수 고정·예정일 저장,\n알림 동의가 있으면 예정일 하루 전 알림 예약 (한 트랜잭션) [UFR-PREP-425]
+    db --> prep : 저장됨 (같은 값이면 그대로)
+    prep --> gw : 200 예정일, 알림 동의 물을지 (아직 안 물었으면 예) [UFR-PREP-410]
+    gw --> web : 200 다음 판 시작 예정일 정해짐 [UFR-PREP-400]
+  else 범위 밖 (0, -3, 61)
+    prep --> gw : 400 범위 밖 [UFR-PREP-400]
+    gw --> web : 400 [UFR-PREP-400]
+    web --> user : "60일까지 정할 수 있어요" [UFR-PREP-400]
+  end
+  deactivate prep
+  deactivate gw
+else "새 판 짜기" (지금 바로)
+  web --> user : 02 먹을 날 고르기로 이동 → 5. 다음 판 시작 [UFR-PREP-430]
+  note right of web
+    예정일·알림을 정하지 않고 오늘 시작하므로 이어 하기 "예".
+    02에서 뒤로 나오면 10 상태 C, 예정일은 기본 7일로 셈 (uiux 18)
+  end note
+end
+
+== 2. 알림 동의 (19, 아직 안 물은 사람에게 한 번만) ==
+opt 응답의 "알림 동의 물을지" = 예
+  web --> user : 19 "예정일 하루 전에 알려 드릴까요?" [UFR-PREP-410]
+  alt "받을래요"
+    web --> user : 휴대폰 알림 허락 창 (기기 화면) [UFR-PREP-410]
+    user -> web : 허락 [UFR-PREP-410]
+    web -> fcm : 기기 토큰 받기 [UFR-PREP-410]
+    fcm --> web : 기기 토큰
+    web -> gw : PUT /api/prep/members/me/notification-consent\n알림 동의 {받음, 기기 토큰} (02 6장과 같은 호출) [UFR-PREP-410]
+    gw -> prep : 알림 동의 전달 [UFR-PREP-410]
+    prep -> db : 동의 여부·동의한 때·기기 토큰 저장,\n예정일 하루 전 알림 예약 (한 트랜잭션) [UFR-PREP-425]
+    db --> prep : 저장됨
+    prep --> gw : 200 알림 동의 기록됨, 알림 예약됨 [UFR-PREP-410]
+    gw --> web : 200 [UFR-PREP-410]
+  else "안 받을래요" 또는 기기 허락 거절
+    web -> gw : PUT /api/prep/members/me/notification-consent\n알림 동의 {안 받음} [UFR-PREP-410]
+    gw -> prep : 알림 동의 전달 [UFR-PREP-410]
+    prep -> db : 안 받음·답한 때 저장 (예약 0건) [UFR-PREP-410]
+    db --> prep : 저장됨
+    prep --> gw : 200 알림 동의 기록됨 (예약 안 함) [UFR-PREP-410]
+    gw --> web : 200 [UFR-PREP-410]
+  end
+end
+web --> user : 10 상태 C (판 없음 · 예정일 보임, 다시 묻지 않음) [UFR-PREP-410]
+
+== 3. 정해진 때 알림 보내기 (매일 08:00 KST) ==
+sched ->> worker : 아침 작업 실행 (08:00 KST) [UFR-PREP-420]
+activate worker
+opt 설정 값 메모리가 5분 지남
+  worker -> param : 쉼 일수 3일·FCM 서비스 계정 키 읽기 (캐시 우선) [UFR-PREP-450]
+  param --> worker : 설정 값
+end
+worker -> db : 오늘 보낼 알림 고르기 (밀린 날 몰아 처리해도 추가 알림 0건) [UFR-PREP-420]\n- 예정일 하루 전 [UFR-PREP-425]\n- 예정일(미뤘으면 새 예정일) + 3일 지나도 새 판 없음, 한 쉼에 1번 [UFR-PREP-450]\n- 동의함·알림 켬·탈퇴 아님, 하루 1회, 겹치면 예정일 > 3일 쉼
+db --> worker : 보낼 대상 목록
+worker -> db : "보냈다" 알림 기록 먼저 넣기 (사람·날짜·종류 고유 키) [UFR-PREP-420]
+db --> worker : 넣음 / 이미 있음 (이미 있으면 보내지 않음)
+loop 보낼 대상마다
+  worker -> fcm : 알림 보내기 {기기 토큰, 문구} [UFR-PREP-420]
+  alt 보냄 성공
+    fcm --> worker : 받음 [UFR-PREP-420]
+    worker -> db : 발송됨 기록 [UFR-PREP-420]
+    db --> worker : 기록됨
+    fcm ->> web : 푸시 알림 전달 [UFR-PREP-420]
+    web -->> user : 예정일: "내일 새 판을 시작해 볼까요?" [UFR-PREP-425]\n3일 쉼: "쉬어도 기록은 그대로예요. 1통만 기록해 볼까요?" [UFR-PREP-450]
+  else 분명한 실패
+    worker -> fcm : 3번까지 다시 보냄 [UFR-PREP-420]
+    fcm --> worker : 그래도 실패
+    worker -> db : 실패 기록, 다음 접속 때 앱 안내로 표시 [UFR-PREP-420]
+    db --> worker : 기록됨
+  else 응답 없음 (끊김)
+    worker -> db : 다시 보내지 않음, 다음 접속 때 앱 안내로 표시 (같은 알림 두 번 0건) [UFR-PREP-420]
+    db --> worker : 기록됨
+  end
+end
+worker -> db : 작업 기록에 마지막 성공 시각 남기기 [UFR-PREP-420]
+db --> worker : 기록됨
+deactivate worker
+
+== 4. 알림 누름 · 다음 접속 때 앱 안내 ==
+alt 예정일 알림을 누름
+  user -> web : 알림 누름 [UFR-PREP-425]
+  web --> user : 10 상태 C → "새 판 시작"으로 5. 다음 판 시작 [UFR-PREP-425]
+else 3일 쉼 알림을 누름 (v1.1)
+  user -> web : 알림 누름 [UFR-PREP-450]
+  web --> user : 1통 지름길 (UFR-PREP-120, 02 흐름) [UFR-PREP-450]
+else 알림이 닿지 않음 (기기 사정·보내기 실패)
+  user -> web : 다음에 앱 열기 [UFR-PREP-420]
+  web -> gw : GET /api/prep/today\n오늘 화면 조회 (E05 1장과 같은 호출) [UFR-PREP-420]
+  gw -> prep : 오늘 화면 조회 전달 [UFR-PREP-420]
+  prep -> db : 예정일·못 닿은 알림의 앱 안내 읽기 [UFR-PREP-420]
+  db --> prep : 예정일, 앱 안내
+  prep --> gw : 200 판 상태 "판 없음" + 다음 판 예정일 + 앱 안내 [UFR-PREP-420]
+  gw --> web : 200 [UFR-PREP-420]
+  web --> user : 10 상태 C 안에 같은 안내 [UFR-PREP-420]
+end
+
+== 5. 다음 판 시작 ==
+user -> web : 18 "새 판 짜기" 또는 10 상태 C "새 판 시작" [UFR-PREP-430]
+web -> gw : GET /api/prep/plan-guide\n판 짜기 안내 조회 (02 2장과 같은 호출) [UFR-PREP-430]
+gw -> prep : 판 짜기 안내 조회 전달 [UFR-PREP-430]
+prep -> db : 나만의 기준 (통 수·메뉴 짝) 읽기 [UFR-PREP-430]
+db --> prep : 나만의 기준
+prep --> gw : 200 미리 채울 통 수·메뉴 짝 [UFR-PREP-430]
+gw --> web : 200 [UFR-PREP-430]
+web --> user : 02 → 03 (나만의 기준 4통 미리 채움, +/- 로 바꿈) [UFR-PREP-430]
+user -> web : "판 시작" [UFR-PREP-430]
+web -> gw : POST /api/prep/plans (Idempotency-Key)\n판 시작 {먹을 날 목록, 확정 통 수, 안내 통 수, 안내 규칙 번호}\n(02 5장과 같은 호출·본문. 지난 판은 prep-service가 찾음) [UFR-PREP-430]
+gw -> prep : 판 시작 전달 [UFR-PREP-430]
+prep -> db : 진행 중 판 여부 읽기 [UFR-PREP-430]
+db --> prep : 진행 중 판 여부
+alt 진행 중인 판이 없음
+  prep -> db : 새 판 만들기, 본인 마지막 끝난 판을 찾아 이어 하기 여부 남기기\n(처음 정한 일수 기준, 예정일이 없으면 판 끝 날 + 기본 7일),\n지난 판의 예정일·3일 쉼 알림 예약 취소 (한 트랜잭션) [UFR-PREP-430]
+  db --> prep : 저장됨 / 이미 받은 키
+  prep --> gw : 201 다음 판 시작됨 {새 판 번호, 지난 판 번호, 시작 날} [UFR-PREP-430]
+  gw --> web : 201 [UFR-PREP-430]
+  web --> user : 08 만든 통 기록으로 (04 흐름) [UFR-PREP-430]
+else 이전 판이 아직 진행 중
+  prep --> gw : 409 진행 중인 판 있음 [UFR-PREP-430]
+  gw --> web : 409 [UFR-PREP-430]
+  web --> user : 진행 중인 판으로 안내 (10 오늘) [UFR-PREP-430]
+end
+
+== 6. 예정일 미루기 (v1.1, 10 상태 C) ==
+user -> web : "예정일 미루기" → 18 창 "며칠 미룰까요?" 새 일수 [UFR-PREP-440]
+web -> gw : PATCH /api/prep/plans/{planId}/next-schedule (Idempotency-Key)\n예정일 미루기 {새 일수} (미룬 횟수가 늘어 멱등 키 필요) [UFR-PREP-440]
+gw -> prep : 예정일 미루기 전달 [UFR-PREP-440]
+alt 새 일수가 1 ~ 60
+  prep -> db : 새 일수·미룬 횟수 저장 (처음 정한 일수는 그대로),\n예약된 알림 취소 후 새 예정일로 다시 예약 (동의 있을 때, 한 트랜잭션) [UFR-PREP-440]
+  db --> prep : 저장됨
+  prep --> gw : 200 예정일 미뤄짐, 알림 다시 예약됨 [UFR-PREP-440]
+  gw --> web : 200 [UFR-PREP-440]
+  web --> user : 새 예정일 + "쉬어도 기록은 그대로 남아요" [UFR-PREP-440]
+else 범위 밖
+  prep --> gw : 400 범위 밖 [UFR-PREP-440]
+  gw --> web : 400 [UFR-PREP-440]
+  web --> user : "60일까지 정할 수 있어요" [UFR-PREP-440]
+end
+
+== 7. 끊김·실패 (1·2·6 공통) ==
+alt 연결 끊김 또는 5xx
+  web --> user : "저장하지 못했어요. 다시 눌러 주세요" (보낼 목록에 넣지 않음, 화면은 전 값) [UFR-PREP-400]
+  user -> web : 다시 누름 [UFR-PREP-410]
+  web -> gw : 같은 요청 다시 보냄 (PUT은 같은 값, 미루기는 같은 멱등 키) [UFR-PREP-440]
+  note right of web : 예정일을 끝내 못 보내도 prep-service는 판 끝 날 + 기본 7일로 셈 (uiux 18) [UFR-PREP-400]
+else 401 토큰 만료
+  web -> cognito : 토큰 새로 받기 (T16) [UFR-PREP-400]
+  cognito --> web : 새 토큰
+  web -> gw : 같은 요청 다시 보냄 (멱등 키가 있으면 같은 키) [UFR-PREP-400]
+end
+note over web, prep
+  알림 서비스(FCM)가 멈춰도 예정일 정하기·판 시작·끼니 체크는 그대로 됨 (NFR-PREP-010).
+  알림 보내기는 체크·판 저장 경로 밖에서 prep-worker만 함 (P1)
+end note
+
+@enduml

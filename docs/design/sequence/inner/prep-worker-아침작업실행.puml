@@ -1,0 +1,143 @@
+@startuml prep-worker-아침작업실행
+!theme mono
+
+title prep-worker - 아침 작업 실행 (작업 잠금 · 몰아 처리 · 작업 기록)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md NFR-PREP-065, UFR-PREP-040·290·380·390·420·425·450
+'       logical-architecture.md prep-worker 표, T7·T9·T10, P4 / pattern-definition.md SAS·IK·HEM·CRC
+'       외부 시퀀스 01 4장, 07 1장, 08 5장, 09 3장
+' 구조: Clean. prep-service와 같은 코드의 두 번째 입구. JobRunner가 작업 입구, UseCase는 prep-service와 같은 것을 씀
+' 이 파일은 아침 작업의 뼈대(순서·잠금·작업 기록)만 그림. 단계마다 안쪽 처리는 ref 파일에 따로 그림
+' 표기: -> / --> 동기 호출·응답, ->> 비동기 시작. 저장소 처리는 한글로 적음 (SQL 없음)
+
+participant "스케줄러\n(EventBridge Scheduler)(E)" as sched
+participant "JobRunner" as runner
+participant "JobRecordRepository" as jobRepo
+participant "ConfigProvider\n(메모리 5분)" as settings
+participant "EndDuePlansUseCase\n(worker 전용: 대상 찾기)" as endUc
+participant "EndChallengePeriodUseCase" as periodUc
+participant "SendNotificationsUseCase" as notifyUc
+participant "RetryWithdrawalCleanupUseCase" as cleanupUc
+participant "PurgeExpiredIdempotencyRecordsUseCase" as purgeUc
+participant "IdempotencyRepository" as idemRepo
+database "RDS PostgreSQL(E)" as db
+participant "설정 값 저장소\n(Parameter Store)(E)" as ssm
+participant "CloudWatch(E)" as cw
+
+note over sched, runner
+  매일 08:00 KST 한 번 시작 (T9). 같은 컨테이너 이미지를 작업 명령으로 띄움 (CRC)
+  두 번 시작되거나 하루 못 돌아도 결과가 같아야 함 (NFR-PREP-065)
+end note
+
+== 1. 작업 시작과 잠금 [NFR-PREP-065] ==
+sched ->> runner : 아침 작업 시작 {작업 이름 "아침 작업", 예정 시각} (T9) [NFR-PREP-065]
+activate runner
+runner -> runner : 오늘 날짜를 한국 시간으로 셈 (Asia/Seoul) [NFR-PREP-065]
+runner -> jobRepo : 작업 잠금 잡기 ("아침 작업") [NFR-PREP-065]
+activate jobRepo
+jobRepo -> db : 작업 기록 표에서 "아침 작업" 줄을 잠그고 읽기\n(잠금 방법은 데이터 설계에서 정함) [NFR-PREP-065]
+db --> jobRepo : 잠금 결과, 마지막 성공 날짜
+deactivate jobRepo
+alt 다른 실행이 이미 잠금을 잡음 (두 번 시작됨)
+  jobRepo --> runner : 잠금 못 잡음
+  runner -> cw : 구조화 로그 "겹친 실행 건너뜀" [NFR-PREP-065]
+  runner -->> sched : 종료 (할 일 0건, 결과 바뀜 0건)
+else 잠금 잡음
+  jobRepo --> runner : 잠금 잡음 {마지막 성공 날짜}
+  runner -> runner : 처리할 날 목록 = 마지막 성공 날짜 다음 날 ~ 오늘\n(하루 못 돌았으면 이틀 몫) [NFR-PREP-065]
+
+  == 2. 설정 값 읽기 (메모리 5분, T7) ==
+  runner -> settings : 규칙 숫자 읽기 (쉼 일수 3일, 기본 7일, 알림 순서) [UFR-PREP-450]
+  activate settings
+  alt 메모리 사본이 5분 안
+    settings --> runner : 메모리 값
+  else 메모리 사본 만료
+    settings -> ssm : 설정 값 다시 읽기 (T7)
+    alt 읽기 성공
+      ssm --> settings : 설정 값
+      settings --> runner : 새 값 (메모리에 둠)
+    else 읽기 실패
+      ssm --> settings : 오류
+      settings --> runner : 마지막 읽은 값으로 계속
+    end
+  end
+  deactivate settings
+
+  == 3. 단계 실행 (순서 고정, 단계마다 따로 실패 처리) ==
+  note over runner
+    순서: 판 끝 → 기간 끝 → 알림 → 탈퇴 뒷정리 → 멱등 키 정리
+    판 끝을 먼저 해야 "예정일"·"새 판 없음" 판정이 오늘 기준으로 맞음
+    한 단계가 실패해도 다음 단계는 계속함. 실패한 단계는 다음 실행 때 같은 고유 키로 이어 함
+  end note
+  runner -> endUc : 판 끝 판정 실행 (처리할 날 목록) [UFR-PREP-290, UFR-PREP-380]
+  activate endUc
+  ref over endUc, db : prep-worker-판끝판정과완주판정
+  endUc --> runner : 결과 {판 마쳐짐 n건, 이미 있음 n건, 실패 n건}
+  deactivate endUc
+
+  runner -> periodUc : 챌린지 기간 끝 처리 (오늘 날짜) [UFR-PREP-390]
+  activate periodUc
+  ref over periodUc, db : prep-worker-챌린지기간끝처리
+  periodUc --> runner : 결과 {기간 끝남 n건, 실패 n건}
+  deactivate periodUc
+
+  runner -> notifyUc : 아침 알림 고르기·보내기 (오늘 날짜만) [UFR-PREP-420, UFR-PREP-425, UFR-PREP-450]
+  activate notifyUc
+  ref over notifyUc, db : prep-worker-아침알림보내기
+  notifyUc --> runner : 결과 {보냄 n건, 앱 안내 n건, 건너뜀 n건}
+  deactivate notifyUc
+
+  runner -> cleanupUc : 탈퇴 뒷정리 다시 하기 [UFR-PREP-040]
+  activate cleanupUc
+  ref over cleanupUc, db : prep-worker-탈퇴뒷정리다시하기
+  cleanupUc --> runner : 결과 {지움 n건, 남김 n건}
+  deactivate cleanupUc
+
+  runner -> purgeUc : 멱등 키 정리 (보관 30일 지난 줄) [NFR-PREP-065]
+  activate purgeUc
+  purgeUc -> purgeUc : 기준 시각 = 지금 - 보관 일수(설정 값 30일, 가정)
+  purgeUc -> idemRepo : 기준 시각 전에 만든 멱등 키 지우기 (기준 시각)
+  activate idemRepo
+  idemRepo -> db : 만든 시각이 기준 시각 전인 멱등 키 줄 지우기\n(만든 시각 색인 사용, 한 트랜잭션으로 확정)
+  db --> idemRepo : 지운 수
+  idemRepo --> purgeUc : 지운 수
+  deactivate idemRepo
+  purgeUc --> runner : 결과 {지움 n건}
+  deactivate purgeUc
+  note right of purgeUc
+    밀린 날이 있어도 기준 시각 하나로 한 번에 지워짐 (두 번 돌아도 결과 같음)
+    30일 지나 다시 온 요청은 도메인 규칙(같은 상태 무시·진행 중 판 1개·판 결과 고유)이 막음
+    탈퇴한 사람의 멱등 키는 탈퇴 트랜잭션이 이미 지움
+  end note
+
+  == 4. 작업 기록과 잠금 풀기 [NFR-PREP-065] ==
+  alt 모든 단계 실패 0건
+    runner -> jobRepo : 마지막 성공 날짜 = 오늘, 마지막 성공 시각 남기고 잠금 풀기 [NFR-PREP-065]
+    activate jobRepo
+    jobRepo -> db : 작업 기록 줄 고치기 (성공 날짜·시각·단계별 건수) + 잠금 풀기
+    db --> jobRepo : 완료
+    deactivate jobRepo
+    runner -> cw : 지표 "아침 작업 마지막 성공 시각" 보내기 [NFR-PREP-065]
+  else 실패한 단계 있음
+    runner -> jobRepo : 마지막 성공 날짜는 그대로 두고 실패 단계·건수만 남기고 잠금 풀기 [NFR-PREP-065]
+    activate jobRepo
+    jobRepo -> db : 작업 기록 줄 고치기 (실패 내용) + 잠금 풀기
+    db --> jobRepo : 완료
+    deactivate jobRepo
+    runner -> cw : 구조화 로그 "아침 작업 일부 실패" (단계, 건수) [NFR-PREP-065]
+    note right of runner
+      다음 실행 때 같은 날 몫을 다시 함.
+      판 결과·알림 기록은 고유 키가 있어 두 번 해도 1개
+    end note
+  end
+  runner -->> sched : 종료
+end
+deactivate runner
+
+note over cw
+  CloudWatch 경보: "마지막 성공 시각"이 이틀(48시간) 넘게 바뀌지 않으면 운영 담당에게 알림
+  (NFR-PREP-065 실패 시 처리. 경보 설정은 물리 설계·배포에서 정함)
+end note
+
+@enduml

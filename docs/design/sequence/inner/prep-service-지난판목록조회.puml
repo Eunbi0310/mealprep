@@ -1,0 +1,63 @@
+@startuml prep-service-지난판목록조회
+!theme mono
+
+title prep-service - 지난 판 목록 조회 (P02, v1.1)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-PREP-050, 외부 시퀀스 02 1장, api-path-list.md 4장 P02, R7(?status=ended), T2·T6, SC1
+' 구조: Router → UseCase → 읽기 전용 Repository(약속). 쓰기 0건
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+
+participant "PlanRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "ListEndedPlansUseCase" as uc
+participant "MemberRepository" as memberRepo
+participant "PlanReadRepository\n(읽기 전용 조회 약속)" as readRepo
+database "RDS PostgreSQL(E)" as db
+
+-> router : GET /api/prep/plans?status=ended [UFR-PREP-050]
+activate router
+router -> router : 토큰 검증 의존성: 진입점이 검증한 sub 꺼내기 (없으면 401, SC1)
+router -> router : 질의 값 검사 (status는 "ended"만 받음) [UFR-PREP-050]
+alt status가 없거나 다른 값
+  <-- router : 400 {받는 값 안내}
+end
+router -> uc : 지난 판 목록 조회 (sub) [UFR-PREP-050]
+activate uc
+
+uc -> memberRepo : sub로 회원 찾기
+activate memberRepo
+memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+db --> memberRepo : 회원 또는 없음
+memberRepo --> uc : 회원 번호 또는 없음
+deactivate memberRepo
+alt 회원 없음 (탈퇴 뒤 남은 토큰)
+  uc --> router : 회원 없음
+  <-- router : 401 MEMBER_NOT_FOUND
+end
+
+uc -> readRepo : 본인 끝난 판 목록 읽기 (최근 판 먼저) [UFR-PREP-050]
+activate readRepo
+readRepo -> db : 본인 판 가운데 "판 끝남"인 판을 시작 날 최근 순으로 읽고,\n판마다 시작 날·메뉴 이름(통에 복사된 이름을 겹침 없이)·만든 통 수·먹은 통 수 모으기
+db --> readRepo : 판 목록
+readRepo --> uc : 판 요약 목록
+deactivate readRepo
+note right of uc
+  만든 통 수·먹은 통 수는 판 결과의 최신 값 기준 (판 결과 고치기 UFR-PREP-350 반영, 가정)
+  완료율은 응답에 넣지 않음. 화면이 먹은 통 수를 먼저, 크게 보임 (PRD 9장 원칙 2)
+  개수 제한은 API 설계에서 정함 (가정: 첫 버전은 판 수가 적어 모두 줌)
+end note
+
+alt 저장소 오류·시간 초과
+  uc --> router : 읽기 실패
+  <-- router : 500 (화면 "잠시 뒤 다시 볼 수 있어요", 새 판 시작은 막지 않음) [UFR-PREP-050]
+else 끝난 판 없음 (첫 판)
+  uc --> router : 빈 목록
+  <-- router : 200 OK {판 목록 비어 있음} (화면 "첫 판을 시작해 볼까요?") [UFR-PREP-050]
+else 끝난 판 있음
+  uc --> router : 판 요약 목록
+  <-- router : 200 OK {판마다 판 번호, 시작 날, 메뉴 이름, 만든 통 수, 먹은 통 수} [UFR-PREP-050]
+end
+deactivate uc
+deactivate router
+
+@enduml

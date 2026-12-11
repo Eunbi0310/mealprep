@@ -1,0 +1,1017 @@
+openapi: 3.0.3
+info:
+  title: recipe-service API (레시피안내 서비스)
+  version: 1.0.0
+  description: |
+    밀프렙 트레이너(가칭) 레시피안내 서비스 API. 공식 자료로 확인된 레시피·보관 안내·맛 바꾸기 안내를 읽기 전용으로 제공함.
+
+    - 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 2 API 설계
+    - 근거: docs/design/sequence/api-path-list.md 5장(R01 ~ R06), 8장 4번,
+      docs/design/sequence/inner/recipe-service-*.puml, docs/plan/design/userstory.md(UFR-RCP-010 ~ 080, UFR-PREP-155, NFR-RCP-010 ~ 030)
+    - 구현: Python FastAPI(Pydantic v2), AWS API Gateway 뒤. 저장소(DB) 없음. S3 레시피 내용 파일을 메모리에 5분 캐시(Cache-Aside, T13)
+    - 공개: 모든 경로가 로그인 없이 쓰는 GET. 진입점(API Gateway) 요청 상한만 걸림(SC7). 쓰기 경로 0개라 멱등 키·보낼 목록 해당 없음
+    - prep-service를 부르지 않음(P2). 화면은 이 응답의 recipeId·version·name을 prep-service P08로 넘겨 판에 복사함
+    - 안내 열람 기록(보관 방법이 보임, 재료 단추 씀, 연 안내 번호)은 이 서비스가 남기지 않음. 화면이 prep-service P13 guide-views로 보냄
+    - 문구 규칙: 내용 파일의 확인된 문구를 한 글자도 바꾸지 않고 돌려줌. 인공지능이 만든 문구 0건(PRD 8.8 R7).
+      보관 문구는 출처·자료 발행일·확인한 날짜 셋이 모두 있을 때만 돌려주고, 하나라도 빠지면 status=UNVERIFIED("확인 안 됨")로 문구 없이 돌려줌
+    - 필드 이름은 camelCase, 오류 코드는 대문자 스네이크(prep-service API와 같은 규칙)
+    - 입력 형식 오류는 FastAPI 기본 422가 아니라 400 VALIDATION_ERROR로 돌려줌(RequestValidationError 처리기를 바꿈)
+    - x-release는 첫 출시 묶음 참고 값(userstory.md 7장 기본값 기준)
+  contact:
+    name: mealprep 팀 (아키)
+
+servers:
+  - url: https://virtserver.swaggerhub.com/mealprep/recipe-service/1.0.0
+    description: SwaggerHub Mock Server
+  - url: https://{gatewayHost}
+    description: AWS API Gateway (주소는 물리 설계에서 확정)
+    variables:
+      gatewayHost:
+        default: api.mealprep.example
+  - url: http://localhost:{port}
+    description: 개발자 PC 로컬 실행 (uvicorn)
+    variables:
+      port:
+        default: '8000'
+
+# 공개 API: 인증 요구 없음 (로그인 토큰 없이 호출)
+security: []
+
+tags:
+  - name: Recipes
+    description: 레시피 목록·상세와 보관 방법 (UFR-RCP-010 ~ 030)
+  - name: SauceGuides
+    description: 소스 변주 안내 (UFR-RCP-040)
+  - name: StorageGuides
+    description: 공통 보관 안내 3줄과 담은 통 보관 방법 다시 보기 (UFR-PREP-155, UFR-RCP-050)
+  - name: FlavorGuides
+    description: 맛 바꾸기 세 칸 안내 (UFR-RCP-060 ~ 080)
+
+paths:
+  # R11: 고정 글자 경로를 경로 변수(/{recipeId})보다 먼저 등록함 (FastAPI 라우터 등록 순서 주의)
+  /api/recipes/sauce-guides:
+    get:
+      tags:
+        - SauceGuides
+      summary: 소스 변주 안내 조회 (R03)
+      description: |
+        고른 소스 방식((가) 만드는 날 소스를 달리해 조리 / (나) 소스 따로 담기)의 변주 방법과 소스 목록을 돌려줌.
+        소스마다 협찬 여부와 보관 문구(확인 표시 규칙 적용)가 있음.
+        고른 방식은 이 서비스가 남기지 않음. 화면이 P08 판 레시피 확정 때 prep-service로 넘김.
+      operationId: getSauceGuide
+      x-user-story: UFR-RCP-040
+      x-controller: RecipeRouter
+      x-release: v1.1
+      security: []
+      parameters:
+        - name: method
+          in: query
+          required: true
+          description: 소스 방식. a = (가) 만드는 날 소스를 달리해 조리, b = (나) 소스 따로 담기
+          schema:
+            type: string
+            enum: [a, b]
+          example: b
+      responses:
+        '200':
+          description: 소스 변주 안내
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SauceGuideResponse'
+        '400':
+          description: method 없음 또는 a, b 밖의 값
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: VALIDATION_ERROR
+                message: 소스 방식은 (가) 또는 (나)만 고를 수 있어요
+                details:
+                  - field: method
+                    reason: a 또는 b만 허용
+                context: null
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ContentUnavailable'
+
+  /api/recipes/storage-guides/common:
+    get:
+      tags:
+        - StorageGuides
+      summary: 공통 보관 안내 3줄 조회 (R04)
+      description: |
+        만든 통 수 기록 화면과 보관 안내 다시 보기(조건부 미통과 v1.0)에서 쓰는 공통 보관 안내 3줄.
+        줄마다 출처·자료 발행일·확인한 날짜가 모두 있을 때만 문구를 돌려주고, 빠진 줄은 문구 없이 UNVERIFIED로 돌려줌(자리 수 3 유지).
+        조건부(솔루션 2)와 상관없이 v1.0에 들어감.
+      operationId: getCommonStorageGuide
+      x-user-story: UFR-PREP-155
+      x-controller: RecipeRouter
+      x-release: v1.0
+      security: []
+      responses:
+        '200':
+          description: 공통 보관 안내
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommonStorageGuideResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ContentUnavailable'
+
+  /api/recipes/storage-guides:
+    get:
+      tags:
+        - StorageGuides
+      summary: 담은 통 메뉴의 보관 방법 다시 보기 (R05)
+      description: |
+        판에 복사해 둔 레시피 번호·버전 목록을 받아 메뉴마다 냉장·냉동 보관 방법과 공통 3줄을 함께 돌려줌.
+        - 늘 현재(가장 최근 확인된) 버전 문구로 답함. 지난 버전 문구는 읽지 않음
+        - 요청 버전이 현재 버전과 다르면 그 항목에 requestedVersion·currentVersion·contentChanged=true("내용이 바뀜")를 붙임
+        - 내용 파일에 없는 번호는 오류가 아니라 found=false, 보관 문구 UNVERIFIED("확인 안 됨")로 돌려줌
+        - 같은 "번호:버전"이 여러 번 오면 한 번만 처리함
+        - 내 메뉴 통은 레시피 번호가 없어 refs에 넣지 않음. 화면이 "보관 방법 확인 안 됨" + 공통 3줄로 보임
+      operationId: getStorageGuidesByRefs
+      x-user-story: UFR-RCP-050
+      x-controller: RecipeRouter
+      x-release: v1.1 (조건부, 솔루션 2 통과 때 v1.0)
+      security: []
+      parameters:
+        - name: refs
+          in: query
+          required: true
+          description: '"레시피 번호:버전"을 쉼표로 이음. 1 ~ 28개(판 통 수 범위)'
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 28
+            items:
+              type: string
+              pattern: '^[a-z0-9][a-z0-9-]{0,39}:[1-9][0-9]{0,5}$'
+          example: ['jeyuk-bokkeum:3', 'gyeran-jangjorim:1']
+      responses:
+        '200':
+          description: 메뉴별 보관 방법
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorageGuidesResponse'
+        '400':
+          description: refs 없음, "번호:버전" 형식 오류, 개수 1 ~ 28 밖
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: VALIDATION_ERROR
+                message: 요청 형식이 맞지 않아요
+                details:
+                  - field: refs
+                    reason: '"번호:버전" 꼴로 1 ~ 28개'
+                context: null
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ContentUnavailable'
+
+  /api/recipes/flavor-guides:
+    get:
+      tags:
+        - FlavorGuides
+      summary: 맛 바꾸기 세 칸 안내 조회 (R06)
+      description: |
+        [질렸어요] 같은 재료 다른 한 끼, [얼린 통] 녹이기·다시 데우기, [오늘 소스] 소스 목록을 한 번에 돌려줌(결정 8).
+        - 출시 조건: 공식 첫 줄("상태가 의심되면 먹지 않기"에 해당하는 문구)이 확인 표에 없으면 available=false, 안내 본문 없음
+        - 내 메뉴·메뉴 없는 통은 recipeId 없이 부름. recipeId가 없거나 내용 파일에 없는 번호면 scope=GENERAL(메뉴와 상관없는 안내),
+          그것도 없으면 sameIngredientMeals가 빈 목록(화면 "아직 안내가 없어요")
+        - 요청 version이 현재 버전과 다르면 현재 버전 안내로 답하고 requestedVersion·currentVersion·contentChanged=true를 붙임
+        - 녹이기는 공식 자료를 찾기 전까지 모든 메뉴 UNVERIFIED. 다시 데우기는 확인 표시 규칙 적용
+        - 오늘 소스 칸을 (나) 판에만 보이는 판단은 화면 몫. 고른 소스는 어디에도 남지 않음
+        - 연 안내 번호(guideId)·바꿔 먹음은 화면이 prep-service P13·P11로 보냄
+      operationId: getFlavorGuide
+      x-user-story: UFR-RCP-060, UFR-RCP-070, UFR-RCP-080
+      x-controller: RecipeRouter
+      x-release: v1.1
+      security: []
+      parameters:
+        - name: recipeId
+          in: query
+          required: false
+          description: 오늘의 통에 붙은 레시피 번호(판 사본). 내 메뉴·메뉴 없는 통이면 보내지 않음
+          schema:
+            $ref: '#/components/schemas/RecipeId'
+          example: jeyuk-bokkeum
+        - name: version
+          in: query
+          required: false
+          description: 판에 복사해 둔 레시피 버전. recipeId가 있으면 반드시 함께 보냄
+          schema:
+            $ref: '#/components/schemas/RecipeVersion'
+          example: 3
+      responses:
+        '200':
+          description: 맛 바꾸기 안내 (출시 조건 미충족이면 available=false)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlavorGuideResponse'
+              examples:
+                recipe:
+                  summary: 레시피 통, 내용이 바뀐 경우
+                  value:
+                    available: true
+                    safetyFirstLine:
+                      status: VERIFIED
+                      text: 냄새·색·맛이 평소와 다르면 먹지 마세요
+                      source:
+                        name: 식품의약품안전처
+                        url: https://www.mfds.go.kr
+                        publishedOn: '2025-06-30'
+                        checkedOn: '2026-12-01'
+                    scope: RECIPE
+                    recipeId: jeyuk-bokkeum
+                    requestedVersion: 2
+                    currentVersion: 3
+                    contentChanged: true
+                    sameIngredientMeals:
+                      - guideId: fg-jeyuk-01
+                        text: 밥 위에 올리고 달걀 프라이를 얹어 제육덮밥으로
+                      - guideId: fg-jeyuk-02
+                        text: 잘게 썰어 김치와 함께 볶음밥으로
+                      - guideId: fg-jeyuk-03
+                        text: 상추·깻잎에 싸서 쌈으로
+                    frozen:
+                      thawing:
+                        status: UNVERIFIED
+                        text: null
+                        source: null
+                      reheating:
+                        status: VERIFIED
+                        text: 속까지 70℃에서 3분 이상 데우기
+                        source:
+                          name: 식품의약품안전처
+                          url: https://www.mfds.go.kr
+                          publishedOn: '2010-01-01'
+                          checkedOn: '2026-12-01'
+                    sauces:
+                      - sauceId: sauce-gochujang
+                        name: 고추장 소스
+                        sponsored: false
+                    contentVersion: 2026.12.11-01
+                notAvailable:
+                  summary: 공식 첫 줄이 확인 표에 없음 (출시 조건 미충족)
+                  value:
+                    available: false
+                    safetyFirstLine: null
+                    scope: null
+                    recipeId: null
+                    requestedVersion: null
+                    currentVersion: null
+                    contentChanged: false
+                    sameIngredientMeals: []
+                    frozen: null
+                    sauces: []
+                    contentVersion: 2026.12.11-01
+        '400':
+          description: recipeId만 있고 version 없음, 형식 오류
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: VALIDATION_ERROR
+                message: 요청 형식이 맞지 않아요
+                details:
+                  - field: version
+                    reason: recipeId가 있으면 version도 필요
+                context: null
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ContentUnavailable'
+
+  /api/recipes:
+    get:
+      tags:
+        - Recipes
+      summary: 레시피 목록 조회와 재료 단추 거르기 (R01)
+      description: |
+        레시피 목록을 돌려줌. 레시피마다 협찬 여부와 보관 방법 확인 여부(storageVerified)가 있음.
+        - ingredients(v1.2, 선택, 1 ~ 3개)를 주면 고른 재료가 모두 든 레시피만 남김(내용 파일 재료 칸과 똑같이 맞추기, 사람이 정한 표 안 규칙)
+        - 걸렀는데 맞는 레시피가 0개면 noMatch=true와 함께 전체 목록을 돌려줌(화면 "이 재료로는 아직 레시피가 없어요")
+        - 빈 값은 버리고 중복은 한 번만 셈
+        - 협찬 레시피만 남는 목록 0개(내용 파일 규칙, CI 검사). 인공지능이 고르거나 추천하는 처리 0건
+        - 누른 재료는 어디에도 저장하지 않음(저장 0건, NFR-S7). 앱 로그에 재료 값을 남기지 않음.
+          확인 필요: 진입점 접근 로그에 질의 문자열(?ingredients=)이 남으면 "누른 재료 저장 0건"과 어긋날 수 있음 → 물리 설계에서 확인
+        - "재료 단추 씀" 표시는 화면이 prep-service P13으로 보냄
+      operationId: listRecipes
+      x-user-story: UFR-RCP-010, UFR-RCP-020
+      x-controller: RecipeRouter
+      x-release: v1.1 (조건부, 솔루션 2 통과 때 v1.0) / ingredients v1.2
+      security: []
+      parameters:
+        - name: ingredients
+          in: query
+          required: false
+          description: 재료 단추 값(쉼표로 이음). 0개면 전체 목록, 1 ~ 3개
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 3
+            items:
+              type: string
+              minLength: 1
+              maxLength: 20
+          example: [계란, 양파]
+      responses:
+        '200':
+          description: 레시피 목록
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeListResponse'
+              examples:
+                all:
+                  summary: 전체 목록
+                  value:
+                    recipes:
+                      - recipeId: jeyuk-bokkeum
+                        version: 3
+                        name: 제육볶음
+                        sponsored: false
+                        storageVerified: true
+                        ingredients: [돼지고기, 양파, 고추장]
+                      - recipeId: gyeran-jangjorim
+                        version: 1
+                        name: 메추리알 장조림
+                        sponsored: true
+                        storageVerified: false
+                        ingredients: [메추리알, 간장]
+                    filtered: false
+                    noMatch: false
+                    appliedIngredients: []
+                    contentVersion: 2026.12.11-01
+                noMatch:
+                  summary: 재료로 걸렀는데 맞는 레시피 없음
+                  value:
+                    recipes:
+                      - recipeId: jeyuk-bokkeum
+                        version: 3
+                        name: 제육볶음
+                        sponsored: false
+                        storageVerified: true
+                        ingredients: [돼지고기, 양파, 고추장]
+                    filtered: true
+                    noMatch: true
+                    appliedIngredients: [두부]
+                    contentVersion: 2026.12.11-01
+        '400':
+          description: 재료 4개 이상 또는 형식 오류 (화면 검사를 거치지 않은 요청)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: VALIDATION_ERROR
+                message: 재료는 3개까지 고를 수 있어요
+                details:
+                  - field: ingredients
+                    reason: 1 ~ 3개
+                context: null
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ContentUnavailable'
+
+  /api/recipes/{recipeId}:
+    get:
+      tags:
+        - Recipes
+      summary: 레시피 상세와 보관 방법 조회 (R02)
+      description: |
+        레시피 상세와 나눠 담기·냉장·냉동 보관 방법을 돌려줌.
+        문구마다 출처·자료 발행일·확인한 날짜가 모두 있을 때만 문구를 돌려주고, 하나라도 빠지거나 문구가 없으면 UNVERIFIED("확인 안 됨").
+        CI가 빠진 칸 문구를 이미 막지만(NFR-RCP-010) 서비스에서 한 번 더 막음(두 겹).
+        응답의 recipeId·version·name은 화면이 P08 PUT /api/prep/plans/{planId}/recipes로 판에 복사함.
+      operationId: getRecipe
+      x-user-story: UFR-RCP-030
+      x-controller: RecipeRouter
+      x-release: v1.0 (표시 규칙) / 경로 사용은 R01과 함께
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeIdPath'
+      responses:
+        '200':
+          description: 레시피 상세
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetailResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: 내용 파일에 없는 레시피 번호
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: RECIPE_NOT_FOUND
+                message: 레시피를 찾을 수 없어요
+                details: []
+                context:
+                  recipeId: jeyuk-bokkeum
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ContentUnavailable'
+
+components:
+  parameters:
+    RecipeIdPath:
+      name: recipeId
+      in: path
+      required: true
+      description: 레시피 번호 (내용 파일의 키, 소문자·숫자·하이픈 1 ~ 40자. 형식은 가정, 데이터 설계에서 확정)
+      schema:
+        $ref: '#/components/schemas/RecipeId'
+      example: jeyuk-bokkeum
+
+  responses:
+    BadRequest:
+      description: 요청 형식 오류 (Pydantic 검증 오류도 422 대신 400)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: VALIDATION_ERROR
+            message: 요청 형식이 맞지 않아요
+            details:
+              - field: recipeId
+                reason: 소문자·숫자·하이픈 1 ~ 40자
+            context: null
+    TooManyRequests:
+      description: 진입점 요청 상한 넘음 (API Gateway가 돌려줌, SC7. 진입점 응답 본문 맞추기는 물리 설계에서 확정)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: TOO_MANY_REQUESTS
+            message: 잠시 뒤 다시 시도해 주세요
+            details: []
+            context: null
+    ContentUnavailable:
+      description: |
+        내용 파일을 읽을 수 없고 메모리 사본도 없음 (시작 직후 첫 읽기 실패). 지난 사본이 있으면 503 대신 지난 사본으로 200.
+        화면은 그 칸만 "지금은 볼 수 없어요"로 보이고 체크·판 기록은 그대로 진행(NFR-RCP-020)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            code: CONTENT_UNAVAILABLE
+            message: 지금은 볼 수 없어요
+            details: []
+            context: null
+
+  schemas:
+    ErrorResponse:
+      type: object
+      description: 공통 오류 모양 (prep-service API와 같음)
+      required: [code, message, details, context]
+      properties:
+        code:
+          type: string
+          description: 대문자 스네이크 오류 코드
+          enum: [VALIDATION_ERROR, RECIPE_NOT_FOUND, TOO_MANY_REQUESTS, CONTENT_UNAVAILABLE, INTERNAL_ERROR]
+          example: VALIDATION_ERROR
+        message:
+          type: string
+          description: 화면에 그대로 보여도 되는 한국어 문장
+          example: 요청 형식이 맞지 않아요
+        details:
+          type: array
+          description: 칸별 오류 (없으면 빈 목록)
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+        context:
+          type: object
+          nullable: true
+          description: 화면 처리에 필요한 덧붙임 값 (없으면 null, prep-service와 같음)
+          additionalProperties: true
+          example: null
+
+    ErrorDetail:
+      type: object
+      required: [field, reason]
+      properties:
+        field:
+          type: string
+          example: ingredients
+        reason:
+          type: string
+          example: 1 ~ 3개
+
+    RecipeId:
+      type: string
+      description: 레시피 번호 (형식 가정, 데이터 설계에서 확정)
+      pattern: '^[a-z0-9][a-z0-9-]{0,39}$'
+      example: jeyuk-bokkeum
+
+    RecipeVersion:
+      type: integer
+      description: 레시피 버전 (레시피를 고칠 때마다 1씩 늘어남, NFR-RCP-010)
+      minimum: 1
+      example: 3
+
+    ContentVersion:
+      type: string
+      description: 내용 파일 버전 (S3에 올린 내용 파일 한 벌의 버전. 캐시 확인·되돌림 추적용)
+      example: 2026.12.11-01
+
+    SourceInfo:
+      type: object
+      description: 공식 자료 출처 정보 (셋 중 하나라도 없으면 문구를 내보내지 않음)
+      required: [name, publishedOn, checkedOn]
+      properties:
+        name:
+          type: string
+          description: 출처 이름
+          example: 식품의약품안전처
+        url:
+          type: string
+          format: uri
+          nullable: true
+          description: 출처 주소 (있을 때만)
+          example: https://www.mfds.go.kr
+        publishedOn:
+          type: string
+          format: date
+          description: 자료 발행일 (자료가 나온 날)
+          example: '2025-06-30'
+        checkedOn:
+          type: string
+          format: date
+          description: 확인한 날짜 (우리가 다시 확인한 날)
+          example: '2026-12-01'
+
+    VerifiedText:
+      type: object
+      description: |
+        확인 표시 규칙(UFR-RCP-030)을 거친 문구 한 칸.
+        VERIFIED = 내용 파일의 확인된 문구 그대로 + 출처. UNVERIFIED = "확인 안 됨"(text·source는 null, 화면이 "확인 안 됨" 표시)
+      required: [status, text, source]
+      properties:
+        status:
+          type: string
+          enum: [VERIFIED, UNVERIFIED]
+          example: VERIFIED
+        text:
+          type: string
+          nullable: true
+          description: 확인된 문구 (한 글자도 바꾸지 않음). UNVERIFIED면 null
+          example: 식힌 뒤 냉장 보관하기
+        source:
+          allOf:
+            - $ref: '#/components/schemas/SourceInfo'
+          nullable: true
+          description: 출처 정보. UNVERIFIED면 null
+
+    CommonStorageLine:
+      type: object
+      description: 공통 보관 안내 한 줄
+      required: [lineNo, guide]
+      properties:
+        lineNo:
+          type: integer
+          minimum: 1
+          maximum: 3
+          example: 1
+        guide:
+          $ref: '#/components/schemas/VerifiedText'
+
+    RecipeStorage:
+      type: object
+      description: 레시피 보관 방법 (나눠 담기·냉장·냉동)
+      required: [portioning, fridge, freezer]
+      properties:
+        portioning:
+          $ref: '#/components/schemas/VerifiedText'
+        fridge:
+          $ref: '#/components/schemas/VerifiedText'
+        freezer:
+          $ref: '#/components/schemas/VerifiedText'
+
+    RecipeSummary:
+      type: object
+      required: [recipeId, version, name, sponsored, storageVerified, ingredients]
+      properties:
+        recipeId:
+          $ref: '#/components/schemas/RecipeId'
+        version:
+          $ref: '#/components/schemas/RecipeVersion'
+        name:
+          type: string
+          description: 레시피 이름 (판에 복사되는 이름 문구)
+          example: 제육볶음
+        sponsored:
+          type: boolean
+          description: 협찬 레시피 여부 (true면 화면이 제목·첫 부분에 "협찬" 표시)
+          example: false
+        storageVerified:
+          type: boolean
+          description: 보관 문구에 출처·자료 발행일·확인한 날짜가 모두 있음
+          example: true
+        ingredients:
+          type: array
+          description: 내용 파일 재료 칸 값
+          items:
+            type: string
+          example: [돼지고기, 양파, 고추장]
+
+    RecipeListResponse:
+      type: object
+      required: [recipes, filtered, noMatch, appliedIngredients, contentVersion]
+      properties:
+        recipes:
+          type: array
+          description: 레시피 목록. noMatch=true면 전체 목록
+          items:
+            $ref: '#/components/schemas/RecipeSummary'
+        filtered:
+          type: boolean
+          description: 재료로 걸렀는지
+          example: true
+        noMatch:
+          type: boolean
+          description: 재료로 걸렀는데 맞는 레시피 0개 (화면 "이 재료로는 아직 레시피가 없어요")
+          example: false
+        appliedIngredients:
+          type: array
+          description: 빈 값·중복을 정리한 뒤 적용한 재료 (응답에만 있고 저장하지 않음)
+          items:
+            type: string
+          example: [계란, 양파]
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'
+
+    RecipeDetailResponse:
+      type: object
+      required: [recipeId, version, name, sponsored, ingredients, storage, contentVersion]
+      properties:
+        recipeId:
+          $ref: '#/components/schemas/RecipeId'
+        version:
+          $ref: '#/components/schemas/RecipeVersion'
+        name:
+          type: string
+          example: 제육볶음
+        sponsored:
+          type: boolean
+          example: false
+        ingredients:
+          type: array
+          items:
+            type: string
+          example: [돼지고기, 양파, 고추장]
+        storage:
+          $ref: '#/components/schemas/RecipeStorage'
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'
+      example:
+        recipeId: jeyuk-bokkeum
+        version: 3
+        name: 제육볶음
+        sponsored: false
+        ingredients: [돼지고기, 양파, 고추장]
+        storage:
+          portioning:
+            status: VERIFIED
+            text: 한 끼 양씩 나눠 담기
+            source:
+              name: 식품의약품안전처
+              url: https://www.mfds.go.kr
+              publishedOn: '2025-06-30'
+              checkedOn: '2026-12-01'
+          fridge:
+            status: VERIFIED
+            text: 식힌 뒤 냉장 보관하기
+            source:
+              name: 식품의약품안전처
+              url: https://www.mfds.go.kr
+              publishedOn: '2025-06-30'
+              checkedOn: '2026-12-01'
+          freezer:
+            status: UNVERIFIED
+            text: null
+            source: null
+        contentVersion: 2026.12.11-01
+
+    SauceItem:
+      type: object
+      required: [sauceId, name, sponsored, storage]
+      properties:
+        sauceId:
+          type: string
+          example: sauce-gochujang
+        name:
+          type: string
+          example: 고추장 소스
+        sponsored:
+          type: boolean
+          description: 후원 소스면 true (화면이 "협찬" 표시)
+          example: false
+        storage:
+          $ref: '#/components/schemas/VerifiedText'
+
+    SauceGuideResponse:
+      type: object
+      required: [method, howTo, sauces, contentVersion]
+      properties:
+        method:
+          type: string
+          enum: [a, b]
+          example: b
+        howTo:
+          type: array
+          description: 변주 방법 문장 (내용 파일 문구 그대로)
+          items:
+            type: string
+          example: [소스는 작은 통에 따로 담아 먹기 직전에 뿌리기]
+        sauces:
+          type: array
+          items:
+            $ref: '#/components/schemas/SauceItem'
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'
+      example:
+        method: b
+        howTo: [소스는 작은 통에 따로 담아 먹기 직전에 뿌리기]
+        sauces:
+          - sauceId: sauce-gochujang
+            name: 고추장 소스
+            sponsored: false
+            storage:
+              status: UNVERIFIED
+              text: null
+              source: null
+        contentVersion: 2026.12.11-01
+
+    CommonStorageGuideResponse:
+      type: object
+      required: [lines, contentVersion]
+      properties:
+        lines:
+          type: array
+          description: 공통 보관 안내 3줄 (빠진 칸이 있는 줄은 UNVERIFIED)
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CommonStorageLine'
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'
+      example:
+        lines:
+          - lineNo: 1
+            guide:
+              status: VERIFIED
+              text: 상온에 2시간 넘게 두지 않기
+              source:
+                name: 식품의약품안전처
+                url: https://www.mfds.go.kr
+                publishedOn: '2010-01-01'
+                checkedOn: '2026-12-01'
+          - lineNo: 2
+            guide:
+              status: VERIFIED
+              text: 식혀서 냉장
+              source:
+                name: 식품의약품안전처
+                url: https://www.mfds.go.kr
+                publishedOn: '2010-01-01'
+                checkedOn: '2026-12-01'
+          - lineNo: 3
+            guide:
+              status: UNVERIFIED
+              text: null
+              source: null
+        contentVersion: 2026.12.11-01
+
+    StorageGuideItem:
+      type: object
+      description: 담은 통 메뉴 하나의 보관 방법
+      required: [recipeId, requestedVersion, currentVersion, contentChanged, found, name, fridge, freezer]
+      properties:
+        recipeId:
+          $ref: '#/components/schemas/RecipeId'
+        requestedVersion:
+          $ref: '#/components/schemas/RecipeVersion'
+        currentVersion:
+          allOf:
+            - $ref: '#/components/schemas/RecipeVersion'
+          nullable: true
+          description: 내용 파일의 현재 버전. found=false면 null
+        contentChanged:
+          type: boolean
+          description: 요청 버전과 현재 버전이 다름 ("내용이 바뀜" 표시)
+          example: false
+        found:
+          type: boolean
+          description: 내용 파일에 레시피가 있음. false면 보관 문구 UNVERIFIED
+          example: true
+        name:
+          type: string
+          nullable: true
+          description: 현재 레시피 이름 (참고용. 화면의 통 이름은 판에 복사된 문구 그대로). found=false면 null
+          example: 제육볶음
+        fridge:
+          $ref: '#/components/schemas/VerifiedText'
+        freezer:
+          $ref: '#/components/schemas/VerifiedText'
+
+    StorageGuidesResponse:
+      type: object
+      required: [common, items, contentVersion]
+      properties:
+        common:
+          type: array
+          description: 공통 보관 안내 3줄 (R04와 같은 규칙, 내 메뉴 통 안내용)
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/CommonStorageLine'
+        items:
+          type: array
+          description: 받은 refs 순서대로, 중복 정리 뒤 메뉴마다 하나
+          items:
+            $ref: '#/components/schemas/StorageGuideItem'
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'
+      example:
+        common:
+          - lineNo: 1
+            guide:
+              status: VERIFIED
+              text: 상온에 2시간 넘게 두지 않기
+              source:
+                name: 식품의약품안전처
+                url: https://www.mfds.go.kr
+                publishedOn: '2010-01-01'
+                checkedOn: '2026-12-01'
+          - lineNo: 2
+            guide:
+              status: VERIFIED
+              text: 식혀서 냉장
+              source:
+                name: 식품의약품안전처
+                url: https://www.mfds.go.kr
+                publishedOn: '2010-01-01'
+                checkedOn: '2026-12-01'
+          - lineNo: 3
+            guide:
+              status: UNVERIFIED
+              text: null
+              source: null
+        items:
+          - recipeId: jeyuk-bokkeum
+            requestedVersion: 2
+            currentVersion: 3
+            contentChanged: true
+            found: true
+            name: 제육볶음
+            fridge:
+              status: VERIFIED
+              text: 식힌 뒤 냉장 보관하기
+              source:
+                name: 식품의약품안전처
+                url: https://www.mfds.go.kr
+                publishedOn: '2025-06-30'
+                checkedOn: '2026-12-01'
+            freezer:
+              status: UNVERIFIED
+              text: null
+              source: null
+          - recipeId: old-recipe
+            requestedVersion: 1
+            currentVersion: null
+            contentChanged: false
+            found: false
+            name: null
+            fridge:
+              status: UNVERIFIED
+              text: null
+              source: null
+            freezer:
+              status: UNVERIFIED
+              text: null
+              source: null
+        contentVersion: 2026.12.11-01
+
+    SameIngredientMeal:
+      type: object
+      description: 같은 재료 다른 한 끼 안내 하나 (사람이 만든 문구)
+      required: [guideId, text]
+      properties:
+        guideId:
+          type: string
+          description: 안내 번호 (화면이 P13 guide-views로 보냄)
+          example: fg-jeyuk-01
+        text:
+          type: string
+          example: 밥 위에 올리고 달걀 프라이를 얹어 제육덮밥으로
+
+    FrozenGuide:
+      type: object
+      description: '[얼린 통] 칸'
+      required: [thawing, reheating]
+      properties:
+        thawing:
+          allOf:
+            - $ref: '#/components/schemas/VerifiedText'
+          description: 녹이기. 공식 자료를 찾기 전까지 모든 메뉴 UNVERIFIED
+        reheating:
+          allOf:
+            - $ref: '#/components/schemas/VerifiedText'
+          description: 다시 데우기. 확인 표시 규칙 적용
+
+    FlavorSauce:
+      type: object
+      required: [sauceId, name, sponsored]
+      properties:
+        sauceId:
+          type: string
+          example: sauce-gochujang
+        name:
+          type: string
+          example: 고추장 소스
+        sponsored:
+          type: boolean
+          example: false
+
+    FlavorGuideResponse:
+      type: object
+      required: [available, safetyFirstLine, scope, recipeId, requestedVersion, currentVersion, contentChanged,
+                 sameIngredientMeals, frozen, sauces, contentVersion]
+      properties:
+        available:
+          type: boolean
+          description: 공식 첫 줄이 확인 표에 있음 (출시 조건). false면 아래 안내 칸은 null·빈 목록
+          example: true
+        safetyFirstLine:
+          allOf:
+            - $ref: '#/components/schemas/VerifiedText'
+          nullable: true
+          description: 맨 위 공식 첫 줄("상태가 의심되면 먹지 않기"에 해당). available=false면 null
+        scope:
+          type: string
+          enum: [RECIPE, GENERAL]
+          nullable: true
+          description: RECIPE = 그 레시피 안내, GENERAL = 메뉴와 상관없는 안내(recipeId 없음·없는 번호). available=false면 null
+          example: RECIPE
+        recipeId:
+          allOf:
+            - $ref: '#/components/schemas/RecipeId'
+          nullable: true
+          description: scope=RECIPE일 때 레시피 번호
+        requestedVersion:
+          allOf:
+            - $ref: '#/components/schemas/RecipeVersion'
+          nullable: true
+          description: 요청한 버전 (scope=RECIPE일 때)
+        currentVersion:
+          allOf:
+            - $ref: '#/components/schemas/RecipeVersion'
+          nullable: true
+          description: 안내를 꺼낸 현재 버전 (scope=RECIPE일 때)
+        contentChanged:
+          type: boolean
+          description: 요청 버전과 현재 버전이 다름 ("내용이 바뀜" 표시)
+          example: false
+        sameIngredientMeals:
+          type: array
+          description: '[질렸어요] 같은 재료 다른 한 끼 (RECIPE면 3 ~ 5가지. 빈 목록이면 화면 "아직 안내가 없어요")'
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/SameIngredientMeal'
+        frozen:
+          allOf:
+            - $ref: '#/components/schemas/FrozenGuide'
+          nullable: true
+          description: available=false면 null
+        sauces:
+          type: array
+          description: '[오늘 소스] 이 레시피에 맞는 소스 목록. 비면 화면이 [질렸어요]를 먼저 보임'
+          items:
+            $ref: '#/components/schemas/FlavorSauce'
+        contentVersion:
+          $ref: '#/components/schemas/ContentVersion'

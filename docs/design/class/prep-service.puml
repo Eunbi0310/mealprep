@@ -1,0 +1,3498 @@
+@startuml prep-service
+!theme mono
+
+title prep-service (prep-worker 포함) - 상세 클래스 다이어그램 (Clean)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 3-3 2단계 (서비스별 클래스 설계, prep-service 담당)
+' 근거: docs/design/api/prep-service-api.yaml (operation 27개, x-controller 10개, 스키마),
+'       docs/design/sequence/inner/prep-service-*.puml 18개 · prep-worker-*.puml 6개,
+'       docs/design/class/architecture-pattern-rationale.md (3장·4장 모듈·이름 규칙), docs/design/class/common-base.puml,
+'       docs/plan/think/es/*.puml (판·통·나만의 기준·챌린지 사건)
+' 패턴: Clean. 패키지 = mealprep.prep.{member|plan|challenge}.{controller|usecase|domain|gateway} + 칸 밖 main·worker·settings·shared·wiring
+' 표기: Python 3 + FastAPI·Pydantic v2·SQLAlchemy 2.0. <<pydantic>> BaseModel, <<pydantic-settings>> BaseSettings,
+'       <<dataclass>> 표준 dataclass(frozen 표시는 note), <<ABC>> 추상 바탕 클래스(약속), <<enum>> Enum, <<exception>> 예외,
+'       <<module>> 모듈 함수 묶음, <<router>> FastAPI 라우터 클래스. Getter/Setter·ORM 설정 코드는 적지 않음
+' 공통 클래스: '!include' 금지라 mealprep.common 클래스는 이름만 다시 적음 (칸·메서드는 common-base.puml)
+' 이름 정리 (내부 시퀀스에서 넘어온 것, 이 파일에서 확정):
+'   (1) 판 시작 때 챌린지 묶기 = LinkChallengePlanUseCase (challenge 칸). StartPlanUseCase는 사건 PlanStarted를
+'       EventDispatcher로 보내고, wiring이 LinkChallengePlanUseCase.execute를 받는 쪽으로 등록함 (T15, 같은 트랜잭션).
+'       내부 시퀀스 판시작도 이 경로로 고침 (Step 3-3 3단계 통합 검증, plan → challenge import 0개)
+'   (2) 완주 판정도 같은 방식: 판 결과가 기록·고쳐지면 PlanResultRecorded → JudgeChallengeCompletionUseCase
+'   (3) NotificationPolicy 위치 = mealprep.prep.plan.domain (알림 고르기 규칙 한곳, P4). prep-worker SendNotificationsUseCase가 씀
+'   (4) 알림 예약 저장소 = ReminderReservationRepository (plan 칸) 하나
+'   (5) plan 칸 UseCase가 챌린지 값을 읽을 때(오늘 화면 참여 챌린지 번호, 판 결과 완주 여부)는 plan 칸 약속
+'       ChallengeStatusGateway로 읽음. 구현 SqlAlchemyChallengeStatusGateway는 challenge 칸 gateway에 둠
+'   (6) 2·3조 시퀀스의 "사용자 번호"는 sub로 받고, 모든 UseCase가 MemberRepository.find_by_sub로 회원 번호를 찾음
+'       (1조 시퀀스와 같게). 회원 없음 = MemberNotFoundError 401 MEMBER_NOT_FOUND (API "탈퇴 뒤 남은 토큰")
+'   (1)·(2)·(5)·(6)은 Step 3-3 3단계에서 내부 시퀀스를 이 파일에 맞춰 고침. 패키지·파일 배치는 package-structure.md
+'   PlanEndSummary는 domain이 usecase를 아는 어긋남이 있어 plan.domain으로 옮김 (3단계 의존 검증)
+
+' ======================================================================== 공통 (이름만)
+package "mealprep.common (common-base.puml, 이름만 다시 적음)" as common {
+  class CamelModel <<pydantic>>
+  class ApiError <<exception>>
+  class BadRequestError <<exception>>
+  class UnauthorizedError <<exception>>
+  class NotFoundError <<exception>>
+  class ConflictError <<exception>>
+  abstract class Clock <<ABC>>
+  abstract class "ConfigProvider<T>" as ConfigProvider <<ABC>>
+  class "ParameterStoreConfigProvider<T>" as ParameterStoreConfigProvider
+  class BaseServiceSettings <<pydantic-settings>>
+  class AuthenticatedUser <<dataclass>>
+  class CurrentUserDependency
+  abstract class HealthCheck <<ABC>>
+  class HealthCheckResult <<pydantic>>
+  class ErrorPolicy <<dataclass>>
+  class AppFactory
+  class logging_setup <<module>>
+}
+
+' ======================================================================== 칸 밖: settings
+package "mealprep.prep.settings" as prep_settings {
+  class PrepSettings <<pydantic-settings>> {
+    + database_url: SecretStr
+    + db_pool_size: int = 5
+    + db_statement_timeout_ms: int
+    + cognito_user_pool_id: str
+    + fcm_credentials_parameter: str
+  }
+  note right of PrepSettings
+    시작 때 환경 변수에서 한 번 읽는 실행 환경 값 (BaseServiceSettings 상속)
+    FCM 키는 Parameter Store 암호화 값 이름만 둠 (SC10)
+    값은 물리 설계에서 확정 (가정)
+  end note
+
+  class RuleConfig <<pydantic>> {
+    + rule_version: str
+    + release_no: str
+    + meal_days_min: int = 1
+    + meal_days_max: int = 14
+    + container_count_min: int = 1
+    + container_count_max: int = 28
+    + guide_rule_no_max: int = 5
+    + menu_name_max_length: int = 20
+    + recipe_name_max_length: int = 40
+    + next_days_min: int = 1
+    + next_days_max: int = 60
+    + default_next_days: int = 7
+    + rest_days: int = 3
+    + flavor_link_threshold: int = 2
+    + lunch_price_won: int = 9500
+    + class_min_participants: int = 5
+    + evening_time_start: time
+    + evening_time_end: time
+    + evening_slot_minutes: int = 30
+    + split_guide_days: Optional[int]
+    + standard_rule_no: int
+    + standard_increase_step: int = 1
+    + standard_decrease_step: int = 1
+    + cleanup_alert_attempts: int
+    + idempotency_retention_days: int = 30
+    + meal_days_range(): IntRange
+    + container_count_range(): IntRange
+    + next_days_range(): IntRange
+    + standard_rule(): StandardRule
+  }
+  note right of RuleConfig
+    ConfigProvider<RuleConfig>의 T (common-base 7장 6번 숙제)
+    Parameter Store 경로 아래 키 하나 = 칸 하나 (키 이름은 물리 설계, 가정)
+    메모리 사본 5분 (T7). 숫자 기본값은 모두 가정 (점심값 9,500원·쉼 3일 등)
+    evening_time_*: 저녁 알림 고를 수 있는 시각 (법률 검토 뒤 정함, NFR-PREP-050)
+    split_guide_days: 나눔 안내 일수 (v1.2, 가정)
+    idempotency_retention_days: 멱등 키 보관 일수 (30일 가정, 법률 검토 때 확정)
+    UseCase가 current()로 받아 domain 값(IntRange·StandardRule)으로 바꿔 넘김 (domain은 설정을 모름)
+  end note
+}
+
+' ======================================================================== 칸 밖: shared
+package "mealprep.prep.shared" as prep_shared {
+  abstract class UnitOfWork <<ABC>> {
+    + {abstract} __enter__(): UnitOfWork
+    + {abstract} __exit__(exc_type: Optional[type], exc: Optional[BaseException], tb: Any): None
+    + {abstract} commit(): None
+    + {abstract} rollback(): None
+  }
+  note right of UnitOfWork
+    트랜잭션 경계 = UseCase (근거서 3-4)
+    with 블록이 예외로 끝나면 되돌림, commit() 안 부르면 되돌림
+  end note
+
+  class SqlAlchemyUnitOfWork {
+    - session_factory: DatabaseSessionFactory
+    + session: Optional[Session]
+    + __enter__(): UnitOfWork
+    + __exit__(exc_type: Optional[type], exc: Optional[BaseException], tb: Any): None
+    + commit(): None
+    + rollback(): None
+  }
+
+  class DatabaseSessionFactory {
+    - engine: Engine
+    - maker: sessionmaker
+    + create_session(): Session
+    + create_read_only_session(): Session
+    + ping(): bool
+  }
+  note bottom of DatabaseSessionFactory
+    저장소 세션 만들기 (RDS PostgreSQL)
+    read_only: 판 짜기 안내·달력·지난 판 목록 조회 (시퀀스 "읽기 전용 세션")
+  end note
+
+  class IdempotencyRecord <<dataclass>> {
+    + owner_sub: str
+    + key: str
+    + operation: str
+    + status_code: int
+    + response_summary: dict[str, Any]
+    + created_at: datetime
+  }
+
+  abstract class IdempotencyRepository <<ABC>> {
+    + {abstract} find(owner_sub: str, key: str): Optional[IdempotencyRecord]
+    + {abstract} insert(record: IdempotencyRecord): bool
+    + {abstract} delete_by_owner(owner_sub: str): int
+    + {abstract} delete_created_before(cutoff: datetime): int
+  }
+  note right of IdempotencyRepository
+    insert: INSERT ... ON CONFLICT DO NOTHING RETURNING (고유 키 sub + 멱등 키)
+    예외 없이 0줄이면 False (PostgreSQL 트랜잭션이 깨지지 않음, HLA 6.5 2번)
+    → UseCase가 rollback() 뒤 같은 UoW의 새 트랜잭션에서 find로 먼저 들어간 응답을 읽음 (R9)
+    delete_created_before: created_at < cutoff 줄 지우고 지운 수 돌려줌 (보관 30일, 가정)
+    created_at 색인 사용. 아침 작업 5단계만 부름
+  end note
+
+  class SqlAlchemyIdempotencyRepository {
+    - uow: SqlAlchemyUnitOfWork
+    + find(owner_sub: str, key: str): Optional[IdempotencyRecord]
+    + insert(record: IdempotencyRecord): bool
+    + delete_by_owner(owner_sub: str): int
+    + delete_created_before(cutoff: datetime): int
+    - _to_record(row: IdempotencyRow): IdempotencyRecord
+  }
+
+  class IdempotencyRow {
+    + owner_sub: str
+    + idempotency_key: str
+    + operation: str
+    + status_code: int
+    + response_summary: dict[str, Any]
+    + created_at: datetime
+  }
+
+  class "IdempotentResult[T]" as IdempotentResult <<dataclass>> {
+    + already_applied: bool
+    + status_code: int
+    + value: T
+  }
+  note bottom of IdempotentResult
+    멱등 키 경로 UseCase의 출력 묶음
+    처음: 201/200, already_applied=False / 다시 옴: 200, already_applied=True
+    Router가 status_code로 응답 상태를, value로 본문을 만듦
+  end note
+
+  class IdempotencyKeyDependency {
+    - max_length: int
+    + __call__(idempotency_key: str): str
+  }
+  note bottom of IdempotencyKeyDependency
+    Idempotency-Key 머리글 의존성 (R9). 빠지면 FastAPI 형식 오류 →
+    400 VALIDATION_ERROR, field="Idempotency-Key" (common FieldErrorMapper)
+  end note
+
+  abstract class EventDispatcher <<ABC>> {
+    + {abstract} subscribe(event_type: type, handler: Callable[[Any], Any]): None
+    + {abstract} dispatch(event: Any): None
+  }
+
+  class InProcessEventDispatcher {
+    - handlers: dict[type, list[Callable[[Any], Any]]]
+    + subscribe(event_type: type, handler: Callable[[Any], Any]): None
+    + dispatch(event: Any): None
+  }
+  note bottom of InProcessEventDispatcher
+    칸 사이 사건 전달 (T15, v1.1). 같은 스레드·같은 트랜잭션에서 차례로 부름
+    받는 쪽 실패 = 예외 그대로 → 보낸 UseCase 트랜잭션도 되돌림 ("판 시작도 함께 되돌림")
+    Phase 2 challenge-service 분리 때 Pub-Sub + Outbox 구현으로 바꿀 자리 (약속은 그대로)
+  end note
+}
+
+' ======================================================================== member 칸
+package "mealprep.prep.member" as member {
+
+  package "controller" as member_controller {
+    class MemberRouter <<router>> {
+      + router: APIRouter
+      - withdraw_member_use_case: WithdrawMemberUseCase
+      - clock: Clock
+      + withdraw_member(user: AuthenticatedUser): Response
+    }
+    note right of MemberRouter
+      withdraw_member: DELETE /api/prep/members/me → 204 본문 없음
+    end note
+  }
+
+  package "usecase" as member_usecase {
+    abstract class MemberRepository <<ABC>> {
+      + {abstract} find_by_sub(sub: str): Optional[Member]
+      + {abstract} find_by_sub_for_update(sub: str): Optional[Member]
+      + {abstract} add(member: Member): int
+      + {abstract} save(member: Member): None
+      + {abstract} delete(member_id: int): None
+    }
+    note right of MemberRepository
+      plan·challenge 칸은 회원 칸에서 이 약속만 씀 (근거서 3-2)
+      _for_update: 잠가 읽기 (같은 회원의 판 시작·탈퇴를 차례로)
+    end note
+
+    abstract class PendingCleanupRepository <<ABC>> {
+      + {abstract} add(sub: str, created_at: datetime): int
+      + {abstract} remove_by_sub(sub: str): None
+      + {abstract} list_pending(): list[PendingCleanup]
+      + {abstract} remove(cleanup_id: int): None
+      + {abstract} increase_attempt(cleanup_id: int, tried_at: datetime): PendingCleanup
+    }
+
+    abstract class CognitoGateway <<ABC>> {
+      + {abstract} delete_user(sub: str): CognitoDeleteResult
+    }
+
+    class WithdrawMemberCommand <<dataclass>> {
+      + sub: str
+      + now: datetime
+    }
+
+    class WithdrawMemberUseCase {
+      - uow: UnitOfWork
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - guide_view_repository: GuideViewRepository
+      - reminder_reservation_repository: ReminderReservationRepository
+      - notification_record_repository: NotificationRecordRepository
+      - challenge_participation_repository: ChallengeParticipationRepository
+      - idempotency_repository: IdempotencyRepository
+      - pending_cleanup_repository: PendingCleanupRepository
+      - cognito_gateway: CognitoGateway
+      - logger: Logger
+      + execute(command: WithdrawMemberCommand): None
+      - _delete_records(member: Member): None
+      - _delete_cognito_account(sub: str, cleanup_id: int): None
+    }
+    note right of WithdrawMemberUseCase
+      한 트랜잭션: 안내 열람 → 알림 예약 → 알림 기록 → 챌린지 참여 → 판과 딸린 것 → 멱등 키 → 회원 지움
+      + "뒷정리 대기" 표시 넣기 (SC4). Cognito 지우기는 트랜잭션 밖 (T8)
+      Cognito 실패 → 경고 로그(뒷정리 대기 번호만), 응답은 204 그대로 (prep-worker가 다시 함)
+      회원 칸이 다른 칸 저장소 약속을 "회원 번호로 지우기"에만 씀 (탈퇴 하나뿐인 예외)
+    end note
+
+    class RetryWithdrawalCleanupResult <<dataclass>> {
+      + deleted_count: int
+      + kept_count: int
+    }
+
+    class RetryWithdrawalCleanupUseCase {
+      - pending_cleanup_repository: PendingCleanupRepository
+      - cognito_gateway: CognitoGateway
+      - config: ConfigProvider[RuleConfig]
+      - clock: Clock
+      - logger: Logger
+      + execute(): RetryWithdrawalCleanupResult
+    }
+    note right of RetryWithdrawalCleanupUseCase
+      prep-worker 전용 (아침 작업 4단계)
+      지움·이미 없음(멱등) → 대기 줄 지움 / 실패 → 시도 횟수 늘리고 남김
+      시도 횟수 ≥ cleanup_alert_attempts → 구조화 로그 "탈퇴 뒷정리 오래 남음" (sub 대신 줄 번호, 가정)
+    end note
+
+    class PurgeExpiredIdempotencyRecordsResult <<dataclass>> {
+      + cutoff: datetime
+      + deleted_count: int
+    }
+
+    class PurgeExpiredIdempotencyRecordsUseCase {
+      - uow_factory: Callable[[], UnitOfWork]
+      - idempotency_repository: IdempotencyRepository
+      - config: ConfigProvider[RuleConfig]
+      - clock: Clock
+      - logger: Logger
+      + execute(): PurgeExpiredIdempotencyRecordsResult
+    }
+    note right of PurgeExpiredIdempotencyRecordsUseCase
+      prep-worker 전용 (아침 작업 5단계). 멱등 키는 회원 sub로 묶인 기록 → 회원 칸이 보관을 맡음
+      cutoff = 지금 - idempotency_retention_days. 트랜잭션 하나로 지우고 확정
+      밀린 날도 cutoff 하나로 한 번에 지워짐 (두 번 돌아도 결과 같음, NFR-PREP-065)
+    end note
+  }
+
+  package "domain" as member_domain {
+    class Member {
+      + member_id: Optional[int]
+      + sub: str
+      + signup_consent: SignupConsentRecord
+      + notification_consent: NotificationConsent
+      + created_at: datetime
+      + {static} sign_up(sub: str, over14_confirmed: Optional[bool], privacy_policy_version: Optional[str], now: datetime): Member
+      + change_notification_consent(accepted: bool, device_token: Optional[str], answered_at: datetime): None
+      + can_receive_notification(): bool
+    }
+    note right of Member
+      회원 애그리게이트. 이름·이메일·전화번호 칸 없음 (SC2)
+      sign_up: 동의(만 14세 확인·처리방침 판 번호)가 없으면 ConsentRequiredError ("사용자 만들기 거절")
+      change_notification_consent: 안 받음이면 기기 토큰 지움, "물어봄" 표시는 늘 남김
+    end note
+
+    class SignupConsentRecord <<dataclass>> {
+      + over14_confirmed: bool
+      + privacy_policy_version: str
+      + agreed_at: datetime
+    }
+
+    class NotificationConsent <<dataclass>> {
+      + status: ConsentStatus
+      + device_token: Optional[str]
+      + answered_at: Optional[datetime]
+      + asked: bool
+    }
+
+    enum ConsentStatus <<enum>> {
+      NOT_ASKED
+      ACCEPTED
+      DECLINED
+    }
+
+    class PendingCleanup <<dataclass>> {
+      + cleanup_id: int
+      + sub: str
+      + created_at: datetime
+      + attempt_count: int
+      + last_tried_at: Optional[datetime]
+    }
+
+    enum CognitoDeleteResult <<enum>> {
+      DELETED
+      ALREADY_GONE
+      FAILED
+    }
+
+    class MemberNotFoundError <<exception>> {
+      + code: str = "MEMBER_NOT_FOUND"
+    }
+    class ConsentRequiredError <<exception>> {
+      + code: str = "CONSENT_REQUIRED"
+    }
+  }
+
+  package "gateway" as member_gateway {
+    class SqlAlchemyMemberRepository {
+      - uow: SqlAlchemyUnitOfWork
+      + find_by_sub(sub: str): Optional[Member]
+      + find_by_sub_for_update(sub: str): Optional[Member]
+      + add(member: Member): int
+      + save(member: Member): None
+      + delete(member_id: int): None
+      - _to_domain(row: MemberRow): Member
+      - _to_row(member: Member): MemberRow
+    }
+
+    class SqlAlchemyPendingCleanupRepository {
+      - uow: SqlAlchemyUnitOfWork
+      + add(sub: str, created_at: datetime): int
+      + remove_by_sub(sub: str): None
+      + list_pending(): list[PendingCleanup]
+      + remove(cleanup_id: int): None
+      + increase_attempt(cleanup_id: int, tried_at: datetime): PendingCleanup
+    }
+
+    class Boto3CognitoGateway {
+      - cognito_client: CognitoIdentityProviderClient
+      - user_pool_id: str
+      + delete_user(sub: str): CognitoDeleteResult
+    }
+    note bottom of Boto3CognitoGateway
+      AdminDeleteUser. UserNotFound → ALREADY_GONE (멱등)
+    end note
+
+    class MemberRow {
+      + member_id: int
+      + sub: str
+      + over14_confirmed: bool
+      + privacy_policy_version: str
+      + agreed_at: datetime
+      + notification_status: str
+      + device_token: Optional[str]
+      + notification_answered_at: Optional[datetime]
+      + notification_asked: bool
+      + created_at: datetime
+    }
+
+    class PendingCleanupRow {
+      + cleanup_id: int
+      + sub: str
+      + created_at: datetime
+      + attempt_count: int
+      + last_tried_at: Optional[datetime]
+    }
+  }
+}
+
+' ======================================================================== plan 칸
+package "mealprep.prep.plan" as plan {
+
+  package "controller" as plan_controller {
+    class TodayRouter <<router>> {
+      + router: APIRouter
+      - get_today_use_case: GetTodayUseCase
+      - clock: Clock
+      + get_today(user: AuthenticatedUser): TodayResponse
+      - _to_response(result: TodayResult): TodayResponse
+    }
+
+    class PlanRouter <<router>> {
+      + router: APIRouter
+      - list_ended_plans_use_case: ListEndedPlansUseCase
+      - start_plan_use_case: StartPlanUseCase
+      - get_plan_guide_use_case: GetPlanGuideUseCase
+      - add_my_menu_use_case: AddMyMenuUseCase
+      - confirm_plan_recipes_use_case: ConfirmPlanRecipesUseCase
+      - clock: Clock
+      + list_ended_plans(status: Literal["ended"], user: AuthenticatedUser): EndedPlanListResponse
+      + start_plan(body: StartPlanRequest, response: Response, user: AuthenticatedUser, idempotency_key: str): StartPlanResponse
+      + get_plan_guide(user: AuthenticatedUser): PlanGuideResponse
+      + add_my_menu(plan_id: int, body: MyMenuCreateRequest, response: Response, user: AuthenticatedUser, idempotency_key: str): MyMenuResponse
+      + confirm_plan_recipes(plan_id: int, body: PlanRecipesRequest, user: AuthenticatedUser): PlanRecipesResponse
+      - _set_status(response: Response, status_code: int): None
+    }
+
+    class CalendarRouter <<router>> {
+      + router: APIRouter
+      - get_calendar_use_case: GetCalendarUseCase
+      + get_calendar(date_from: date, date_to: date, user: AuthenticatedUser): CalendarResponse
+      + get_calendar_day(day: date, user: AuthenticatedUser): CalendarDayResponse
+    }
+    note bottom of CalendarRouter
+      date_from·date_to = 질의 문자열 from·to (Query alias)
+      day = 경로 {date}. /calendar를 /calendar/{date}보다 먼저 등록 (R11)
+    end note
+
+    class ContainerRouter <<router>> {
+      + router: APIRouter
+      - record_containers_use_case: RecordContainersUseCase
+      - adjust_container_count_use_case: AdjustContainerCountUseCase
+      - change_container_status_use_case: ChangeContainerStatusUseCase
+      - bulk_change_container_status_use_case: BulkChangeContainerStatusUseCase
+      - clock: Clock
+      + record_containers(plan_id: int, body: RecordContainersRequest, response: Response, user: AuthenticatedUser, idempotency_key: str): ContainersResponse
+      + adjust_container_count(plan_id: int, body: AdjustContainerCountRequest, user: AuthenticatedUser, idempotency_key: str): ContainersResponse
+      + change_container_status(plan_id: int, container_id: int, body: StatusChangeRequest, user: AuthenticatedUser, idempotency_key: str): StatusChangeResponse
+      + bulk_change_container_status(plan_id: int, body: BulkStatusChangeRequest, user: AuthenticatedUser, idempotency_key: str): BulkStatusChangeResponse
+      - _set_status(response: Response, status_code: int): None
+    }
+    note bottom of ContainerRouter
+      .../containers/bulk-status-changes를 .../containers/{containerId}/...보다 먼저 등록 (R11)
+    end note
+
+    class GuideViewRouter <<router>> {
+      + router: APIRouter
+      - record_guide_view_use_case: RecordGuideViewUseCase
+      + record_guide_view(plan_id: int, body: GuideViewRequest, response: Response, user: AuthenticatedUser, idempotency_key: str): GuideViewResponse
+      - _set_status(response: Response, status_code: int): None
+    }
+
+    class NotificationRouter <<router>> {
+      + router: APIRouter
+      - set_evening_reminder_use_case: SetEveningReminderUseCase
+      - update_notification_consent_use_case: UpdateNotificationConsentUseCase
+      - clock: Clock
+      + set_evening_reminder(plan_id: int, body: EveningReminderRequest, user: AuthenticatedUser): EveningReminderResponse
+      + set_notification_consent(body: NotificationConsentRequest, user: AuthenticatedUser): NotificationConsentResponse
+    }
+
+    class PlanEndRouter <<router>> {
+      + router: APIRouter
+      - get_plan_review_use_case: GetPlanReviewUseCase
+      - fill_blanks_use_case: FillBlanksUseCase
+      - record_reflection_use_case: RecordReflectionUseCase
+      - get_plan_result_use_case: GetPlanResultUseCase
+      - correct_plan_result_use_case: CorrectPlanResultUseCase
+      - clock: Clock
+      + get_plan_review(plan_id: int, user: AuthenticatedUser): PlanReviewResponse
+      + fill_blanks(plan_id: int, body: BlankFillRequest, user: AuthenticatedUser, idempotency_key: str): BlankFillResponse
+      + record_reflection(plan_id: int, body: ReflectionRequest, response: Response, user: AuthenticatedUser, idempotency_key: str): ReflectionResponse
+      + get_plan_result(plan_id: int, user: AuthenticatedUser): PlanResultResponse
+      + correct_plan_result(plan_id: int, body: ResultCorrectionRequest, user: AuthenticatedUser, idempotency_key: str): ResultCorrectionResponse
+      - _set_status(response: Response, status_code: int): None
+    }
+
+    class NextScheduleRouter <<router>> {
+      + router: APIRouter
+      - set_next_schedule_use_case: SetNextScheduleUseCase
+      - postpone_next_schedule_use_case: PostponeNextScheduleUseCase
+      - clock: Clock
+      + set_next_schedule(plan_id: int, body: NextScheduleRequest, user: AuthenticatedUser): NextScheduleResponse
+      + postpone_next_schedule(plan_id: int, body: PostponeRequest, user: AuthenticatedUser, idempotency_key: str): PostponeResponse
+    }
+
+    note as N_PLAN_ROUTER
+      Router 공통 (plan·member·challenge 10개)
+      - user = Depends(CurrentUserDependency): sub만 꺼냄. 경로·본문의 사용자 번호는 받지 않음 (R5, SC1)
+      - idempotency_key = Depends(IdempotencyKeyDependency): POST·PATCH 12개 경로만 (R9)
+      - response: 201·200이 갈리는 경로만 받아 IdempotentResult.status_code로 상태를 정함
+      - "오늘 KST"·"지금 시각"은 Router가 Clock에서 받아 Command에 넣음 (common Clock)
+      - 공개 메서드 = API operation 1:1 (27개). 그 밖은 private (_로 시작)
+    end note
+
+    package "dto (controller/dto.py)" as plan_dto {
+      class IdempotentResultDto <<pydantic>> {
+        + already_applied: bool
+      }
+      class ProgressDto <<pydantic>> {
+        + made_count: int
+        + eaten_count: int
+        + remaining_count: int
+      }
+      class ContainerMenuDto <<pydantic>> {
+        + kind: MenuKind
+        + recipe_id: Optional[str]
+        + recipe_version: Optional[int]
+        + name: str
+        + my_menu_id: Optional[int]
+      }
+      class ContainerDto <<pydantic>> {
+        + container_id: int
+        + meal_day_order: int
+        + status: ContainerStatus
+        + menu: Optional[ContainerMenuDto]
+      }
+      class PlanEndSummaryDto <<pydantic>> {
+        + ended_date: date
+        + made_count: int
+        + blank_count: int
+      }
+      class AppNoticeDto <<pydantic>> {
+        + kind: NotificationKind
+        + notice_date: date
+      }
+      class TodayResponse <<pydantic>> {
+        + status: TodayStatus
+        + plan_id: Optional[int]
+        + today_container: Optional[ContainerDto]
+        + progress: Optional[ProgressDto]
+        + lunchbox_days: Optional[int]
+        + plan_ordinal: Optional[int]
+        + return_containers: list[ContainerDto]
+        + show_flavor_link: Optional[bool]
+        + plan_end_summary: Optional[PlanEndSummaryDto]
+        + next_plan_date: Optional[date]
+        + last_plan_id: Optional[int]
+        + app_notices: list[AppNoticeDto]
+        + challenge_id: Optional[int]
+        + {static} from_result(result: TodayResult): TodayResponse
+      }
+      class EndedPlanSummaryDto <<pydantic>> {
+        + plan_id: int
+        + start_date: date
+        + menu_names: list[str]
+        + made_count: int
+        + eaten_count: int
+      }
+      class EndedPlanListResponse <<pydantic>> {
+        + plans: list[EndedPlanSummaryDto]
+      }
+      class IntRangeDto <<pydantic>> {
+        + min: int
+        + max: int
+      }
+      class PlanRangesDto <<pydantic>> {
+        + meal_days: IntRangeDto
+        + container_count: IntRangeDto
+      }
+      class PlanGuideResponse <<pydantic>> {
+        + guide_rule_no: int
+        + base_container_count: Optional[int]
+        + suggest_menu_pairing: Optional[bool]
+        + split_guide_days: Optional[int]
+        + ranges: PlanRangesDto
+        + rule_version: str
+        + in_progress_plan_id: Optional[int]
+      }
+      class CalendarResponse <<pydantic>> {
+        + first_plan_start_date: Optional[date]
+        + recorded_dates: list[date]
+      }
+      class CalendarDayContainerDto <<pydantic>> {
+        + plan_id: int
+        + container_id: int
+        + menu_name: Optional[str]
+        + status: ContainerStatus
+      }
+      class CalendarDayResponse <<pydantic>> {
+        + date: date
+        + containers: list[CalendarDayContainerDto]
+      }
+      class SignupConsentDto <<pydantic>> {
+        + over14_confirmed: bool
+        + privacy_policy_version: str
+      }
+      class StartPlanRequest <<pydantic>> {
+        + meal_dates: list[date]
+        + confirmed_container_count: int
+        + suggested_container_count: int
+        + guide_rule_no: int
+        + consent: Optional[SignupConsentDto]
+        + one_container_shortcut: bool = False
+        + to_command(sub: str, idempotency_key: str, today: date, now: datetime): StartPlanCommand
+      }
+      class StartPlanResponse <<pydantic>> {
+        + plan_id: int
+        + member_created: bool
+        + start_date: date
+        + container_id: Optional[int]
+        + previous_plan_id: Optional[int]
+      }
+      class MyMenuCreateRequest <<pydantic>> {
+        + name: str
+      }
+      class MyMenuResponse <<pydantic>> {
+        + my_menu_id: int
+        + name: str
+        + storage_info: str
+      }
+      class RecipeRefDto <<pydantic>> {
+        + recipe_id: str
+        + recipe_version: int
+        + name: str
+      }
+      class PlanRecipesRequest <<pydantic>> {
+        + recipes: list[RecipeRefDto]
+        + my_menu_ids: list[int] = []
+        + sauce_method: SauceMethod
+      }
+      class PlanRecipesResponse <<pydantic>> {
+        + recipes: list[RecipeRefDto]
+        + my_menu_ids: list[int]
+        + sauce_method: SauceMethod
+      }
+      class RecipeMenuInput <<pydantic>> {
+        + recipe_id: str
+        + recipe_version: int
+        + recipe_name: str
+      }
+      class MyMenuInput <<pydantic>> {
+        + my_menu_id: int
+      }
+      class ContainerInput <<pydantic>> {
+        + container_id: int
+        + meal_day_order: int
+        + menu: Optional[RecipeMenuInput | MyMenuInput]
+      }
+      class RecordContainersRequest <<pydantic>> {
+        + container_count: int
+        + containers: list[ContainerInput]
+      }
+      class AdjustContainerCountRequest <<pydantic>> {
+        + container_count: int
+      }
+      class ContainersResponse <<pydantic>> {
+        + containers: list[ContainerDto]
+        + progress: ProgressDto
+      }
+      class StatusChangeRequest <<pydantic>> {
+        + new_status: ContainerStatus
+        + method: Literal["AT_THE_TIME", "CORRECTION"]
+        + swapped: bool = False
+        + opened_guide_id: Optional[str]
+        + pressed_at: datetime
+        + screen_opened_at: Optional[datetime]
+      }
+      class StatusChangeResponse <<pydantic>> {
+        + container: ContainerDto
+        + progress: ProgressDto
+        + lunchbox_days: Optional[int]
+        + late_check: bool
+      }
+      class BulkStatusChangeItemDto <<pydantic>> {
+        + container_id: int
+        + new_status: DecidedStatus
+        + pressed_at: datetime
+      }
+      class BulkStatusChangeRequest <<pydantic>> {
+        + changes: list[BulkStatusChangeItemDto]
+      }
+      class BulkStatusChangeResultDto <<pydantic>> {
+        + container_id: int
+        + result: Literal["APPLIED", "ALREADY_APPLIED"]
+      }
+      class BulkStatusChangeResponse <<pydantic>> {
+        + results: list[BulkStatusChangeResultDto]
+        + progress: ProgressDto
+        + lunchbox_days: Optional[int]
+      }
+      class GuideViewRequest <<pydantic>> {
+        + kind: GuideKind
+        + recipe_id: Optional[str]
+        + recipe_version: Optional[int]
+        + guide_id: Optional[str]
+        + container_id: Optional[int]
+        + opened_at: datetime
+      }
+      class GuideViewResponse <<pydantic>>
+      class EveningReminderRequest <<pydantic>> {
+        + enabled: bool
+        + time: Optional[str]
+      }
+      class EveningReminderResponse <<pydantic>> {
+        + enabled: bool
+        + time: Optional[str]
+      }
+      class NotificationConsentRequest <<pydantic>> {
+        + accepted: bool
+        + device_token: Optional[str]
+      }
+      class NotificationConsentResponse <<pydantic>> {
+        + consent_status: Literal["ACCEPTED", "DECLINED"]
+        + reminders_scheduled: bool
+      }
+      class PresetReasonDto <<pydantic>> {
+        + container_id: int
+        + reason: Reason
+      }
+      class ContainerAnswerDto <<pydantic>> {
+        + container_id: int
+        + answer: ReasonAnswer
+      }
+      class ReflectionAnswersDto <<pydantic>> {
+        + container_answers: list[ContainerAnswerDto]
+        + portion_answer: Optional[PortionAnswer]
+      }
+      class PlanReviewResponse <<pydantic>> {
+        + plan_id: int
+        + no_container_record: bool
+        + blank_containers: list[ContainerDto]
+        + reason_targets: list[ContainerDto]
+        + preset_reasons: list[PresetReasonDto]
+        + ask_portion: bool
+        + existing_answers: Optional[ReflectionAnswersDto]
+      }
+      class BlankFillItemDto <<pydantic>> {
+        + container_id: int
+        + new_status: DecidedStatus
+      }
+      class BlankFillRequest <<pydantic>> {
+        + fills: Optional[list[BlankFillItemDto]]
+        + all_eaten: Optional[bool]
+        - _exactly_one(): BlankFillRequest
+      }
+      class BlankFillResultDto <<pydantic>> {
+        + container_id: int
+        + result: Literal["FILLED", "SKIPPED_ALREADY_DECIDED"]
+      }
+      class BlankFillResponse <<pydantic>> {
+        + results: list[BlankFillResultDto]
+        + remaining_blank_count: int
+      }
+      class ReflectionRequest <<pydantic>> {
+        + container_answers: Optional[list[ContainerAnswerDto]]
+        + same_reason_for_all: Optional[Reason]
+        + portion_answer: Optional[PortionAnswer]
+      }
+      class PersonalStandardDto <<pydantic>> {
+        + next_container_count: int
+        + menu_pair: Optional[list[str]]
+        + changed_reasons: list[str]
+        + rule_no: int
+        + base_plan_id: int
+      }
+      class ReflectionResponse <<pydantic>> {
+        + standard_change: str
+        + personal_standard: PersonalStandardDto
+      }
+      class ResultNumbersDto <<pydantic>> {
+        + made_count: int
+        + eaten_count: int
+        + not_eaten_count: int
+        + safe_discard_count: int
+        + blank_count: int
+        + completion_rate: Optional[float]
+      }
+      class NextScheduleSummaryDto <<pydantic>> {
+        + default_days: int
+        + scheduled_date: Optional[date]
+        + first_days: Optional[int]
+      }
+      class PlanResultResponse <<pydantic>> {
+        + plan_id: int
+        + no_container_record: bool
+        + numbers: ResultNumbersDto
+        + cheer_message_type: str
+        + eat_out_cost_won: Optional[int]
+        + lunch_price_won: int
+        + personal_standard: Optional[PersonalStandardDto]
+        + next_schedule: NextScheduleSummaryDto
+        + challenge_completed: Optional[bool]
+      }
+      class ResultCorrectionRequest <<pydantic>> {
+        + container_id: int
+        + new_status: DecidedStatus
+      }
+      class ResultCorrectionResponse <<pydantic>> {
+        + numbers: ResultNumbersDto
+        + personal_standard: Optional[PersonalStandardDto]
+        + challenge_completed: Optional[bool]
+      }
+      class NextScheduleRequest <<pydantic>> {
+        + days: int
+      }
+      class NextScheduleResponse <<pydantic>> {
+        + scheduled_date: date
+        + first_days: int
+        + current_days: int
+        + postpone_count: int
+        + ask_notification_consent: bool
+      }
+      class PostponeRequest <<pydantic>> {
+        + postpone_days: int
+      }
+      class PostponeResponse <<pydantic>> {
+        + scheduled_date: date
+        + first_days: int
+        + postpone_count: int
+        + reminders_rescheduled: bool
+        + message: str
+      }
+      note as N_PLAN_DTO
+        API 스키마 1:1. 모든 dto는 CamelModel 상속 (밖으로는 camelCase)
+        이름 규칙: API 스키마 이름이 Request·Response·Input으로 끝나지 않으면 뒤에 Dto를 붙임
+        (도메인 Container·Progress·PersonalStandard와 이름 겹침 막음)
+        멱등 응답(StartPlanResponse 등 IdempotentResult 결합 스키마 9개)은 IdempotentResultDto 상속 →
+        alreadyApplied 칸이 함께 나감. GuideViewResponse는 칸 추가 없음
+        DecidedStatus = Literal["EATEN", "NOT_EATEN", "DISCARDED_SPOILED"] (ContainerStatus에서 UNDECIDED 뺀 것)
+        BlankFillRequest._exactly_one: fills와 allEaten 가운데 하나만 (model_validator)
+        ErrorResponse·FieldError는 common 것을 그대로 씀
+      end note
+    }
+  }
+
+  package "usecase" as plan_usecase {
+    ' ---------------------------------------------------- 약속 (usecase/interfaces.py)
+    abstract class PlanRepository <<ABC>> {
+      + {abstract} find(plan_id: int, member_id: int): Optional[Plan]
+      + {abstract} find_for_update(plan_id: int, member_id: int): Optional[Plan]
+      + {abstract} find_by_id(plan_id: int): Optional[Plan]
+      + {abstract} find_latest(member_id: int): Optional[Plan]
+      + {abstract} find_in_progress(member_id: int): Optional[Plan]
+      + {abstract} find_last_ended(member_id: int): Optional[Plan]
+      + {abstract} exists(plan_id: int, member_id: int): bool
+      + {abstract} has_later_plan(plan_id: int, member_id: int): bool
+      + {abstract} find_due_plan_ids(base_time: datetime): list[int]
+      + {abstract} find_progress(plan_id: int): Optional[Progress]
+      + {abstract} count_lunchbox_days(member_id: int): int
+      + {abstract} count_plan_ordinal(plan_id: int, member_id: int): int
+      + {abstract} add(plan: Plan): int
+      + {abstract} save(plan: Plan): None
+      + {abstract} delete_by_member(member_id: int): int
+    }
+    note right of PlanRepository
+      Plan 애그리게이트 단위 (통·상태 이력·내 메뉴·판 레시피·고친 이력 함께 읽고 씀)
+      find_for_update: 잠가 읽기 (같은 판의 체크가 동시에 와도 차례로)
+      has_later_plan: "이 판 뒤에 시작한 판" (NEXT_PLAN_STARTED 판단)
+      find_due_plan_ids: 끝날 때가 됐을 수 있는 진행 중 판 (prep-worker)
+      count_lunchbox_days: 도시락 싼 날 수 (통을 하나라도 체크한 날)
+      challenge 칸도 이 약속을 읽기용으로 씀 (challenge → plan 방향만 허용)
+    end note
+
+    abstract class PlanReadRepository <<ABC>> {
+      + {abstract} find_first_plan_start_date(member_id: int): Optional[date]
+      + {abstract} find_recorded_dates(member_id: int, date_from: date, date_to: date): list[date]
+      + {abstract} find_day_containers(member_id: int, day: date): list[CalendarDayEntry]
+      + {abstract} find_ended_plans(member_id: int): list[EndedPlanItem]
+    }
+    note right of PlanReadRepository
+      읽기 전용 조회 (달력·지난 판 목록). 애그리게이트를 만들지 않고 화면 값만 읽음
+    end note
+
+    abstract class PlanResultRepository <<ABC>> {
+      + {abstract} find(plan_id: int): Optional[PlanResult]
+      + {abstract} insert_if_absent(result: PlanResult): bool
+      + {abstract} save(result: PlanResult): None
+      + {abstract} record_first_view(plan_id: int, viewed_at: datetime): None
+    }
+    note right of PlanResultRepository
+      insert_if_absent: 판 번호 고유 키. 이미 있으면 False ("판 마쳐짐"은 판마다 1개, NFR-C12)
+      record_first_view: 처음 본 시각만 남김 (두 번째부터 바뀜 없음)
+    end note
+
+    abstract class NextScheduleRepository <<ABC>> {
+      + {abstract} find_by_plan(plan_id: int): Optional[NextSchedule]
+      + {abstract} find_by_plan_for_update(plan_id: int): Optional[NextSchedule]
+      + {abstract} find_pending_by_member(member_id: int): Optional[NextSchedule]
+      + {abstract} save(schedule: NextSchedule): None
+    }
+
+    abstract class ReflectionRepository <<ABC>> {
+      + {abstract} find(plan_id: int): Optional[Reflection]
+      + {abstract} exists(plan_id: int): bool
+      + {abstract} add(reflection: Reflection): None
+    }
+
+    abstract class PersonalStandardRepository <<ABC>> {
+      + {abstract} find_latest(member_id: int): Optional[PersonalStandard]
+      + {abstract} find_by_plan(plan_id: int): Optional[PersonalStandard]
+      + {abstract} add_version(standard: PersonalStandard): None
+    }
+    note right of PersonalStandardRepository
+      나만의 기준은 판(版)마다 새 줄. 지난 기준은 지우지 않음
+    end note
+
+    abstract class GuideViewRepository <<ABC>> {
+      + {abstract} exists_kind(plan_id: int, kind: GuideKind): bool
+      + {abstract} add(view: GuideView): int
+      + {abstract} delete_by_member(member_id: int): int
+    }
+
+    abstract class ReminderReservationRepository <<ABC>> {
+      + {abstract} add_all(reservations: list[ReminderReservation]): None
+      + {abstract} replace_pending_for_plan(plan_id: int, reservations: list[ReminderReservation]): None
+      + {abstract} cancel_pending_for_plan(plan_id: int): int
+      + {abstract} cancel_all_pending(member_id: int): int
+      + {abstract} find_morning_candidates(today: date): list[NotificationCandidate]
+      + {abstract} find_evening_candidates(today: date, slot_start: time, slot_end: time): list[NotificationCandidate]
+      + {abstract} delete_by_member(member_id: int): int
+    }
+    note right of ReminderReservationRepository
+      알림 예약 저장소 이름은 이것 하나로 통일 (예정일 하루 전·3일 쉼)
+      저녁 알림 후보는 진행 중 판의 저녁 알림 칸에서 읽음 (판이 끝나면 저절로 빠짐)
+      후보에는 동의·기기 토큰·오늘 체크 여부 같은 고르기 재료를 함께 실음
+    end note
+
+    abstract class NotificationRecordRepository <<ABC>> {
+      + {abstract} find_stuck_sending(before: date): list[NotificationRecord]
+      + {abstract} mark_app_notice(record_ids: list[int]): None
+      + {abstract} insert_sending(record: NotificationRecord): bool
+      + {abstract} save_result(record_id: int, status: DeliveryStatus, finished_at: datetime): None
+      + {abstract} find_sent_member_ids(day: date): set[int]
+      + {abstract} find_app_notices(member_id: int, day: date): list[NotificationRecord]
+      + {abstract} delete_by_member(member_id: int): int
+    }
+    note right of NotificationRecordRepository
+      insert_sending: 고유 키 {사용자, 날짜, 종류}. 이미 있으면 False → 보내지 않음 (같은 알림 두 번 0건)
+      save_result·mark_app_notice: 같은 트랜잭션에서 기록의 예약 줄(있으면)을 SENT(차례 씀)로 고침
+      (결과가 앱 안내여도 SENT. 3일 쉼 예약이 다음 실행에서 다시 잡히지 않게)
+    end note
+
+    abstract class FcmGateway <<ABC>> {
+      + {abstract} send(device_token: str, message: str, open_screen: str): FcmSendResult
+    }
+
+    abstract class ChallengeStatusGateway <<ABC>> {
+      + {abstract} find_active_challenge_id(member_id: int, today: date): Optional[int]
+      + {abstract} find_completion(plan_id: int): Optional[bool]
+    }
+    note right of ChallengeStatusGateway
+      plan 칸이 챌린지 값을 읽는 유일한 길 (plan → challenge import 0개, 근거서 3-2)
+      오늘 화면 "참여 중 챌린지 번호", 판 결과 "챌린지 완주 여부"
+      구현은 challenge 칸 gateway. Phase 2 분리 때 HTTP 호출 구현으로 바꿀 자리
+    end note
+
+    ' ---------------------------------------------------- 입력·출력 (dataclass)
+    class GetTodayQuery <<dataclass>> {
+      + sub: str
+      + now: datetime
+    }
+    enum TodayStatus <<enum>> {
+      NO_PLAN
+      BEFORE_RECORD
+      IN_PROGRESS
+      ENDED
+    }
+    class TodayResult <<dataclass>> {
+      + status: TodayStatus
+      + plan_id: Optional[int]
+      + today_container: Optional[Container]
+      + progress: Optional[Progress]
+      + lunchbox_days: Optional[int]
+      + plan_ordinal: Optional[int]
+      + return_containers: list[Container]
+      + show_flavor_link: Optional[bool]
+      + plan_end_summary: Optional[PlanEndSummary]
+      + next_plan_date: Optional[date]
+      + last_plan_id: Optional[int]
+      + app_notices: list[NotificationRecord]
+      + challenge_id: Optional[int]
+    }
+    class ListEndedPlansQuery <<dataclass>> {
+      + sub: str
+    }
+    class EndedPlanItem <<dataclass>> {
+      + plan_id: int
+      + start_date: date
+      + menu_names: list[str]
+      + made_count: int
+      + eaten_count: int
+    }
+    class EndedPlanListResult <<dataclass>> {
+      + plans: list[EndedPlanItem]
+    }
+    class StartPlanCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + meal_dates: list[date]
+      + confirmed_container_count: int
+      + suggested_container_count: int
+      + guide_rule_no: int
+      + over14_confirmed: Optional[bool]
+      + privacy_policy_version: Optional[str]
+      + one_container_shortcut: bool
+      + today: date
+      + now: datetime
+    }
+    class StartPlanResult <<dataclass>> {
+      + plan_id: int
+      + member_created: bool
+      + start_date: date
+      + container_id: Optional[int]
+      + previous_plan_id: Optional[int]
+    }
+    class GetPlanGuideQuery <<dataclass>> {
+      + sub: str
+    }
+    class PlanGuideResult <<dataclass>> {
+      + guide_rule_no: int
+      + base_container_count: Optional[int]
+      + suggest_menu_pairing: Optional[bool]
+      + split_guide_days: Optional[int]
+      + meal_days_range: IntRange
+      + container_count_range: IntRange
+      + rule_version: str
+      + in_progress_plan_id: Optional[int]
+    }
+    class GetCalendarQuery <<dataclass>> {
+      + sub: str
+      + date_from: date
+      + date_to: date
+    }
+    class CalendarResult <<dataclass>> {
+      + first_plan_start_date: Optional[date]
+      + recorded_dates: list[date]
+    }
+    class GetCalendarDayQuery <<dataclass>> {
+      + sub: str
+      + day: date
+    }
+    class CalendarDayEntry <<dataclass>> {
+      + plan_id: int
+      + container_id: int
+      + menu_name: Optional[str]
+      + status: ContainerStatus
+    }
+    class CalendarDayResult <<dataclass>> {
+      + day: date
+      + containers: list[CalendarDayEntry]
+    }
+    class AddMyMenuCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + name: str
+    }
+    class ConfirmPlanRecipesCommand <<dataclass>> {
+      + sub: str
+      + plan_id: int
+      + recipes: list[PlanRecipe]
+      + my_menu_ids: list[int]
+      + sauce_method: SauceMethod
+    }
+    class PlanRecipesResult <<dataclass>> {
+      + recipes: list[PlanRecipe]
+      + my_menu_ids: list[int]
+      + sauce_method: SauceMethod
+    }
+    class RecordContainersCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + container_count: int
+      + containers: list[ContainerSpec]
+    }
+    class AdjustContainerCountCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + container_count: int
+      + now: datetime
+    }
+    class ContainersResult <<dataclass>> {
+      + containers: list[Container]
+      + progress: Progress
+    }
+    class ChangeContainerStatusCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + container_id: int
+      + change: StatusChange
+      + received_at: datetime
+    }
+    class StatusChangeResult <<dataclass>> {
+      + container: Container
+      + progress: Progress
+      + lunchbox_days: Optional[int]
+      + late_check: bool
+    }
+    class BulkChangeItem <<dataclass>> {
+      + container_id: int
+      + new_status: ContainerStatus
+      + pressed_at: datetime
+    }
+    class BulkChangeContainerStatusCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + changes: list[BulkChangeItem]
+      + received_at: datetime
+    }
+    class BulkChangeItemResult <<dataclass>> {
+      + container_id: int
+      + applied: bool
+    }
+    class BulkStatusChangeResult <<dataclass>> {
+      + items: list[BulkChangeItemResult]
+      + progress: Progress
+      + lunchbox_days: Optional[int]
+    }
+    class RecordGuideViewCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + kind: GuideKind
+      + recipe_id: Optional[str]
+      + recipe_version: Optional[int]
+      + guide_id: Optional[str]
+      + container_id: Optional[int]
+      + opened_at: datetime
+    }
+    class SetEveningReminderCommand <<dataclass>> {
+      + sub: str
+      + plan_id: int
+      + enabled: bool
+      + time: Optional[time]
+      + now: datetime
+    }
+    class EveningReminderResult <<dataclass>> {
+      + enabled: bool
+      + time: Optional[time]
+    }
+    class UpdateNotificationConsentCommand <<dataclass>> {
+      + sub: str
+      + accepted: bool
+      + device_token: Optional[str]
+      + now: datetime
+    }
+    class NotificationConsentResult <<dataclass>> {
+      + consent_status: ConsentStatus
+      + reminders_scheduled: bool
+    }
+    class GetPlanReviewQuery <<dataclass>> {
+      + sub: str
+      + plan_id: int
+      + now: datetime
+    }
+    class PlanReviewResult <<dataclass>> {
+      + sheet: ReviewSheet
+      + existing: Optional[Reflection]
+    }
+    class BlankFill <<dataclass>> {
+      + container_id: int
+      + new_status: ContainerStatus
+    }
+    class FillBlanksCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + fills: list[BlankFill]
+      + all_eaten: bool
+      + now: datetime
+    }
+    class BlankFillResult <<dataclass>> {
+      + items: list[BlankFillOutcome]
+      + remaining_blank_count: int
+    }
+    class RecordReflectionCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + answers: list[ContainerReflection]
+      + same_reason_for_all: Optional[Reason]
+      + portion_answer: Optional[PortionAnswer]
+      + now: datetime
+    }
+    class ReflectionResult <<dataclass>> {
+      + standard_change: StandardChange
+      + personal_standard: PersonalStandard
+    }
+    class GetPlanResultQuery <<dataclass>> {
+      + sub: str
+      + plan_id: int
+      + now: datetime
+    }
+    class PlanResultView <<dataclass>> {
+      + plan_id: int
+      + no_container_record: bool
+      + display: ResultDisplay
+      + lunch_price_won: int
+      + personal_standard: Optional[PersonalStandard]
+      + default_days: int
+      + scheduled_date: Optional[date]
+      + first_days: Optional[int]
+      + challenge_completed: Optional[bool]
+    }
+    class CorrectPlanResultCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + container_id: int
+      + new_status: ContainerStatus
+      + now: datetime
+    }
+    class ResultCorrectionResult <<dataclass>> {
+      + numbers: ResultNumbers
+      + personal_standard: Optional[PersonalStandard]
+      + challenge_completed: Optional[bool]
+    }
+    class SetNextScheduleCommand <<dataclass>> {
+      + sub: str
+      + plan_id: int
+      + days: int
+      + today: date
+    }
+    class NextScheduleResult <<dataclass>> {
+      + scheduled_date: date
+      + first_days: int
+      + current_days: int
+      + postpone_count: int
+      + ask_notification_consent: bool
+    }
+    class PostponeNextScheduleCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + plan_id: int
+      + postpone_days: int
+      + today: date
+    }
+    class PostponeResult <<dataclass>> {
+      + scheduled_date: date
+      + first_days: int
+      + postpone_count: int
+      + reminders_rescheduled: bool
+      + message: str
+    }
+    enum PlanEndOutcome <<enum>> {
+      ENDED_NOW
+      ALREADY_ENDED
+      IN_PROGRESS
+    }
+    class PlanEndJudgement <<dataclass>> {
+      + outcome: PlanEndOutcome
+      + summary: Optional[PlanEndSummary]
+    }
+    class EndDuePlansCommand <<dataclass>> {
+      + base_time: datetime
+    }
+    class EndDuePlansResult <<dataclass>> {
+      + ended_count: int
+      + already_count: int
+      + in_progress_count: int
+      + failed_count: int
+    }
+    enum NotificationJob <<enum>> {
+      MORNING
+      EVENING
+    }
+    class SendNotificationsCommand <<dataclass>> {
+      + job: NotificationJob
+      + today: date
+      + slot_start: Optional[time]
+      + slot_end: Optional[time]
+      + now: datetime
+    }
+    class SendNotificationsResult <<dataclass>> {
+      + sent_count: int
+      + app_notice_count: int
+      + skipped_count: int
+    }
+
+    ' ---------------------------------------------------- UseCase
+    class GetTodayUseCase {
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - plan_result_repository: PlanResultRepository
+      - next_schedule_repository: NextScheduleRepository
+      - notification_record_repository: NotificationRecordRepository
+      - challenge_status_gateway: ChallengeStatusGateway
+      - judge_plan_end_use_case: JudgePlanEndUseCase
+      - return_guide_policy: ReturnGuidePolicy
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      + execute(query: GetTodayQuery): TodayResult
+      - _in_progress_values(plan: Plan, today: date, rules: RuleConfig): TodayResult
+      - _ended_values(member_id: int, plan: Optional[Plan]): TodayResult
+    }
+    note right of GetTodayUseCase
+      앱 열 때 판 끝 판정 (P01, GET이지만 판 끝 쓰기 있음, 판 번호 고유 키로 1개)
+      판 끝났고 예정일 없음 → ENDED, 예정일 있음 → NO_PLAN + 예정일 (가정)
+      남은 통 수 ≤ flavor_link_threshold(2)이면 맛 바꾸기 링크
+      반 진행 숫자는 넣지 않음 (P26 따로)
+    end note
+
+    class ListEndedPlansUseCase {
+      - member_repository: MemberRepository
+      - plan_read_repository: PlanReadRepository
+      + execute(query: ListEndedPlansQuery): EndedPlanListResult
+    }
+
+    class StartPlanUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - next_schedule_repository: NextScheduleRepository
+      - reminder_reservation_repository: ReminderReservationRepository
+      - event_dispatcher: EventDispatcher
+      + execute(command: StartPlanCommand): IdempotentResult[StartPlanResult]
+      - _check_ranges(command: StartPlanCommand, rules: RuleConfig): None
+      - _find_or_sign_up(command: StartPlanCommand): tuple[Member, bool]
+      - _decide_continuation(member_id: int, start_date: date, rules: RuleConfig): tuple[Optional[int], Continuation]
+    }
+    note right of StartPlanUseCase
+      네 경우 한 본문 (첫 가입+판 시작·가입한 사람·1통 지름길·다음 판, 결정 3)
+      한 트랜잭션: 멱등 키 → 회원(잠가 읽기, 없으면 가입) → 진행 중 판 있으면 409 PLAN_IN_PROGRESS_EXISTS
+      → 지난 판 일정으로 이어 하기 판정 → Plan.start → 지난 판 알림 예약 취소
+      → PlanStarted 보냄 (LinkChallengePlanUseCase가 같은 트랜잭션에서 받음, v1.1) → 멱등 키 남김
+    end note
+
+    class GetPlanGuideUseCase {
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - plan_result_repository: PlanResultRepository
+      - personal_standard_repository: PersonalStandardRepository
+      - reflection_repository: ReflectionRepository
+      - portion_guide_policy: PortionGuidePolicy
+      + execute(query: GetPlanGuideQuery): PlanGuideResult
+    }
+
+    class GetCalendarUseCase {
+      - member_repository: MemberRepository
+      - plan_read_repository: PlanReadRepository
+      + execute(query: GetCalendarQuery): CalendarResult
+      + execute_day(query: GetCalendarDayQuery): CalendarDayResult
+    }
+    note bottom of GetCalendarUseCase
+      내부 시퀀스가 달력(P04)·그날 기록(P05)을 한 UseCase로 그림 → 메서드 둘
+    end note
+
+    class AddMyMenuUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      + execute(command: AddMyMenuCommand): IdempotentResult[MyMenu]
+    }
+
+    class ConfirmPlanRecipesUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      + execute(command: ConfirmPlanRecipesCommand): PlanRecipesResult
+      - _check_list(command: ConfirmPlanRecipesCommand, rules: RuleConfig): None
+    }
+
+    class RecordContainersUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      + execute(command: RecordContainersCommand): IdempotentResult[ContainersResult]
+    }
+
+    class AdjustContainerCountUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      + execute(command: AdjustContainerCountCommand): IdempotentResult[ContainersResult]
+    }
+
+    class ChangeContainerStatusUseCase {
+      - uow: UnitOfWork
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - plan_result_repository: PlanResultRepository
+      - container_status_policy: ContainerStatusPolicy
+      + execute(command: ChangeContainerStatusCommand): IdempotentResult[StatusChangeResult]
+    }
+    note right of ChangeContainerStatusUseCase
+      P11 한 경로로 먹음·못 먹음·상해서 버림·되돌리기·지난 날 고치기·바꿔 먹음
+      거절: 모든 통 체크됨 409 ALL_CONTAINERS_CHECKED, 판 끝남 409 PLAN_ENDED
+      판 끝 뒤 늦게 온 체크: 확정 마감 전 도착 → recount_all (확정·최신), 그 뒤 → recount_latest (확정 그대로)
+      IGNORE_OLDER·IGNORE_SAME → 바뀜 없이 "이미 반영됨" + 서버 값 (화면은 서버 값으로 맞춤)
+      체크로 판을 끝내지 않음 (마지막 통 되돌리기를 막지 않음)
+    end note
+
+    class BulkChangeContainerStatusUseCase {
+      - uow: UnitOfWork
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - container_status_policy: ContainerStatusPolicy
+      + execute(command: BulkChangeContainerStatusCommand): IdempotentResult[BulkStatusChangeResult]
+    }
+
+    class RecordGuideViewUseCase {
+      - uow: UnitOfWork
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - guide_view_repository: GuideViewRepository
+      + execute(command: RecordGuideViewCommand): IdempotentResult[None]
+    }
+    note bottom of RecordGuideViewUseCase
+      "재료 단추 씀"(INGREDIENT_FILTER_USED)은 판마다 1개: 이미 있으면 넣지 않고 이미 반영됨
+    end note
+
+    class SetEveningReminderUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      + execute(command: SetEveningReminderCommand): EveningReminderResult
+    }
+    note bottom of SetEveningReminderUseCase
+      시각 범위 밖 400 OUT_OF_RANGE, 판 끝남 409 PLAN_ENDED,
+      알림 동의 없음 409 NOTIFICATION_CONSENT_REQUIRED (v1.1)
+    end note
+
+    class UpdateNotificationConsentUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - next_schedule_repository: NextScheduleRepository
+      - reminder_reservation_repository: ReminderReservationRepository
+      + execute(command: UpdateNotificationConsentCommand): NotificationConsentResult
+    }
+    note bottom of UpdateNotificationConsentUseCase
+      받음 + 아직 시작 안 한 다음 판 예정일 있음 → 예정일 하루 전·예정일+3일 쉼(v1.1) 예약
+      안 받음 → 보내기 전 예약 모두 취소. plan 칸에 둔 까닭: 하는 일 대부분이 알림 예약
+    end note
+
+    class GetPlanReviewUseCase {
+      - uow: UnitOfWork
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - reflection_repository: ReflectionRepository
+      - judge_plan_end_use_case: JudgePlanEndUseCase
+      + execute(query: GetPlanReviewQuery): PlanReviewResult
+    }
+
+    class FillBlanksUseCase {
+      - uow: UnitOfWork
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - plan_result_repository: PlanResultRepository
+      - event_dispatcher: EventDispatcher
+      + execute(command: FillBlanksCommand): IdempotentResult[BlankFillResult]
+    }
+    note bottom of FillBlanksUseCase
+      판 끝 뒤·다음 판 시작 전만. 판 결과 확정 값·최신 값 모두 다시 셈
+      → PlanResultRecorded 보냄 (빈칸 0개면 완주, v1.1)
+    end note
+
+    class RecordReflectionUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - reflection_repository: ReflectionRepository
+      - personal_standard_repository: PersonalStandardRepository
+      - plan_result_repository: PlanResultRepository
+      - personal_standard_policy: PersonalStandardPolicy
+      + execute(command: RecordReflectionCommand): IdempotentResult[ReflectionResult]
+    }
+    note bottom of RecordReflectionUseCase
+      한 판에 한 번만 (409 ALREADY_ANSWERED), 물을 수 없는 통 400 NOT_ASKABLE_CONTAINER
+      못 먹음 통에 "상함이 보임" → 그 통을 상해서 버림으로 바꾸고 안전한 버림 수만 다시 셈
+    end note
+
+    class GetPlanResultUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - plan_result_repository: PlanResultRepository
+      - personal_standard_repository: PersonalStandardRepository
+      - next_schedule_repository: NextScheduleRepository
+      - challenge_status_gateway: ChallengeStatusGateway
+      + execute(query: GetPlanResultQuery): PlanResultView
+    }
+
+    class CorrectPlanResultUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - plan_result_repository: PlanResultRepository
+      - reflection_repository: ReflectionRepository
+      - personal_standard_repository: PersonalStandardRepository
+      - personal_standard_policy: PersonalStandardPolicy
+      - challenge_status_gateway: ChallengeStatusGateway
+      - event_dispatcher: EventDispatcher
+      + execute(command: CorrectPlanResultCommand): IdempotentResult[ResultCorrectionResult]
+    }
+    note bottom of CorrectPlanResultUseCase
+      v1.1. 최신 값만 다시 셈 (확정 값 그대로), 다음 판 시작 뒤 409 NEXT_PLAN_STARTED
+      나만의 기준 다시 정함 (P19와 같은 규칙) → PlanResultRecorded 보냄 → 완주 여부를 게이트로 다시 읽음
+    end note
+
+    class SetNextScheduleUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - next_schedule_repository: NextScheduleRepository
+      - reminder_reservation_repository: ReminderReservationRepository
+      + execute(command: SetNextScheduleCommand): NextScheduleResult
+    }
+
+    class PostponeNextScheduleUseCase {
+      - uow: UnitOfWork
+      - config: ConfigProvider[RuleConfig]
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - plan_repository: PlanRepository
+      - next_schedule_repository: NextScheduleRepository
+      - reminder_reservation_repository: ReminderReservationRepository
+      + execute(command: PostponeNextScheduleCommand): IdempotentResult[PostponeResult]
+    }
+
+    class JudgePlanEndUseCase {
+      - plan_end_policy: PlanEndPolicy
+      - plan_result_repository: PlanResultRepository
+      - event_dispatcher: EventDispatcher
+      + execute(plan: Plan, now: datetime): PlanEndJudgement
+    }
+    note right of JudgePlanEndUseCase
+      API(GetToday·GetPlanReview)와 prep-worker(EndDuePlans)가 함께 씀 (P4, NFR-C12)
+      트랜잭션은 부른 쪽 것을 씀 (자기 트랜잭션 없음)
+      처음 넣었을 때만 PlanResultRecorded 보냄 → 완주 판정 (v1.1)
+    end note
+
+    class EndDuePlansUseCase {
+      - uow_factory: Callable[[], UnitOfWork]
+      - plan_repository: PlanRepository
+      - judge_plan_end_use_case: JudgePlanEndUseCase
+      - logger: Logger
+      + execute(command: EndDuePlansCommand): EndDuePlansResult
+    }
+    note bottom of EndDuePlansUseCase
+      prep-worker 전용: 대상 찾기. 판 하나 = 트랜잭션 하나, 실패 1건 세고 다음 판으로
+    end note
+
+    class SendNotificationsUseCase {
+      - uow_factory: Callable[[], UnitOfWork]
+      - config: ConfigProvider[RuleConfig]
+      - reminder_reservation_repository: ReminderReservationRepository
+      - notification_record_repository: NotificationRecordRepository
+      - notification_policy: NotificationPolicy
+      - fcm_gateway: FcmGateway
+      - logger: Logger
+      + execute(command: SendNotificationsCommand): SendNotificationsResult
+      - _settle_stuck(today: date): int
+      - _deliver(outgoing: OutgoingNotification, today: date, now: datetime): DeliveryStatus
+    }
+    note bottom of SendNotificationsUseCase
+      prep-worker 전용 (아침 MORNING·저녁 EVENING)
+      0) 지난 "보내는 중" 기록 → 앱 안내로 (다시 보내지 않음) 1) 고르기(NotificationPolicy)
+      2) 기록 먼저 넣고 → FCM 보내기 → 결과 남김. 응답 없음은 다시 보내지 않음 (중복 0 > 놓침 0)
+    end note
+  }
+
+  package "domain" as plan_domain {
+    class Plan {
+      + plan_id: Optional[int]
+      + member_id: int
+      + status: PlanStatus
+      + meal_dates: list[date]
+      + confirmed_container_count: int
+      + last_container_id: int
+      + suggested_container_count: int
+      + kept_suggestion: bool
+      + guide_rule_no: int
+      + release_no: str
+      + rule_version: str
+      + previous_plan_id: Optional[int]
+      + continuation: Continuation
+      + containers: list[Container]
+      + my_menus: list[MyMenu]
+      + recipes: list[PlanRecipe]
+      + sauce_method: Optional[SauceMethod]
+      + evening_reminder: EveningReminder
+      + count_changes: list[ContainerCountChange]
+      + started_at: datetime
+      + ended_at: Optional[datetime]
+      + {static} start(member_id: int, meal_dates: list[date], confirmed_count: int, suggested_count: int, guide_rule_no: int, release_no: str, rule_version: str, previous_plan_id: Optional[int], continuation: Continuation, one_container_shortcut: bool, now: datetime): Plan
+      + record_containers(container_count: int, specs: list[ContainerSpec], count_range: IntRange): list[Container]
+      + adjust_container_count(new_count: int, now: datetime): bool
+      + add_my_menu(name: str): MyMenu
+      + confirm_recipes(recipes: list[PlanRecipe], my_menu_ids: list[int], sauce_method: SauceMethod): list[PlanRecipe]
+      + change_container_status(container_id: int, change: StatusChange, received_at: datetime, policy: ContainerStatusPolicy): StatusChangeOutcome
+      + fill_blanks(fills: list[tuple[int, ContainerStatus]], received_at: datetime): list[BlankFillOutcome]
+      + correct_container(container_id: int, new_status: ContainerStatus, method: ChangeMethod, at: datetime): bool
+      + end(ended_at: datetime): PlanResult
+      + pick_today_container(): Optional[Container]
+      + find_return_containers(today: date, policy: ReturnGuidePolicy): list[Container]
+      + build_review(): ReviewSheet
+      + set_evening_reminder(enabled: bool, at: Optional[time]): None
+      + progress(): Progress
+      + is_ended(): bool
+      + blank_count(): int
+      + last_meal_date(): date
+      - _container(container_id: int): Container
+      - _ensure_not_ended(): None
+      - _next_container_id(): int
+    }
+    note right of Plan
+      판 애그리게이트 (Container·MyMenu·PlanRecipe·이력 포함). 규칙:
+      - 통 수 = 통 목록 개수 (record·adjust 뒤 늘 맞춤)
+      - 상태 BEFORE_RECORD → IN_PROGRESS → ENDED (끝난 판에 기록·고치기 거절 = PlanEndedError)
+      - 체크된 통보다 적게 못 줄임 (BelowCheckedCountError), 줄일 때 "안 정함" 통 큰 번호부터 지움
+      - last_container_id: 이 판에서 쓴 가장 큰 통 번호. 늘릴 때 +1부터, 지운 번호 다시 안 씀 (데이터 설계 결정 1)
+      - confirmed_container_count: 판 시작 때 확정 통 수 (NFR-C13, 뒤에 안 바뀜). 만든 통 수 = 통 목록 개수
+      - 1통 지름길: 판 시작 때 통 1개 "안 정함"을 붙이고 바로 IN_PROGRESS
+      - kept_suggestion: 확정 통 수 = 안내 통 수 ("그대로/고침")
+      - 내 메뉴·판 레시피는 이름 문구를 복사해 둠 (보관 방법 "확인 안 됨")
+    end note
+
+    class Container {
+      + container_id: int
+      + meal_day_order: int
+      + status: ContainerStatus
+      + menu: Optional[ContainerMenu]
+      + history: list[StatusHistory]
+      + {static} create(container_id: int, meal_day_order: int, menu: Optional[ContainerMenu]): Container
+      + apply(change: StatusChange, received_at: datetime): StatusHistory
+      + is_decided(): bool
+    }
+
+    class ContainerMenu <<dataclass>> {
+      + kind: MenuKind
+      + recipe_id: Optional[str]
+      + recipe_version: Optional[int]
+      + name: str
+      + my_menu_id: Optional[int]
+    }
+    class ContainerSpec <<dataclass>> {
+      + container_id: int
+      + meal_day_order: int
+      + menu: Optional[ContainerMenu]
+    }
+    class StatusChange <<dataclass>> {
+      + new_status: ContainerStatus
+      + method: ChangeMethod
+      + swapped: bool
+      + opened_guide_id: Optional[str]
+      + pressed_at: datetime
+      + screen_opened_at: Optional[datetime]
+    }
+    class StatusHistory <<dataclass>> {
+      + before: ContainerStatus
+      + after: ContainerStatus
+      + method: ChangeMethod
+      + swapped: bool
+      + opened_guide_id: Optional[str]
+      + pressed_at: datetime
+      + received_at: datetime
+      + elapsed_seconds: Optional[int]
+    }
+    note bottom of StatusHistory
+      걸린 초 = 누른 시각 − 화면 열린 시각 (하루 10초 목표 측정)
+    end note
+    class StatusChangeOutcome <<dataclass>> {
+      + decision: StatusDecision
+      + container: Container
+      + progress: Progress
+    }
+    class BlankFillOutcome <<dataclass>> {
+      + container_id: int
+      + filled: bool
+    }
+    class MyMenu <<dataclass>> {
+      + my_menu_id: Optional[int]
+      + name: str
+      + storage_info: str = "UNVERIFIED"
+    }
+    class PlanRecipe <<dataclass>> {
+      + recipe_id: str
+      + recipe_version: int
+      + name: str
+    }
+    class EveningReminder <<dataclass>> {
+      + enabled: bool
+      + at: Optional[time]
+      + asked: bool
+    }
+    class ContainerCountChange <<dataclass>> {
+      + before_count: int
+      + after_count: int
+      + changed_at: datetime
+    }
+    class Progress <<dataclass>> {
+      + made_count: int
+      + eaten_count: int
+      + remaining_count: int
+    }
+    class IntRange <<dataclass>> {
+      + min: int
+      + max: int
+      + contains(value: int): bool
+      + clamp(value: int): int
+    }
+    class ReviewSheet <<dataclass>> {
+      + plan_id: int
+      + no_container_record: bool
+      + blank_containers: list[Container]
+      + reason_targets: list[Container]
+      + preset_reasons: dict[int, Reason]
+      + ask_portion: bool
+    }
+
+    enum PlanStatus <<enum>> {
+      BEFORE_RECORD
+      IN_PROGRESS
+      ENDED
+    }
+    enum ContainerStatus <<enum>> {
+      UNDECIDED
+      EATEN
+      NOT_EATEN
+      DISCARDED_SPOILED
+    }
+    enum ChangeMethod <<enum>> {
+      AT_THE_TIME
+      CORRECTION
+      PLAN_END_FILL
+      REVIEW
+      RESULT_CORRECTION
+    }
+    enum StatusDecision <<enum>> {
+      APPLY
+      APPLY_LATE_CONFIRMED
+      APPLY_LATE
+      IGNORE_SAME
+      IGNORE_OLDER
+      REJECT_PLAN_ENDED
+      REJECT_ALL_CHECKED
+    }
+    enum MenuKind <<enum>> {
+      RECIPE
+      MY_MENU
+    }
+    enum SauceMethod <<enum>> {
+      A
+      B
+      NONE
+    }
+    enum Continuation <<enum>> {
+      FIRST
+      CONTINUED
+      RETURNED_AFTER_REST
+    }
+
+    class ContainerStatusPolicy {
+      + decide(plan_status: PlanStatus, current: ContainerStatus, change: StatusChange, all_checked: bool, received_at: datetime, plan_ended_at: Optional[datetime], last_pressed_at: Optional[datetime]): StatusDecision
+    }
+    note bottom of ContainerStatusPolicy
+      P11·P12 같은 규칙. 같은 상태 → IGNORE_SAME (이미 반영됨)
+      모든 통 체크됨에 새 체크 → REJECT_ALL_CHECKED, 판 끝남 → REJECT_PLAN_ENDED
+      늦게 온 체크(누른 시각 ≤ 판 끝): 받은 시각 < 확정 마감 → APPLY_LATE_CONFIRMED (확정·최신 모두),
+      그 뒤 → APPLY_LATE (최신 값에만 듦). 확정 마감 = PlanEndPolicy.confirm_deadline (HLA 5.2, NFR-C10)
+      누른 시각 < 그 통의 마지막 바뀜 누른 시각(history) → IGNORE_OLDER (나중에 누른 것이 이김, 두 기기)
+      누른 시각이 받은 시각보다 미래이거나 판 시작보다 이르면 받은 시각으로 바꾼 뒤 판단 (UseCase에서)
+    end note
+
+    class PlanEndPolicy {
+      + find_end_time(plan: Plan, now: datetime): Optional[datetime]
+      + confirm_deadline(ended_at: datetime): datetime
+      - _next_day_midnight_kst(day: date): datetime
+    }
+    note bottom of PlanEndPolicy
+      먼저 오는 것 (KST): 1) 통 기록 있고 "안 정함" 0개 2) 마지막 먹을 날 다음 날 0시 지남
+      통 기록 없이 2)를 넘으면 "통 기록 없음" 판. API·prep-worker가 같은 함수 (P4)
+      confirm_deadline: 판 끝 시각 뒤 처음 오는 08:00 KST. 그 전 도착한 늦은 체크는 확정 값에도 듦
+      (앱 열 때 판을 먼저 마쳐도 NFR-C10 "아침 8시 전 도착이면 그때 체크"를 지킴). 설정 값 안 씀
+    end note
+
+    class ReturnGuidePolicy {
+      + pick(plan: Plan, today: date): list[Container]
+    }
+    note bottom of ReturnGuidePolicy
+      돌아옴 대상 지난 통 (가정): 지난 먹을 날 중 체크 0개인 날 수만큼
+      "안 정함" 통을 앞 번호부터. 판 끝 뒤에는 없음 (빈칸 메우기로 감)
+    end note
+
+    class PortionGuidePolicy {
+      + decide(last_result: Optional[PlanResult], standard: Optional[PersonalStandard], reflection: Optional[Reflection], last_plan: Optional[Plan], count_range: IntRange): PlanGuideDecision
+    }
+    class PlanGuideDecision <<dataclass>> {
+      + guide_rule_no: int
+      + base_container_count: Optional[int]
+      + suggest_menu_pairing: Optional[bool]
+    }
+    note bottom of PortionGuidePolicy
+      규칙 1 첫 판 / 2 나만의 기준 / 3 모자랐음 +1 / 5 모두 건너뜀(줄이지 않음)
+      규칙 4(불러오기 실패)는 화면이 고름. 기준 통 수는 1 ~ 28로 맞춤
+      지난 판 까닭에 "질림" + 메뉴 붙인 통 있음 → 메뉴 짝 안내
+    end note
+
+    class PlanResult {
+      + plan_id: int
+      + member_id: int
+      + ended_date: date
+      + no_container_record: bool
+      + all_checked_in_time: bool
+      + confirmed: ResultNumbers
+      + latest: ResultNumbers
+      + includes_fill: bool
+      + first_viewed_at: Optional[datetime]
+      + {static} from_plan(plan: Plan, ended_at: datetime): PlanResult
+      + recount_latest(plan: Plan): ResultNumbers
+      + recount_all(plan: Plan): ResultNumbers
+      + recount_safe_discard(plan: Plan): None
+      + display(lunch_price_won: int): ResultDisplay
+      + summary(): PlanEndSummary
+      + has_blank(): bool
+    }
+    note right of PlanResult
+      확정 값(판 끝 때) · 최신 값(늦은 체크·결과 고치기 뒤) 둘
+      완료율 = 먹은 통 ÷ 만든 통 (핵심 지표). 통 기록 없음이면 완료율 없음 (null)
+      빈칸 메우기는 확정·최신 모두 다시 셈 (includes_fill = 예)
+      확정 마감(판 끝 뒤 첫 08:00 KST) 전 도착한 늦은 체크도 recount_all (NFR-C10)
+    end note
+
+    class PlanEndSummary <<dataclass>> {
+      + ended_date: date
+      + made_count: int
+      + blank_count: int
+    }
+    class ResultNumbers <<dataclass>> {
+      + made_count: int
+      + eaten_count: int
+      + not_eaten_count: int
+      + safe_discard_count: int
+      + blank_count: int
+      + completion_rate: Optional[float]
+      + {static} count(containers: list[Container], no_container_record: bool): ResultNumbers
+    }
+    class ResultDisplay <<dataclass>> {
+      + numbers: ResultNumbers
+      + eat_out_cost_won: Optional[int]
+      + cheer_message_type: str
+    }
+
+    class NextSchedule {
+      + plan_id: int
+      + member_id: int
+      + ended_date: date
+      + first_days: Optional[int]
+      + current_days: Optional[int]
+      + scheduled_date: Optional[date]
+      + postpone_count: int
+      + next_started: bool
+      + {static} create(plan_id: int, member_id: int, ended_date: date): NextSchedule
+      + set_days(days: int, days_range: IntRange): bool
+      + postpone(days: int, today: date, days_range: IntRange): date
+      + {static} decide_continuation(schedule: Optional[NextSchedule], new_start: date, last_ended: Optional[date], default_days: int): Continuation
+    }
+    note right of NextSchedule
+      다음 판 일정 (지난 판 하나에 1개). 처음 정한 일수는 고정, 지금 일수만 바뀜
+      postpone: 미룬 횟수 +1 (멱등 키로 한 번만), 범위 1 ~ 60 밖 → OutOfRangeError
+      decide_continuation: 예정일 안에 새 판 → 이어 감 / 넘김 → 쉬었다 옴 / 지난 판 없음 → 첫 판
+    end note
+
+    class Reflection {
+      + plan_id: int
+      + answers: list[ContainerReflection]
+      + portion_answer: Optional[PortionAnswer]
+      + answered_at: datetime
+      + {static} create(plan: Plan, answers: list[ContainerReflection], same_reason_for_all: Optional[Reason], portion_answer: Optional[PortionAnswer], now: datetime): Reflection
+      + spoiled_container_ids(): list[int]
+      + reasons(): set[Reason]
+      + all_skipped(): bool
+    }
+    note right of Reflection
+      통마다 까닭 / 건너뜀 / 안 물음(먹음 통)으로 나눠 남김 (NFR-C14)
+      상해서 버림 통은 "상함이 보임" 미리 정함. 물을 수 없는 통 답 → NotAskableContainerError
+      글 칸 0개 (NFR-S1)
+    end note
+    class ContainerReflection <<dataclass>> {
+      + container_id: int
+      + answer: ReasonAnswer
+    }
+    enum Reason <<enum>> {
+      TOO_MUCH
+      SCHEDULE
+      UNSURE_SAFE
+      BORED
+      LOOKED_SPOILED
+      OTHER
+    }
+    enum ReasonAnswer <<enum>> {
+      TOO_MUCH
+      SCHEDULE
+      UNSURE_SAFE
+      BORED
+      LOOKED_SPOILED
+      OTHER
+      SKIPPED
+      NOT_ASKED
+    }
+    enum PortionAnswer <<enum>> {
+      NOT_ENOUGH
+      JUST_RIGHT
+      TOO_MUCH
+      SKIPPED
+    }
+
+    class PersonalStandard <<dataclass>> {
+      + member_id: int
+      + version: int
+      + next_container_count: int
+      + menu_pair: list[str]
+      + changed_reasons: list[str]
+      + rule_no: int
+      + base_plan_id: int
+      + decided_at: datetime
+    }
+    class StandardRule <<dataclass>> {
+      + rule_no: int
+      + count_range: IntRange
+      + increase_step: int
+      + decrease_step: int
+    }
+    enum StandardChange <<enum>> {
+      DECIDED
+      CHANGED
+      UNCHANGED
+    }
+    class PersonalStandardPolicy {
+      + decide(result: PlanResult, reflection: Optional[Reflection], previous: Optional[PersonalStandard], plan: Plan, rule: StandardRule, now: datetime): tuple[PersonalStandard, StandardChange]
+    }
+    note bottom of PersonalStandardPolicy
+      나만의 기준 규칙 (P19·P21 같은 함수). 양 답별 늘림·줄임, 통 수 1 ~ 28 안
+      바뀐 까닭(changed_reasons)과 근거 판 번호를 남김
+    end note
+
+    class GuideView {
+      + guide_view_id: Optional[int]
+      + plan_id: int
+      + kind: GuideKind
+      + recipe_id: Optional[str]
+      + recipe_version: Optional[int]
+      + guide_id: Optional[str]
+      + container_id: Optional[int]
+      + opened_at: datetime
+      + {static} create(plan_id: int, kind: GuideKind, recipe_id: Optional[str], recipe_version: Optional[int], guide_id: Optional[str], container_id: Optional[int], opened_at: datetime): GuideView
+      + once_per_plan(): bool
+    }
+    note bottom of GuideView
+      create: 종류별 필수 값 검사 (SC8, 빠지면 OutOfRangeError)
+      예) 보관 방법 = 레시피 번호·버전, 같은 재료 다른 한 끼 = 안내 번호
+    end note
+    enum GuideKind <<enum>> {
+      STORAGE_METHOD
+      STORAGE_REVISIT
+      SAME_INGREDIENT_OTHER_MEAL
+      INGREDIENT_FILTER_USED
+    }
+
+    class ReminderReservation <<dataclass>> {
+      + reservation_id: Optional[int]
+      + member_id: int
+      + plan_id: int
+      + kind: NotificationKind
+      + send_date: date
+      + status: ReservationStatus
+      + {static} for_schedule(member_id: int, plan_id: int, scheduled_date: date, rest_days: int): list[ReminderReservation]
+    }
+    enum ReservationStatus <<enum>> {
+      RESERVED
+      CANCELLED
+      SENT
+    }
+    note right of ReservationStatus
+      SENT = 알림 차례를 씀 (보냄·앱 안내로 대신함 모두). 값 3개 그대로 (DB CHECK와 같음)
+      실제 전달 결과는 NotificationRecord.status(DeliveryStatus) 한 곳에만 둠
+    end note
+    enum NotificationKind <<enum>> {
+      NEXT_PLAN_DAY_BEFORE
+      REST_3DAYS
+      EVENING_REMINDER
+    }
+    class NotificationRecord <<dataclass>> {
+      + record_id: Optional[int]
+      + member_id: int
+      + notice_date: date
+      + kind: NotificationKind
+      + reservation_id: Optional[int]
+      + status: DeliveryStatus
+      + created_at: datetime
+    }
+    enum DeliveryStatus <<enum>> {
+      SENDING
+      SENT
+      FAILED
+      UNDELIVERABLE
+      NO_RESPONSE
+      APP_NOTICE
+    }
+    enum FcmSendResult <<enum>> {
+      SENT
+      FAILED_FINALLY
+      UNDELIVERABLE_DEVICE
+      NO_RESPONSE
+    }
+    class NotificationCandidate <<dataclass>> {
+      + member_id: int
+      + kind: NotificationKind
+      + reservation_id: Optional[int]
+      + plan_id: Optional[int]
+      + scheduled_date: Optional[date]
+      + device_token: Optional[str]
+      + consent_accepted: bool
+      + new_plan_started: bool
+      + rest_notice_sent_for_schedule: bool
+      + checked_today: bool
+      + plan_ended: bool
+    }
+    class OutgoingNotification <<dataclass>> {
+      + member_id: int
+      + kind: NotificationKind
+      + reservation_id: Optional[int]
+      + device_token: str
+      + message: str
+      + open_screen: str
+    }
+    class NotificationPolicy {
+      + pick_morning(candidates: list[NotificationCandidate], already_sent_today: set[int]): list[OutgoingNotification]
+      + pick_evening(candidates: list[NotificationCandidate], already_sent_today: set[int]): list[OutgoingNotification]
+      - _message(kind: NotificationKind): str
+      - _open_screen(kind: NotificationKind): str
+    }
+    note bottom of NotificationPolicy
+      알림 고르기 규칙 한곳 (위치 확정: plan.domain, P4)
+      빼기: 동의 없음·알림 끔·탈퇴·기기 토큰 없음 (NFR-S8), 예정일 전 새 판 시작,
+      같은 쉼에 3일 쉼 이미 감 (NFR-N4), 저녁: 오늘 통 체크함·판 끝남
+      한 사람 하루 1개: 예정일 > 3일 쉼 > 저녁. 문구는 정해 둔 권함 문구만, 후원·광고 0건 (NFR-N5·N7)
+    end note
+
+    class PlanStarted <<dataclass>> {
+      + plan_id: int
+      + member_id: int
+      + started_at: datetime
+    }
+    class PlanResultRecorded <<dataclass>> {
+      + plan_id: int
+      + member_id: int
+      + blank_count: int
+      + no_container_record: bool
+      + source: str
+    }
+    note bottom of PlanResultRecorded
+      칸 사이 사건 (T15, v1.1). source = PLAN_ENDED·BLANKS_FILLED·RESULT_CORRECTED
+      받는 쪽: PlanStarted → LinkChallengePlanUseCase, PlanResultRecorded → JudgeChallengeCompletionUseCase
+    end note
+
+    class PlanNotFoundError <<exception>> {
+      + code: str = "PLAN_NOT_FOUND"
+    }
+    class ContainerNotFoundError <<exception>> {
+      + code: str = "CONTAINER_NOT_FOUND"
+    }
+    class OutOfRangeError <<exception>> {
+      + code: str = "OUT_OF_RANGE"
+    }
+    class NotAskableContainerError <<exception>> {
+      + code: str = "NOT_ASKABLE_CONTAINER"
+    }
+    class PlanInProgressExistsError <<exception>> {
+      + code: str = "PLAN_IN_PROGRESS_EXISTS"
+    }
+    class ContainersAlreadyRecordedError <<exception>> {
+      + code: str = "CONTAINERS_ALREADY_RECORDED"
+    }
+    class ContainersNotRecordedError <<exception>> {
+      + code: str = "CONTAINERS_NOT_RECORDED"
+    }
+    class BelowCheckedCountError <<exception>> {
+      + code: str = "BELOW_CHECKED_COUNT"
+    }
+    class AllContainersCheckedError <<exception>> {
+      + code: str = "ALL_CONTAINERS_CHECKED"
+    }
+    class PlanEndedError <<exception>> {
+      + code: str = "PLAN_ENDED"
+    }
+    class PlanInProgressError <<exception>> {
+      + code: str = "PLAN_IN_PROGRESS"
+    }
+    class NextPlanStartedError <<exception>> {
+      + code: str = "NEXT_PLAN_STARTED"
+    }
+    class AlreadyAnsweredError <<exception>> {
+      + code: str = "ALREADY_ANSWERED"
+    }
+    class NotificationConsentRequiredError <<exception>> {
+      + code: str = "NOTIFICATION_CONSENT_REQUIRED"
+    }
+    note as N_PLAN_ERR
+      오류 이름(code)은 API ErrorResponse enum 그대로. 409 예외는 context에 화면이 쓸 값을 실음
+      예) PlanInProgressExistsError context={inProgressPlanId}, BelowCheckedCountError context={checkedCount},
+          AllContainersCheckedError context={progress}
+    end note
+  }
+
+  package "gateway" as plan_gateway {
+    class SqlAlchemyPlanRepository {
+      - uow: SqlAlchemyUnitOfWork
+      - _to_domain(row: PlanRow): Plan
+      - _sync_rows(plan: Plan, row: PlanRow): None
+    }
+    class SqlAlchemyPlanReadRepository {
+      - session_factory: DatabaseSessionFactory
+    }
+    class SqlAlchemyPlanResultRepository {
+      - uow: SqlAlchemyUnitOfWork
+      - _to_domain(row: PlanResultRow): PlanResult
+    }
+    class SqlAlchemyNextScheduleRepository {
+      - uow: SqlAlchemyUnitOfWork
+      - _to_domain(row: NextScheduleRow): NextSchedule
+    }
+    class SqlAlchemyReflectionRepository {
+      - uow: SqlAlchemyUnitOfWork
+      - _to_domain(row: ReflectionRow): Reflection
+    }
+    class SqlAlchemyPersonalStandardRepository {
+      - uow: SqlAlchemyUnitOfWork
+      - _to_domain(row: PersonalStandardRow): PersonalStandard
+    }
+    class SqlAlchemyGuideViewRepository {
+      - uow: SqlAlchemyUnitOfWork
+    }
+    class SqlAlchemyReminderReservationRepository {
+      - uow: SqlAlchemyUnitOfWork
+    }
+    class SqlAlchemyNotificationRecordRepository {
+      - uow: SqlAlchemyUnitOfWork
+    }
+    note as N_PLAN_GW
+      SqlAlchemy{X}Repository는 짝인 약속({X}Repository)의 추상 메서드를 모두 구현함
+      (같은 목록을 되풀이하지 않고 private 바꾸기 메서드만 적음). 세션은 UnitOfWork 것을 씀
+      PlanReadRepository 구현만 읽기 전용 세션
+    end note
+
+    class FirebaseFcmGateway {
+      - app: firebase_admin.App
+      - timeout_seconds: float
+      + send(device_token: str, message: str, open_screen: str): FcmSendResult
+      - _classify(error: Exception): FcmSendResult
+    }
+    note bottom of FirebaseFcmGateway
+      FCM 키는 Parameter Store 암호화 값 (SC10). 등록 안 된 토큰 → UNDELIVERABLE_DEVICE,
+      시간 초과 → NO_RESPONSE (닿았을 수 있어 다시 보내지 않음)
+    end note
+
+    class PlanRow {
+      + plan_id: int
+      + member_id: int
+      + status: str
+      + meal_dates: list[date]
+      + confirmed_container_count: int
+      + last_container_id: int
+      + suggested_container_count: int
+      + kept_suggestion: bool
+      + guide_rule_no: int
+      + release_no: str
+      + rule_version: str
+      + previous_plan_id: Optional[int]
+      + continuation: str
+      + sauce_method: Optional[str]
+      + evening_enabled: bool
+      + evening_time: Optional[time]
+      + evening_asked: bool
+      + started_at: datetime
+      + ended_at: Optional[datetime]
+    }
+    class ContainerRow {
+      + plan_id: int
+      + container_id: int
+      + meal_day_order: int
+      + status: str
+      + menu_kind: Optional[str]
+      + recipe_id: Optional[str]
+      + recipe_version: Optional[int]
+      + menu_name: Optional[str]
+      + my_menu_id: Optional[int]
+    }
+    class ContainerStatusHistoryRow {
+      + history_id: int
+      + plan_id: int
+      + container_id: int
+      + before_status: str
+      + after_status: str
+      + method: str
+      + swapped: bool
+      + opened_guide_id: Optional[str]
+      + pressed_at: datetime
+      + received_at: datetime
+      + elapsed_seconds: Optional[int]
+    }
+    class ContainerCountChangeRow {
+      + change_id: int
+      + plan_id: int
+      + before_count: int
+      + after_count: int
+      + changed_at: datetime
+    }
+    class MyMenuRow {
+      + my_menu_id: int
+      + plan_id: int
+      + name: str
+      + storage_info: str
+    }
+    class PlanRecipeRow {
+      + plan_id: int
+      + recipe_id: str
+      + recipe_version: int
+      + name: str
+    }
+    class PlanResultRow {
+      + plan_id: int
+      + member_id: int
+      + ended_date: date
+      + no_container_record: bool
+      + all_checked_in_time: bool
+      + includes_fill: bool
+      + confirmed_numbers: dict[str, Any]
+      + latest_numbers: dict[str, Any]
+      + first_viewed_at: Optional[datetime]
+    }
+    class NextScheduleRow {
+      + plan_id: int
+      + member_id: int
+      + ended_date: date
+      + first_days: Optional[int]
+      + current_days: Optional[int]
+      + scheduled_date: Optional[date]
+      + postpone_count: int
+      + next_started: bool
+    }
+    class ReflectionRow {
+      + plan_id: int
+      + portion_answer: Optional[str]
+      + answered_at: datetime
+    }
+    class ContainerReflectionRow {
+      + plan_id: int
+      + container_id: int
+      + answer: str
+    }
+    class PersonalStandardRow {
+      + member_id: int
+      + version: int
+      + next_container_count: int
+      + menu_pair: list[str]
+      + changed_reasons: list[str]
+      + rule_no: int
+      + base_plan_id: int
+      + decided_at: datetime
+    }
+    class GuideViewRow {
+      + guide_view_id: int
+      + plan_id: int
+      + kind: str
+      + recipe_id: Optional[str]
+      + recipe_version: Optional[int]
+      + guide_id: Optional[str]
+      + container_id: Optional[int]
+      + opened_at: datetime
+    }
+    class ReminderReservationRow {
+      + reservation_id: int
+      + member_id: int
+      + plan_id: int
+      + kind: str
+      + send_date: date
+      + status: str
+    }
+    class NotificationRecordRow {
+      + record_id: int
+      + member_id: int
+      + notice_date: date
+      + kind: str
+      + reservation_id: Optional[int]
+      + status: str
+      + created_at: datetime
+      + finished_at: Optional[datetime]
+    }
+    note as N_ROWS
+      {X}Row = 테이블 모델 (gateway/rows.py, gateway 밖으로 나가지 않음)
+      칸 목록만 적음. 표 이름·키·색인·제약은 데이터 설계서에서 정함 (ORM 설정 코드 없음)
+    end note
+  }
+}
+
+' ======================================================================== challenge 칸 (v1.1)
+package "mealprep.prep.challenge" as challenge {
+
+  package "controller" as challenge_controller {
+    class ChallengeRouter <<router>> {
+      + router: APIRouter
+      - find_challenge_invite_use_case: FindChallengeInviteUseCase
+      - join_challenge_use_case: JoinChallengeUseCase
+      - get_challenge_progress_use_case: GetChallengeProgressUseCase
+      - quit_challenge_use_case: QuitChallengeUseCase
+      - clock: Clock
+      + find_challenge_by_invite(invite_code: str, user: AuthenticatedUser): ChallengeInviteResponse
+      + join_challenge(challenge_id: int, response: Response, user: AuthenticatedUser, idempotency_key: str): JoinChallengeResponse
+      + get_challenge_progress(challenge_id: int, user: AuthenticatedUser): ChallengeProgressResponse
+      + quit_challenge(challenge_id: int, user: AuthenticatedUser): QuitChallengeResponse
+      - _set_status(response: Response, status_code: int): None
+    }
+
+    package "dto (challenge/controller/dto.py)" as challenge_dto {
+      class ClassProgressDto <<pydantic>> {
+        + participant_count: int
+        + checked_today_count: int
+      }
+      class MyPlanNumbersDto <<pydantic>> {
+        + made_count: int
+        + eaten_count: int
+      }
+      class ChallengeInviteResponse <<pydantic>> {
+        + challenge_id: int
+        + name: str
+        + start_date: date
+        + end_date: date
+        + days: int
+        + joined: bool
+        + class_progress: Optional[ClassProgressDto]
+      }
+      class JoinChallengeResponse <<pydantic>> {
+        + challenge_id: int
+        + counts_from_next_plan: bool
+      }
+      class ChallengeProgressResponse <<pydantic>> {
+        + challenge_id: int
+        + my_plan: MyPlanNumbersDto
+        + class_progress: Optional[ClassProgressDto]
+      }
+      class QuitChallengeResponse <<pydantic>> {
+        + challenge_id: int
+        + quit: bool
+        + my_plan: MyPlanNumbersDto
+      }
+      note as N_CH_DTO
+        class_progress: 5명 미만이면 칸 자체를 뺌 (NFR-S5)
+        JoinChallengeResponse는 IdempotentResultDto 상속 (alreadyApplied)
+      end note
+    }
+  }
+
+  package "usecase" as challenge_usecase {
+    abstract class ChallengeRepository <<ABC>> {
+      + {abstract} find(challenge_id: int): Optional[Challenge]
+      + {abstract} find_by_invite_code(invite_code: str): Optional[Challenge]
+    }
+
+    abstract class ChallengeParticipationRepository <<ABC>> {
+      + {abstract} find(challenge_id: int, member_id: int): Optional[ChallengeParticipation]
+      + {abstract} find_for_update(challenge_id: int, member_id: int): Optional[ChallengeParticipation]
+      + {abstract} add(participation: ChallengeParticipation): int
+      + {abstract} save(participation: ChallengeParticipation): None
+      + {abstract} count_class(challenge_id: int, today: date): ClassNumbers
+      + {abstract} find_unlinked_active(member_id: int, today: date): list[ChallengeParticipation]
+      + {abstract} find_by_plan(plan_id: int): list[ChallengeParticipation]
+      + {abstract} find_active_challenge_id(member_id: int, today: date): Optional[int]
+      + {abstract} find_period_end_targets(today: date): list[PeriodEndTarget]
+      + {abstract} insert_period_end(participation_id: int, outcome: PeriodEndOutcome, ended_on: date): bool
+      + {abstract} delete_by_member(member_id: int): int
+    }
+    note right of ChallengeParticipationRepository
+      find_by_plan: 이 판에 묶인 참가 (그만둔 참가는 뺌)
+      insert_period_end: 참가 고유 키 1개. 이미 있으면 False (두 번 돌아도 1개)
+      count_class: 반 참여자 수·오늘 체크한 사람 수
+    end note
+
+    class FindChallengeInviteQuery <<dataclass>> {
+      + sub: str
+      + invite_code: str
+      + today: date
+    }
+    class ChallengeInviteResult <<dataclass>> {
+      + challenge: Challenge
+      + joined: bool
+      + class_numbers: Optional[ClassNumbers]
+    }
+    class JoinChallengeCommand <<dataclass>> {
+      + sub: str
+      + idempotency_key: str
+      + challenge_id: int
+      + today: date
+      + now: datetime
+    }
+    class JoinChallengeResult <<dataclass>> {
+      + challenge_id: int
+      + counts_from_next_plan: bool
+    }
+    class GetChallengeProgressQuery <<dataclass>> {
+      + sub: str
+      + challenge_id: int
+      + today: date
+    }
+    class ChallengeProgressResult <<dataclass>> {
+      + challenge_id: int
+      + made_count: int
+      + eaten_count: int
+      + class_numbers: Optional[ClassNumbers]
+    }
+    class QuitChallengeCommand <<dataclass>> {
+      + sub: str
+      + challenge_id: int
+      + now: datetime
+    }
+    class QuitChallengeResult <<dataclass>> {
+      + challenge_id: int
+      + quit: bool
+      + made_count: int
+      + eaten_count: int
+    }
+    enum CompletionJudgement <<enum>> {
+      NOTHING_TO_DO
+      COMPLETED
+      NOT_COMPLETED
+    }
+    class EndChallengePeriodCommand <<dataclass>> {
+      + today: date
+    }
+    class EndChallengePeriodResult <<dataclass>> {
+      + ended_count: int
+      + already_count: int
+      + failed_count: int
+    }
+
+    class FindChallengeInviteUseCase {
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - challenge_repository: ChallengeRepository
+      - challenge_participation_repository: ChallengeParticipationRepository
+      - challenge_progress_policy: ChallengeProgressPolicy
+      + execute(query: FindChallengeInviteQuery): ChallengeInviteResult
+    }
+
+    class JoinChallengeUseCase {
+      - uow: UnitOfWork
+      - idempotency_repository: IdempotencyRepository
+      - member_repository: MemberRepository
+      - challenge_repository: ChallengeRepository
+      - challenge_participation_repository: ChallengeParticipationRepository
+      - plan_repository: PlanRepository
+      + execute(command: JoinChallengeCommand): IdempotentResult[JoinChallengeResult]
+    }
+    note bottom of JoinChallengeUseCase
+      챌린지 판 = 참여 뒤 처음 시작하는 판 (지금 판은 세지 않음). 기간 끝 409 CHALLENGE_ENDED
+      판 묶기는 여기서 하지 않음 → LinkChallengePlanUseCase
+    end note
+
+    class GetChallengeProgressUseCase {
+      - config: ConfigProvider[RuleConfig]
+      - member_repository: MemberRepository
+      - challenge_participation_repository: ChallengeParticipationRepository
+      - plan_repository: PlanRepository
+      - challenge_progress_policy: ChallengeProgressPolicy
+      + execute(query: GetChallengeProgressQuery): ChallengeProgressResult
+    }
+
+    class QuitChallengeUseCase {
+      - uow: UnitOfWork
+      - member_repository: MemberRepository
+      - challenge_participation_repository: ChallengeParticipationRepository
+      - plan_repository: PlanRepository
+      + execute(command: QuitChallengeCommand): QuitChallengeResult
+    }
+    note bottom of QuitChallengeUseCase
+      DELETE라 멱등 키 없음. 이미 그만둔 참가 → 바뀜 없이 같은 결과. 판·통 기록은 건드리지 않음
+    end note
+
+    class LinkChallengePlanUseCase {
+      - challenge_participation_repository: ChallengeParticipationRepository
+      + execute(event: PlanStarted): int
+    }
+    note bottom of LinkChallengePlanUseCase
+      이름 확정 (2조 이름). PlanStarted 받는 쪽, StartPlanUseCase와 같은 트랜잭션 (T15)
+      참가 중인데 아직 판이 없는 참가에 이 판 번호를 붙임. 돌려주는 값 = 묶은 참가 수
+    end note
+
+    class JudgeChallengeCompletionUseCase {
+      - challenge_participation_repository: ChallengeParticipationRepository
+      + execute(event: PlanResultRecorded): CompletionJudgement
+    }
+    note bottom of JudgeChallengeCompletionUseCase
+      API(판 끝 판정·빈칸 메우기·결과 고치기)와 prep-worker(판 끝 판정)가 함께 씀 (v1.1)
+      빈칸 0개 = 완주 (상해서 버림도 완주, 보상 없음). 통 기록 없음 판은 완주 아님 (가정)
+    end note
+
+    class EndChallengePeriodUseCase {
+      - uow_factory: Callable[[], UnitOfWork]
+      - challenge_participation_repository: ChallengeParticipationRepository
+      - logger: Logger
+      + execute(command: EndChallengePeriodCommand): EndChallengePeriodResult
+    }
+    note bottom of EndChallengePeriodUseCase
+      prep-worker 전용. 참가 하나 = 트랜잭션 하나, 실패 1건 세고 다음 참가로 (밀린 날 몰아 처리)
+    end note
+  }
+
+  package "domain" as challenge_domain {
+    class Challenge {
+      + challenge_id: int
+      + name: str
+      + invite_code: str
+      + start_date: date
+      + end_date: date
+      + days: int
+      + is_open(today: date): bool
+      + accept(member_id: int, has_plan_in_progress: bool, now: datetime): ChallengeParticipation
+      + end_period(target: PeriodEndTarget): PeriodEndOutcome
+    }
+    note right of Challenge
+      챌린지 애그리게이트. accept: 기간 끝났으면 ChallengeEndedError
+      end_period: 판 결과 없음 → 완주 아님 / 결과 있음 → 완주 결과 그대로 /
+      판 진행 중 → 완주 판정은 판이 끝날 때 따로 (시퀀스 "Challenge(챌린지 참가)" = 이 메서드)
+    end note
+
+    class ChallengeParticipation {
+      + participation_id: Optional[int]
+      + challenge_id: int
+      + member_id: int
+      + status: ParticipationStatus
+      + plan_id: Optional[int]
+      + completed: Optional[bool]
+      + joined_at: datetime
+      + quit_at: Optional[datetime]
+      + quit(now: datetime): bool
+      + link_plan(plan_id: int): bool
+      + record_completion(completed: bool): None
+      + is_active(): bool
+    }
+    enum ParticipationStatus <<enum>> {
+      JOINED
+      QUIT
+    }
+    class PeriodEndTarget <<dataclass>> {
+      + participation: ChallengeParticipation
+      + challenge: Challenge
+      + has_plan_result: bool
+      + completed: Optional[bool]
+    }
+    enum PeriodEndOutcome <<enum>> {
+      NOT_COMPLETED
+      COMPLETION_KEPT
+      JUDGED_ON_PLAN_END
+    }
+    class ClassNumbers <<dataclass>> {
+      + participant_count: int
+      + checked_today_count: int
+    }
+    class ChallengeProgressPolicy {
+      + should_show_class_numbers(participant_count: int, min_participants: int): bool
+    }
+    note bottom of ChallengeProgressPolicy
+      5명 미만이면 반 숫자 숨김 (NFR-S5, 최소 인원은 설정 값)
+    end note
+
+    class ChallengeNotFoundError <<exception>> {
+      + code: str = "CHALLENGE_NOT_FOUND"
+    }
+    class ParticipationNotFoundError <<exception>> {
+      + code: str = "PARTICIPATION_NOT_FOUND"
+    }
+    class ChallengeEndedError <<exception>> {
+      + code: str = "CHALLENGE_ENDED"
+    }
+  }
+
+  package "gateway" as challenge_gateway {
+    class SqlAlchemyChallengeRepository {
+      - uow: SqlAlchemyUnitOfWork
+      - _to_domain(row: ChallengeRow): Challenge
+    }
+    class SqlAlchemyChallengeParticipationRepository {
+      - uow: SqlAlchemyUnitOfWork
+      - _to_domain(row: ChallengeParticipationRow): ChallengeParticipation
+    }
+    class SqlAlchemyChallengeStatusGateway {
+      - challenge_participation_repository: ChallengeParticipationRepository
+      + find_active_challenge_id(member_id: int, today: date): Optional[int]
+      + find_completion(plan_id: int): Optional[bool]
+    }
+    note bottom of SqlAlchemyChallengeStatusGateway
+      plan 칸 약속 ChallengeStatusGateway의 구현 (challenge → plan import만 생김)
+      find_completion: 이 판에 묶인 참가의 완주 여부 (참가 없으면 None)
+    end note
+    class ChallengeRow {
+      + challenge_id: int
+      + name: str
+      + invite_code: str
+      + start_date: date
+      + end_date: date
+      + days: int
+    }
+    class ChallengeParticipationRow {
+      + participation_id: int
+      + challenge_id: int
+      + member_id: int
+      + status: str
+      + plan_id: Optional[int]
+      + completed: Optional[bool]
+      + joined_at: datetime
+      + quit_at: Optional[datetime]
+    }
+    class ChallengePeriodEndRow {
+      + participation_id: int
+      + outcome: str
+      + ended_on: date
+    }
+  }
+}
+
+' ======================================================================== 칸 밖: main·wiring·worker
+package "mealprep.prep.main" as prep_main_pkg {
+  class prep_main <<module>> {
+    + app: FastAPI
+    + create_app(): FastAPI
+    - _routers(): list[APIRouter]
+    - _error_policy(): ErrorPolicy
+  }
+  note right of prep_main
+    AppFactory.create_app에 라우터 10개·상태 확인 2개·ErrorPolicy(VALIDATION_ERROR, INTERNAL_ERROR,
+    context 없으면 null)를 넘김. 시작 때 ConfigProvider.warm_up()
+    라우터 순서: 고정 글자 경로를 경로 변수보다 먼저 (R11)
+  end note
+  class DatabaseHealthCheck {
+    - session_factory: DatabaseSessionFactory
+    + check(): HealthCheckResult
+  }
+  class RuleConfigHealthCheck {
+    - config: ConfigProvider[RuleConfig]
+    + check(): HealthCheckResult
+  }
+}
+
+package "mealprep.prep.wiring" as prep_wiring {
+  class wiring <<module>> {
+    + get_settings(): PrepSettings
+    + get_clock(): Clock
+    + get_rule_config(): ConfigProvider[RuleConfig]
+    + get_session_factory(): DatabaseSessionFactory
+    + get_unit_of_work(): SqlAlchemyUnitOfWork
+    + get_event_dispatcher(uow: SqlAlchemyUnitOfWork): EventDispatcher
+    + register_event_handlers(dispatcher: EventDispatcher, uow: SqlAlchemyUnitOfWork): None
+    + provide_get_today(): GetTodayUseCase
+    + provide_list_ended_plans(): ListEndedPlansUseCase
+    + provide_start_plan(): StartPlanUseCase
+    + provide_get_plan_guide(): GetPlanGuideUseCase
+    + provide_get_calendar(): GetCalendarUseCase
+    + provide_add_my_menu(): AddMyMenuUseCase
+    + provide_confirm_plan_recipes(): ConfirmPlanRecipesUseCase
+    + provide_record_containers(): RecordContainersUseCase
+    + provide_adjust_container_count(): AdjustContainerCountUseCase
+    + provide_change_container_status(): ChangeContainerStatusUseCase
+    + provide_bulk_change_container_status(): BulkChangeContainerStatusUseCase
+    + provide_record_guide_view(): RecordGuideViewUseCase
+    + provide_set_evening_reminder(): SetEveningReminderUseCase
+    + provide_update_notification_consent(): UpdateNotificationConsentUseCase
+    + provide_withdraw_member(): WithdrawMemberUseCase
+    + provide_get_plan_review(): GetPlanReviewUseCase
+    + provide_fill_blanks(): FillBlanksUseCase
+    + provide_record_reflection(): RecordReflectionUseCase
+    + provide_get_plan_result(): GetPlanResultUseCase
+    + provide_correct_plan_result(): CorrectPlanResultUseCase
+    + provide_set_next_schedule(): SetNextScheduleUseCase
+    + provide_postpone_next_schedule(): PostponeNextScheduleUseCase
+    + provide_find_challenge_invite(): FindChallengeInviteUseCase
+    + provide_join_challenge(): JoinChallengeUseCase
+    + provide_get_challenge_progress(): GetChallengeProgressUseCase
+    + provide_quit_challenge(): QuitChallengeUseCase
+    + build_job_runner(settings: PrepSettings): JobRunner
+  }
+  note right of wiring
+    구현을 약속에 끼우는 조립 (Depends 공급 함수). 모든 계층을 아는 유일한 곳
+    register_event_handlers: PlanStarted → LinkChallengePlanUseCase.execute,
+    PlanResultRecorded → JudgeChallengeCompletionUseCase.execute (plan이 challenge를 모른 채 이어짐)
+    요청 하나 = UnitOfWork 하나 (같은 요청 안 저장소·사건 받는 쪽이 같은 세션)
+  end note
+}
+
+package "mealprep.prep.worker" as prep_worker {
+  class JobRunner {
+    - clock: Clock
+    - config: ConfigProvider[RuleConfig]
+    - job_record_repository: JobRecordRepository
+    - end_due_plans_use_case: EndDuePlansUseCase
+    - end_challenge_period_use_case: EndChallengePeriodUseCase
+    - send_notifications_use_case: SendNotificationsUseCase
+    - retry_withdrawal_cleanup_use_case: RetryWithdrawalCleanupUseCase
+    - purge_expired_idempotency_records_use_case: PurgeExpiredIdempotencyRecordsUseCase
+    - logger: Logger
+    + run(job_name: JobName, scheduled_at: datetime): JobRunResult
+    - _run_morning(lock: JobLock, now: datetime): JobRunResult
+    - _run_evening(now: datetime): JobRunResult
+    - _days_to_process(last_success: Optional[date], today: date): list[date]
+    - _evening_slot(now: datetime, slot_minutes: int): tuple[time, time]
+    - _run_step(step_name: str, action: Callable[[], Any]): StepResult
+  }
+  note right of JobRunner
+    작업용 controller (같은 코드의 두 번째 입구, CRC + SAS)
+    아침 08:00 KST: 잠금 → 처리할 날(마지막 성공 다음 날 ~ 오늘) → 판 끝 → 기간 끝 → 알림 → 탈퇴 뒷정리
+    → 멱등 키 정리 (30일 지난 줄)
+    → 성공이면 마지막 성공 날짜 = 오늘 / 실패 단계 있으면 날짜 그대로 + 실패 단계·건수 (NFR-PREP-065)
+    저녁 30분마다: 잠금 → 이번 30분 칸 저녁 알림 → 기록
+    한 단계가 실패해도 다음 단계 계속. 잠금 못 잡으면 할 일 0건으로 끝 (겹친 실행 건너뜀 로그)
+  end note
+
+  enum JobName <<enum>> {
+    MORNING
+    EVENING
+  }
+
+  abstract class JobRecordRepository <<ABC>> {
+    + {abstract} try_lock(job_name: JobName, now: datetime): Optional[JobLock]
+    + {abstract} record_success(job_name: JobName, success_date: date, finished_at: datetime, counts: dict[str, int]): None
+    + {abstract} record_failure(job_name: JobName, failed_steps: list[str], counts: dict[str, int], finished_at: datetime): None
+  }
+
+  class SqlAlchemyJobRecordRepository {
+    - session_factory: DatabaseSessionFactory
+    + try_lock(job_name: JobName, now: datetime): Optional[JobLock]
+    + record_success(job_name: JobName, success_date: date, finished_at: datetime, counts: dict[str, int]): None
+    + record_failure(job_name: JobName, failed_steps: list[str], counts: dict[str, int], finished_at: datetime): None
+  }
+  note bottom of SqlAlchemyJobRecordRepository
+    작업 잠금·기록은 prep-worker만 씀 → worker 패키지에 약속과 구현을 함께 둠
+    "마지막 성공 시각" 48시간 경보는 CloudWatch (물리 설계)
+  end note
+
+  class JobRecordRow {
+    + job_name: str
+    + locked_at: Optional[datetime]
+    + last_success_date: Optional[date]
+    + last_success_at: Optional[datetime]
+    + last_failed_steps: list[str]
+    + last_counts: dict[str, int]
+  }
+
+  class JobLock <<dataclass>> {
+    + job_name: JobName
+    + last_success_date: Optional[date]
+    + locked_at: datetime
+  }
+  class StepResult <<dataclass>> {
+    + step_name: str
+    + counts: dict[str, int]
+    + failed: bool
+  }
+  class JobRunResult <<dataclass>> {
+    + job_name: JobName
+    + skipped_locked: bool
+    + steps: list[StepResult]
+  }
+
+  class worker_main <<module>> {
+    + main(argv: list[str]): int
+  }
+  note bottom of worker_main
+    mealprep/prep/worker/__main__.py. 예) python -m mealprep.prep.worker morning (작업 이름은 가정)
+    AppFactory 없이 logging_setup·ConfigProvider·Clock만 씀
+  end note
+}
+
+' ======================================================================== 관계: 공통
+PrepSettings --|> BaseServiceSettings
+RuleConfig ..> IntRange : 만듦
+RuleConfig ..> StandardRule : 만듦
+ParameterStoreConfigProvider --|> ConfigProvider
+ParameterStoreConfigProvider ..> RuleConfig : T
+DatabaseHealthCheck --|> HealthCheck
+RuleConfigHealthCheck --|> HealthCheck
+DatabaseHealthCheck --> DatabaseSessionFactory
+RuleConfigHealthCheck --> ConfigProvider
+prep_main ..> AppFactory
+prep_main ..> ErrorPolicy
+prep_main ..> logging_setup
+prep_main ..> wiring
+worker_main ..> wiring
+worker_main ..> JobRunner : 시작
+worker_main ..> logging_setup
+CurrentUserDependency ..> AuthenticatedUser : 만듦
+
+' shared
+SqlAlchemyUnitOfWork ..|> UnitOfWork
+SqlAlchemyUnitOfWork --> DatabaseSessionFactory
+SqlAlchemyIdempotencyRepository ..|> IdempotencyRepository
+SqlAlchemyIdempotencyRepository --> SqlAlchemyUnitOfWork
+SqlAlchemyIdempotencyRepository ..> IdempotencyRow
+IdempotencyRepository ..> IdempotencyRecord
+InProcessEventDispatcher ..|> EventDispatcher
+
+' 오류
+MemberNotFoundError --|> UnauthorizedError
+ConsentRequiredError --|> BadRequestError
+OutOfRangeError --|> BadRequestError
+NotAskableContainerError --|> BadRequestError
+PlanNotFoundError --|> NotFoundError
+ContainerNotFoundError --|> NotFoundError
+ChallengeNotFoundError --|> NotFoundError
+ParticipationNotFoundError --|> NotFoundError
+PlanInProgressExistsError --|> ConflictError
+ContainersAlreadyRecordedError --|> ConflictError
+ContainersNotRecordedError --|> ConflictError
+BelowCheckedCountError --|> ConflictError
+AllContainersCheckedError --|> ConflictError
+PlanEndedError --|> ConflictError
+PlanInProgressError --|> ConflictError
+NextPlanStartedError --|> ConflictError
+AlreadyAnsweredError --|> ConflictError
+NotificationConsentRequiredError --|> ConflictError
+ChallengeEndedError --|> ConflictError
+BadRequestError --|> ApiError
+UnauthorizedError --|> ApiError
+NotFoundError --|> ApiError
+ConflictError --|> ApiError
+
+' ======================================================================== 관계: Router → UseCase
+MemberRouter --> WithdrawMemberUseCase
+TodayRouter --> GetTodayUseCase
+PlanRouter --> ListEndedPlansUseCase
+PlanRouter --> StartPlanUseCase
+PlanRouter --> GetPlanGuideUseCase
+PlanRouter --> AddMyMenuUseCase
+PlanRouter --> ConfirmPlanRecipesUseCase
+CalendarRouter --> GetCalendarUseCase
+ContainerRouter --> RecordContainersUseCase
+ContainerRouter --> AdjustContainerCountUseCase
+ContainerRouter --> ChangeContainerStatusUseCase
+ContainerRouter --> BulkChangeContainerStatusUseCase
+GuideViewRouter --> RecordGuideViewUseCase
+NotificationRouter --> SetEveningReminderUseCase
+NotificationRouter --> UpdateNotificationConsentUseCase
+PlanEndRouter --> GetPlanReviewUseCase
+PlanEndRouter --> FillBlanksUseCase
+PlanEndRouter --> RecordReflectionUseCase
+PlanEndRouter --> GetPlanResultUseCase
+PlanEndRouter --> CorrectPlanResultUseCase
+NextScheduleRouter --> SetNextScheduleUseCase
+NextScheduleRouter --> PostponeNextScheduleUseCase
+ChallengeRouter --> FindChallengeInviteUseCase
+ChallengeRouter --> JoinChallengeUseCase
+ChallengeRouter --> GetChallengeProgressUseCase
+ChallengeRouter --> QuitChallengeUseCase
+PlanRouter ..> CurrentUserDependency
+PlanRouter ..> IdempotencyKeyDependency
+PlanRouter ..> Clock
+ContainerRouter ..> IdempotencyKeyDependency
+ChallengeRouter ..> IdempotencyKeyDependency
+
+' Router → DTO
+TodayRouter ..> TodayResponse
+PlanRouter ..> StartPlanRequest
+PlanRouter ..> StartPlanResponse
+PlanRouter ..> EndedPlanListResponse
+PlanRouter ..> PlanGuideResponse
+PlanRouter ..> MyMenuCreateRequest
+PlanRouter ..> MyMenuResponse
+PlanRouter ..> PlanRecipesRequest
+PlanRouter ..> PlanRecipesResponse
+CalendarRouter ..> CalendarResponse
+CalendarRouter ..> CalendarDayResponse
+ContainerRouter ..> RecordContainersRequest
+ContainerRouter ..> AdjustContainerCountRequest
+ContainerRouter ..> ContainersResponse
+ContainerRouter ..> StatusChangeRequest
+ContainerRouter ..> StatusChangeResponse
+ContainerRouter ..> BulkStatusChangeRequest
+ContainerRouter ..> BulkStatusChangeResponse
+GuideViewRouter ..> GuideViewRequest
+GuideViewRouter ..> GuideViewResponse
+NotificationRouter ..> EveningReminderRequest
+NotificationRouter ..> EveningReminderResponse
+NotificationRouter ..> NotificationConsentRequest
+NotificationRouter ..> NotificationConsentResponse
+PlanEndRouter ..> PlanReviewResponse
+PlanEndRouter ..> BlankFillRequest
+PlanEndRouter ..> BlankFillResponse
+PlanEndRouter ..> ReflectionRequest
+PlanEndRouter ..> ReflectionResponse
+PlanEndRouter ..> PlanResultResponse
+PlanEndRouter ..> ResultCorrectionRequest
+PlanEndRouter ..> ResultCorrectionResponse
+NextScheduleRouter ..> NextScheduleRequest
+NextScheduleRouter ..> NextScheduleResponse
+NextScheduleRouter ..> PostponeRequest
+NextScheduleRouter ..> PostponeResponse
+ChallengeRouter ..> ChallengeInviteResponse
+ChallengeRouter ..> JoinChallengeResponse
+ChallengeRouter ..> ChallengeProgressResponse
+ChallengeRouter ..> QuitChallengeResponse
+
+' DTO 상속·구성
+IdempotentResultDto --|> CamelModel
+ProgressDto --|> CamelModel
+ContainerMenuDto --|> CamelModel
+ContainerDto --|> CamelModel
+PlanEndSummaryDto --|> CamelModel
+AppNoticeDto --|> CamelModel
+TodayResponse --|> CamelModel
+EndedPlanSummaryDto --|> CamelModel
+EndedPlanListResponse --|> CamelModel
+IntRangeDto --|> CamelModel
+PlanRangesDto --|> CamelModel
+PlanGuideResponse --|> CamelModel
+CalendarResponse --|> CamelModel
+CalendarDayContainerDto --|> CamelModel
+CalendarDayResponse --|> CamelModel
+SignupConsentDto --|> CamelModel
+StartPlanRequest --|> CamelModel
+MyMenuCreateRequest --|> CamelModel
+RecipeRefDto --|> CamelModel
+PlanRecipesRequest --|> CamelModel
+PlanRecipesResponse --|> CamelModel
+RecipeMenuInput --|> CamelModel
+MyMenuInput --|> CamelModel
+ContainerInput --|> CamelModel
+RecordContainersRequest --|> CamelModel
+AdjustContainerCountRequest --|> CamelModel
+StatusChangeRequest --|> CamelModel
+BulkStatusChangeItemDto --|> CamelModel
+BulkStatusChangeRequest --|> CamelModel
+BulkStatusChangeResultDto --|> CamelModel
+GuideViewRequest --|> CamelModel
+EveningReminderRequest --|> CamelModel
+EveningReminderResponse --|> CamelModel
+NotificationConsentRequest --|> CamelModel
+NotificationConsentResponse --|> CamelModel
+PresetReasonDto --|> CamelModel
+ContainerAnswerDto --|> CamelModel
+ReflectionAnswersDto --|> CamelModel
+PlanReviewResponse --|> CamelModel
+BlankFillItemDto --|> CamelModel
+BlankFillRequest --|> CamelModel
+BlankFillResultDto --|> CamelModel
+ReflectionRequest --|> CamelModel
+PersonalStandardDto --|> CamelModel
+ResultNumbersDto --|> CamelModel
+NextScheduleSummaryDto --|> CamelModel
+PlanResultResponse --|> CamelModel
+ResultCorrectionRequest --|> CamelModel
+NextScheduleRequest --|> CamelModel
+NextScheduleResponse --|> CamelModel
+PostponeRequest --|> CamelModel
+ClassProgressDto --|> CamelModel
+MyPlanNumbersDto --|> CamelModel
+ChallengeInviteResponse --|> CamelModel
+ChallengeProgressResponse --|> CamelModel
+QuitChallengeResponse --|> CamelModel
+StartPlanResponse --|> IdempotentResultDto
+MyMenuResponse --|> IdempotentResultDto
+ContainersResponse --|> IdempotentResultDto
+StatusChangeResponse --|> IdempotentResultDto
+BulkStatusChangeResponse --|> IdempotentResultDto
+GuideViewResponse --|> IdempotentResultDto
+BlankFillResponse --|> IdempotentResultDto
+ReflectionResponse --|> IdempotentResultDto
+ResultCorrectionResponse --|> IdempotentResultDto
+PostponeResponse --|> IdempotentResultDto
+JoinChallengeResponse --|> IdempotentResultDto
+ContainerDto *-- ContainerMenuDto
+TodayResponse *-- ContainerDto
+TodayResponse *-- ProgressDto
+TodayResponse *-- PlanEndSummaryDto
+TodayResponse *-- AppNoticeDto
+EndedPlanListResponse *-- EndedPlanSummaryDto
+PlanGuideResponse *-- PlanRangesDto
+PlanRangesDto *-- IntRangeDto
+CalendarDayResponse *-- CalendarDayContainerDto
+StartPlanRequest *-- SignupConsentDto
+PlanRecipesRequest *-- RecipeRefDto
+PlanRecipesResponse *-- RecipeRefDto
+RecordContainersRequest *-- ContainerInput
+ContainerInput *-- RecipeMenuInput
+ContainerInput *-- MyMenuInput
+ContainersResponse *-- ContainerDto
+StatusChangeResponse *-- ContainerDto
+BulkStatusChangeRequest *-- BulkStatusChangeItemDto
+BulkStatusChangeResponse *-- BulkStatusChangeResultDto
+PlanReviewResponse *-- PresetReasonDto
+PlanReviewResponse *-- ReflectionAnswersDto
+ReflectionAnswersDto *-- ContainerAnswerDto
+ReflectionRequest *-- ContainerAnswerDto
+BlankFillRequest *-- BlankFillItemDto
+BlankFillResponse *-- BlankFillResultDto
+ReflectionResponse *-- PersonalStandardDto
+PlanResultResponse *-- ResultNumbersDto
+PlanResultResponse *-- PersonalStandardDto
+PlanResultResponse *-- NextScheduleSummaryDto
+ResultCorrectionResponse *-- ResultNumbersDto
+ChallengeInviteResponse *-- ClassProgressDto
+ChallengeProgressResponse *-- MyPlanNumbersDto
+ChallengeProgressResponse *-- ClassProgressDto
+QuitChallengeResponse *-- MyPlanNumbersDto
+TodayResponse ..> TodayResult : from_result
+StartPlanRequest ..> StartPlanCommand : to_command
+
+' ======================================================================== 관계: UseCase → 약속·도메인
+' member
+WithdrawMemberUseCase --> UnitOfWork
+WithdrawMemberUseCase --> MemberRepository
+WithdrawMemberUseCase --> PlanRepository
+WithdrawMemberUseCase --> GuideViewRepository
+WithdrawMemberUseCase --> ReminderReservationRepository
+WithdrawMemberUseCase --> NotificationRecordRepository
+WithdrawMemberUseCase --> ChallengeParticipationRepository
+WithdrawMemberUseCase --> IdempotencyRepository
+WithdrawMemberUseCase --> PendingCleanupRepository
+WithdrawMemberUseCase --> CognitoGateway
+WithdrawMemberUseCase ..> WithdrawMemberCommand
+RetryWithdrawalCleanupUseCase --> PendingCleanupRepository
+RetryWithdrawalCleanupUseCase --> CognitoGateway
+RetryWithdrawalCleanupUseCase --> ConfigProvider
+RetryWithdrawalCleanupUseCase ..> RetryWithdrawalCleanupResult
+PurgeExpiredIdempotencyRecordsUseCase --> IdempotencyRepository
+PurgeExpiredIdempotencyRecordsUseCase --> ConfigProvider
+PurgeExpiredIdempotencyRecordsUseCase --> Clock
+PurgeExpiredIdempotencyRecordsUseCase ..> PurgeExpiredIdempotencyRecordsResult
+MemberRepository ..> Member
+PendingCleanupRepository ..> PendingCleanup
+CognitoGateway ..> CognitoDeleteResult
+
+' plan: 조회
+GetTodayUseCase --> MemberRepository
+GetTodayUseCase --> PlanRepository
+GetTodayUseCase --> PlanResultRepository
+GetTodayUseCase --> NextScheduleRepository
+GetTodayUseCase --> NotificationRecordRepository
+GetTodayUseCase --> ChallengeStatusGateway
+GetTodayUseCase --> JudgePlanEndUseCase
+GetTodayUseCase --> ReturnGuidePolicy
+GetTodayUseCase --> ConfigProvider
+GetTodayUseCase ..> GetTodayQuery
+GetTodayUseCase ..> TodayResult
+TodayResult *-- TodayStatus
+TodayResult o-- PlanEndSummary
+ListEndedPlansUseCase --> MemberRepository
+ListEndedPlansUseCase --> PlanReadRepository
+ListEndedPlansUseCase ..> ListEndedPlansQuery
+ListEndedPlansUseCase ..> EndedPlanListResult
+EndedPlanListResult *-- EndedPlanItem
+PlanReadRepository ..> EndedPlanItem
+PlanReadRepository ..> CalendarDayEntry
+GetCalendarUseCase --> MemberRepository
+GetCalendarUseCase --> PlanReadRepository
+GetCalendarUseCase ..> GetCalendarQuery
+GetCalendarUseCase ..> GetCalendarDayQuery
+GetCalendarUseCase ..> CalendarResult
+GetCalendarUseCase ..> CalendarDayResult
+CalendarDayResult *-- CalendarDayEntry
+GetPlanGuideUseCase --> MemberRepository
+GetPlanGuideUseCase --> PlanRepository
+GetPlanGuideUseCase --> PlanResultRepository
+GetPlanGuideUseCase --> PersonalStandardRepository
+GetPlanGuideUseCase --> ReflectionRepository
+GetPlanGuideUseCase --> PortionGuidePolicy
+GetPlanGuideUseCase --> ConfigProvider
+GetPlanGuideUseCase ..> GetPlanGuideQuery
+GetPlanGuideUseCase ..> PlanGuideResult
+PortionGuidePolicy ..> PlanGuideDecision
+
+' plan: 판 시작·메뉴·통
+StartPlanUseCase --> UnitOfWork
+StartPlanUseCase --> ConfigProvider
+StartPlanUseCase --> IdempotencyRepository
+StartPlanUseCase --> MemberRepository
+StartPlanUseCase --> PlanRepository
+StartPlanUseCase --> NextScheduleRepository
+StartPlanUseCase --> ReminderReservationRepository
+StartPlanUseCase --> EventDispatcher
+StartPlanUseCase ..> StartPlanCommand
+StartPlanUseCase ..> StartPlanResult
+StartPlanUseCase ..> IdempotentResult
+StartPlanUseCase ..> Member : sign_up
+StartPlanUseCase ..> Plan : start
+StartPlanUseCase ..> NextSchedule : decide_continuation
+StartPlanUseCase ..> PlanStarted : 보냄
+AddMyMenuUseCase --> UnitOfWork
+AddMyMenuUseCase --> ConfigProvider
+AddMyMenuUseCase --> IdempotencyRepository
+AddMyMenuUseCase --> MemberRepository
+AddMyMenuUseCase --> PlanRepository
+AddMyMenuUseCase ..> AddMyMenuCommand
+ConfirmPlanRecipesUseCase --> UnitOfWork
+ConfirmPlanRecipesUseCase --> ConfigProvider
+ConfirmPlanRecipesUseCase --> MemberRepository
+ConfirmPlanRecipesUseCase --> PlanRepository
+ConfirmPlanRecipesUseCase ..> ConfirmPlanRecipesCommand
+ConfirmPlanRecipesUseCase ..> PlanRecipesResult
+RecordContainersUseCase --> UnitOfWork
+RecordContainersUseCase --> ConfigProvider
+RecordContainersUseCase --> IdempotencyRepository
+RecordContainersUseCase --> MemberRepository
+RecordContainersUseCase --> PlanRepository
+RecordContainersUseCase ..> RecordContainersCommand
+RecordContainersUseCase ..> ContainersResult
+RecordContainersCommand *-- ContainerSpec
+AdjustContainerCountUseCase --> UnitOfWork
+AdjustContainerCountUseCase --> ConfigProvider
+AdjustContainerCountUseCase --> IdempotencyRepository
+AdjustContainerCountUseCase --> MemberRepository
+AdjustContainerCountUseCase --> PlanRepository
+AdjustContainerCountUseCase ..> AdjustContainerCountCommand
+AdjustContainerCountUseCase ..> ContainersResult
+
+' plan: 체크
+ChangeContainerStatusUseCase --> UnitOfWork
+ChangeContainerStatusUseCase --> IdempotencyRepository
+ChangeContainerStatusUseCase --> MemberRepository
+ChangeContainerStatusUseCase --> PlanRepository
+ChangeContainerStatusUseCase --> PlanResultRepository
+ChangeContainerStatusUseCase --> ContainerStatusPolicy
+ChangeContainerStatusUseCase ..> ChangeContainerStatusCommand
+ChangeContainerStatusUseCase ..> StatusChangeResult
+ChangeContainerStatusCommand *-- StatusChange
+BulkChangeContainerStatusUseCase --> UnitOfWork
+BulkChangeContainerStatusUseCase --> IdempotencyRepository
+BulkChangeContainerStatusUseCase --> MemberRepository
+BulkChangeContainerStatusUseCase --> PlanRepository
+BulkChangeContainerStatusUseCase --> ContainerStatusPolicy
+BulkChangeContainerStatusUseCase ..> BulkChangeContainerStatusCommand
+BulkChangeContainerStatusUseCase ..> BulkStatusChangeResult
+BulkChangeContainerStatusCommand *-- BulkChangeItem
+BulkStatusChangeResult *-- BulkChangeItemResult
+RecordGuideViewUseCase --> UnitOfWork
+RecordGuideViewUseCase --> IdempotencyRepository
+RecordGuideViewUseCase --> MemberRepository
+RecordGuideViewUseCase --> PlanRepository
+RecordGuideViewUseCase --> GuideViewRepository
+RecordGuideViewUseCase ..> RecordGuideViewCommand
+RecordGuideViewUseCase ..> GuideView : create
+
+' plan: 알림
+SetEveningReminderUseCase --> UnitOfWork
+SetEveningReminderUseCase --> ConfigProvider
+SetEveningReminderUseCase --> MemberRepository
+SetEveningReminderUseCase --> PlanRepository
+SetEveningReminderUseCase ..> SetEveningReminderCommand
+SetEveningReminderUseCase ..> EveningReminderResult
+UpdateNotificationConsentUseCase --> UnitOfWork
+UpdateNotificationConsentUseCase --> ConfigProvider
+UpdateNotificationConsentUseCase --> MemberRepository
+UpdateNotificationConsentUseCase --> NextScheduleRepository
+UpdateNotificationConsentUseCase --> ReminderReservationRepository
+UpdateNotificationConsentUseCase ..> UpdateNotificationConsentCommand
+UpdateNotificationConsentUseCase ..> NotificationConsentResult
+UpdateNotificationConsentUseCase ..> ReminderReservation : for_schedule
+
+' plan: 판 끝
+GetPlanReviewUseCase --> UnitOfWork
+GetPlanReviewUseCase --> MemberRepository
+GetPlanReviewUseCase --> PlanRepository
+GetPlanReviewUseCase --> ReflectionRepository
+GetPlanReviewUseCase --> JudgePlanEndUseCase
+GetPlanReviewUseCase ..> GetPlanReviewQuery
+GetPlanReviewUseCase ..> PlanReviewResult
+PlanReviewResult *-- ReviewSheet
+FillBlanksUseCase --> UnitOfWork
+FillBlanksUseCase --> IdempotencyRepository
+FillBlanksUseCase --> MemberRepository
+FillBlanksUseCase --> PlanRepository
+FillBlanksUseCase --> PlanResultRepository
+FillBlanksUseCase --> EventDispatcher
+FillBlanksUseCase ..> FillBlanksCommand
+FillBlanksUseCase ..> BlankFillResult
+FillBlanksUseCase ..> PlanResultRecorded : 보냄
+FillBlanksCommand *-- BlankFill
+BlankFillResult *-- BlankFillOutcome
+RecordReflectionUseCase --> UnitOfWork
+RecordReflectionUseCase --> ConfigProvider
+RecordReflectionUseCase --> IdempotencyRepository
+RecordReflectionUseCase --> MemberRepository
+RecordReflectionUseCase --> PlanRepository
+RecordReflectionUseCase --> ReflectionRepository
+RecordReflectionUseCase --> PersonalStandardRepository
+RecordReflectionUseCase --> PlanResultRepository
+RecordReflectionUseCase --> PersonalStandardPolicy
+RecordReflectionUseCase ..> RecordReflectionCommand
+RecordReflectionUseCase ..> ReflectionResult
+RecordReflectionUseCase ..> Reflection : create
+GetPlanResultUseCase --> UnitOfWork
+GetPlanResultUseCase --> ConfigProvider
+GetPlanResultUseCase --> MemberRepository
+GetPlanResultUseCase --> PlanResultRepository
+GetPlanResultUseCase --> PersonalStandardRepository
+GetPlanResultUseCase --> NextScheduleRepository
+GetPlanResultUseCase --> ChallengeStatusGateway
+GetPlanResultUseCase ..> GetPlanResultQuery
+GetPlanResultUseCase ..> PlanResultView
+PlanResultView *-- ResultDisplay
+CorrectPlanResultUseCase --> UnitOfWork
+CorrectPlanResultUseCase --> ConfigProvider
+CorrectPlanResultUseCase --> IdempotencyRepository
+CorrectPlanResultUseCase --> MemberRepository
+CorrectPlanResultUseCase --> PlanRepository
+CorrectPlanResultUseCase --> PlanResultRepository
+CorrectPlanResultUseCase --> ReflectionRepository
+CorrectPlanResultUseCase --> PersonalStandardRepository
+CorrectPlanResultUseCase --> PersonalStandardPolicy
+CorrectPlanResultUseCase --> ChallengeStatusGateway
+CorrectPlanResultUseCase --> EventDispatcher
+CorrectPlanResultUseCase ..> CorrectPlanResultCommand
+CorrectPlanResultUseCase ..> ResultCorrectionResult
+CorrectPlanResultUseCase ..> PlanResultRecorded : 보냄
+
+' plan: 다음 판
+SetNextScheduleUseCase --> UnitOfWork
+SetNextScheduleUseCase --> ConfigProvider
+SetNextScheduleUseCase --> MemberRepository
+SetNextScheduleUseCase --> PlanRepository
+SetNextScheduleUseCase --> NextScheduleRepository
+SetNextScheduleUseCase --> ReminderReservationRepository
+SetNextScheduleUseCase ..> SetNextScheduleCommand
+SetNextScheduleUseCase ..> NextScheduleResult
+PostponeNextScheduleUseCase --> UnitOfWork
+PostponeNextScheduleUseCase --> ConfigProvider
+PostponeNextScheduleUseCase --> IdempotencyRepository
+PostponeNextScheduleUseCase --> MemberRepository
+PostponeNextScheduleUseCase --> PlanRepository
+PostponeNextScheduleUseCase --> NextScheduleRepository
+PostponeNextScheduleUseCase --> ReminderReservationRepository
+PostponeNextScheduleUseCase ..> PostponeNextScheduleCommand
+PostponeNextScheduleUseCase ..> PostponeResult
+
+' plan: 판 끝 판정·worker
+JudgePlanEndUseCase --> PlanEndPolicy
+JudgePlanEndUseCase --> PlanResultRepository
+JudgePlanEndUseCase --> EventDispatcher
+JudgePlanEndUseCase ..> PlanEndJudgement
+JudgePlanEndUseCase ..> PlanResultRecorded : 보냄
+PlanEndJudgement *-- PlanEndOutcome
+EndDuePlansUseCase --> PlanRepository
+EndDuePlansUseCase --> JudgePlanEndUseCase
+EndDuePlansUseCase ..> UnitOfWork
+EndDuePlansUseCase ..> EndDuePlansCommand
+EndDuePlansUseCase ..> EndDuePlansResult
+SendNotificationsUseCase --> ReminderReservationRepository
+SendNotificationsUseCase --> NotificationRecordRepository
+SendNotificationsUseCase --> NotificationPolicy
+SendNotificationsUseCase --> FcmGateway
+SendNotificationsUseCase --> ConfigProvider
+SendNotificationsUseCase ..> UnitOfWork
+SendNotificationsUseCase ..> SendNotificationsCommand
+SendNotificationsUseCase ..> SendNotificationsResult
+SendNotificationsCommand *-- NotificationJob
+NotificationPolicy ..> NotificationCandidate
+NotificationPolicy ..> OutgoingNotification : 만듦
+FcmGateway ..> FcmSendResult
+ReminderReservationRepository ..> ReminderReservation
+ReminderReservationRepository ..> NotificationCandidate
+NotificationRecordRepository ..> NotificationRecord
+
+' plan: 도메인 내부
+Plan "1" *-- "0..28" Container : containers
+Plan "1" *-- "0..*" MyMenu
+Plan "1" *-- "0..*" PlanRecipe
+Plan "1" *-- "1" EveningReminder
+Plan "1" *-- "0..*" ContainerCountChange
+Plan --> PlanStatus
+Plan --> Continuation
+Plan --> SauceMethod
+Plan ..> ContainerStatusPolicy : 판단 맡김
+Plan ..> ReturnGuidePolicy
+Plan ..> PlanResult : end()
+Plan ..> ReviewSheet : 만듦
+Plan ..> Progress : 만듦
+Plan ..> StatusChangeOutcome
+Plan ..> BlankFillOutcome
+Plan ..> ContainerSpec
+Plan ..> IntRange
+Plan ..> PlanEndedError : 던짐
+Plan ..> BelowCheckedCountError : 던짐
+Plan ..> ContainersAlreadyRecordedError : 던짐
+Plan ..> ContainersNotRecordedError : 던짐
+Plan ..> ContainerNotFoundError : 던짐
+Container "1" *-- "0..1" ContainerMenu
+Container "1" *-- "0..*" StatusHistory : history
+Container --> ContainerStatus
+ContainerMenu --> MenuKind
+StatusChange --> ChangeMethod
+StatusChangeOutcome --> StatusDecision
+ContainerStatusPolicy ..> StatusDecision
+PlanEndPolicy ..> Plan
+PortionGuidePolicy ..> PlanResult
+PortionGuidePolicy ..> PersonalStandard
+PortionGuidePolicy ..> Reflection
+PlanResult "1" *-- "2" ResultNumbers : confirmed·latest
+PlanResult ..> ResultDisplay : display()
+PlanResult ..> PlanEndSummary : summary()
+NextSchedule ..> Continuation
+NextSchedule ..> OutOfRangeError : 던짐
+Reflection "1" *-- "0..28" ContainerReflection
+Reflection --> PortionAnswer
+ContainerReflection --> ReasonAnswer
+Reflection ..> NotAskableContainerError : 던짐
+PersonalStandardPolicy ..> PersonalStandard : 만듦
+PersonalStandardPolicy ..> StandardRule
+PersonalStandardPolicy ..> StandardChange
+PersonalStandardPolicy ..> Reflection
+GuideView --> GuideKind
+ReminderReservation --> NotificationKind
+ReminderReservation --> ReservationStatus
+NotificationRecord --> DeliveryStatus
+
+' ======================================================================== 관계: challenge
+FindChallengeInviteUseCase --> ConfigProvider
+FindChallengeInviteUseCase --> MemberRepository
+FindChallengeInviteUseCase --> ChallengeRepository
+FindChallengeInviteUseCase --> ChallengeParticipationRepository
+FindChallengeInviteUseCase --> ChallengeProgressPolicy
+FindChallengeInviteUseCase ..> FindChallengeInviteQuery
+FindChallengeInviteUseCase ..> ChallengeInviteResult
+JoinChallengeUseCase --> UnitOfWork
+JoinChallengeUseCase --> IdempotencyRepository
+JoinChallengeUseCase --> MemberRepository
+JoinChallengeUseCase --> ChallengeRepository
+JoinChallengeUseCase --> ChallengeParticipationRepository
+JoinChallengeUseCase --> PlanRepository
+JoinChallengeUseCase ..> JoinChallengeCommand
+JoinChallengeUseCase ..> JoinChallengeResult
+GetChallengeProgressUseCase --> ConfigProvider
+GetChallengeProgressUseCase --> MemberRepository
+GetChallengeProgressUseCase --> ChallengeParticipationRepository
+GetChallengeProgressUseCase --> PlanRepository
+GetChallengeProgressUseCase --> ChallengeProgressPolicy
+GetChallengeProgressUseCase ..> GetChallengeProgressQuery
+GetChallengeProgressUseCase ..> ChallengeProgressResult
+QuitChallengeUseCase --> UnitOfWork
+QuitChallengeUseCase --> MemberRepository
+QuitChallengeUseCase --> ChallengeParticipationRepository
+QuitChallengeUseCase --> PlanRepository
+QuitChallengeUseCase ..> QuitChallengeCommand
+QuitChallengeUseCase ..> QuitChallengeResult
+LinkChallengePlanUseCase --> ChallengeParticipationRepository
+LinkChallengePlanUseCase ..> PlanStarted : 받음
+JudgeChallengeCompletionUseCase --> ChallengeParticipationRepository
+JudgeChallengeCompletionUseCase ..> PlanResultRecorded : 받음
+JudgeChallengeCompletionUseCase ..> CompletionJudgement
+EndChallengePeriodUseCase --> ChallengeParticipationRepository
+EndChallengePeriodUseCase ..> UnitOfWork
+EndChallengePeriodUseCase ..> EndChallengePeriodCommand
+EndChallengePeriodUseCase ..> EndChallengePeriodResult
+EndChallengePeriodUseCase ..> Challenge : end_period
+ChallengeRepository ..> Challenge
+ChallengeParticipationRepository ..> ChallengeParticipation
+ChallengeParticipationRepository ..> PeriodEndTarget
+ChallengeParticipationRepository ..> ClassNumbers
+Challenge ..> ChallengeParticipation : accept()
+Challenge ..> PeriodEndOutcome
+Challenge ..> ChallengeEndedError : 던짐
+ChallengeParticipation --> ParticipationStatus
+PeriodEndTarget o-- ChallengeParticipation
+PeriodEndTarget o-- Challenge
+ChallengeInviteResult o-- Challenge
+ChallengeInviteResult o-- ClassNumbers
+ChallengeProgressResult o-- ClassNumbers
+
+' ======================================================================== 관계: gateway 구현 (실현)
+SqlAlchemyMemberRepository ..|> MemberRepository
+SqlAlchemyPendingCleanupRepository ..|> PendingCleanupRepository
+Boto3CognitoGateway ..|> CognitoGateway
+SqlAlchemyPlanRepository ..|> PlanRepository
+SqlAlchemyPlanReadRepository ..|> PlanReadRepository
+SqlAlchemyPlanResultRepository ..|> PlanResultRepository
+SqlAlchemyNextScheduleRepository ..|> NextScheduleRepository
+SqlAlchemyReflectionRepository ..|> ReflectionRepository
+SqlAlchemyPersonalStandardRepository ..|> PersonalStandardRepository
+SqlAlchemyGuideViewRepository ..|> GuideViewRepository
+SqlAlchemyReminderReservationRepository ..|> ReminderReservationRepository
+SqlAlchemyNotificationRecordRepository ..|> NotificationRecordRepository
+FirebaseFcmGateway ..|> FcmGateway
+SqlAlchemyChallengeRepository ..|> ChallengeRepository
+SqlAlchemyChallengeParticipationRepository ..|> ChallengeParticipationRepository
+SqlAlchemyChallengeStatusGateway ..|> ChallengeStatusGateway
+SqlAlchemyJobRecordRepository ..|> JobRecordRepository
+SqlAlchemyChallengeStatusGateway --> ChallengeParticipationRepository
+SqlAlchemyMemberRepository ..> MemberRow
+SqlAlchemyPendingCleanupRepository ..> PendingCleanupRow
+SqlAlchemyPlanRepository ..> PlanRow
+SqlAlchemyPlanRepository ..> ContainerRow
+SqlAlchemyPlanRepository ..> ContainerStatusHistoryRow
+SqlAlchemyPlanRepository ..> ContainerCountChangeRow
+SqlAlchemyPlanRepository ..> MyMenuRow
+SqlAlchemyPlanRepository ..> PlanRecipeRow
+SqlAlchemyPlanReadRepository ..> PlanRow
+SqlAlchemyPlanResultRepository ..> PlanResultRow
+SqlAlchemyNextScheduleRepository ..> NextScheduleRow
+SqlAlchemyReflectionRepository ..> ReflectionRow
+SqlAlchemyReflectionRepository ..> ContainerReflectionRow
+SqlAlchemyPersonalStandardRepository ..> PersonalStandardRow
+SqlAlchemyGuideViewRepository ..> GuideViewRow
+SqlAlchemyReminderReservationRepository ..> ReminderReservationRow
+SqlAlchemyNotificationRecordRepository ..> NotificationRecordRow
+SqlAlchemyChallengeRepository ..> ChallengeRow
+SqlAlchemyChallengeParticipationRepository ..> ChallengeParticipationRow
+SqlAlchemyChallengeParticipationRepository ..> ChallengePeriodEndRow
+SqlAlchemyJobRecordRepository ..> JobRecordRow
+SqlAlchemyJobRecordRepository --> DatabaseSessionFactory
+SqlAlchemyPlanReadRepository --> DatabaseSessionFactory
+SqlAlchemyMemberRepository --> SqlAlchemyUnitOfWork
+SqlAlchemyPlanRepository --> SqlAlchemyUnitOfWork
+SqlAlchemyChallengeParticipationRepository --> SqlAlchemyUnitOfWork
+
+' ======================================================================== 관계: worker
+JobRunner --> Clock
+JobRunner --> ConfigProvider
+JobRunner --> JobRecordRepository
+JobRunner --> EndDuePlansUseCase
+JobRunner --> EndChallengePeriodUseCase
+JobRunner --> SendNotificationsUseCase
+JobRunner --> RetryWithdrawalCleanupUseCase
+JobRunner --> PurgeExpiredIdempotencyRecordsUseCase
+JobRunner ..> JobName
+JobRunner ..> JobLock
+JobRunner ..> JobRunResult
+JobRunResult "1" *-- "0..*" StepResult
+JobRecordRepository ..> JobLock
+
+' ======================================================================== 관계: wiring
+wiring ..> InProcessEventDispatcher : 만듦
+wiring ..> SqlAlchemyUnitOfWork : 만듦
+wiring ..> ParameterStoreConfigProvider : 만듦
+wiring ..> LinkChallengePlanUseCase : 사건 등록
+wiring ..> JudgeChallengeCompletionUseCase : 사건 등록
+wiring ..> JobRunner : 만듦
+
+@enduml

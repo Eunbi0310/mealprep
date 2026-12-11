@@ -1,0 +1,180 @@
+@startuml 04-만든통기록하기
+!theme mono
+
+title E04. 만든 통 기록하기 - 외부 시퀀스 다이어그램
+
+' 근거: docs/plan/design/userstory.md E04 (UFR-PREP-150·155·160, UFR-RCP-050)
+'       docs/design/logical-architecture.md F2, 통신 표 T1 ~ T3·T6·T13, 원칙 P2·P3
+' 표기: -> / --> 동기 요청·응답, ->> / -->> 비동기(보낼 목록 재전송·기록 전달)
+' 화면 번호: 08 만든 통 기록, 12 통을 더 만들었나요, 13 이번 판, 14 보관 안내 다시 보기 (uiux.md)
+' API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리)
+' 보낼 목록 범위: 만든 통 기록·고치기는 보낼 목록으로 보냄 (logical-architecture.md 보낼 목록 범위 표)
+
+actor "사용자" as user
+participant "mealprep-web\n(PWA, 기기 저장소)" as web
+participant "API Gateway" as gw
+participant "prep-service" as prep
+participant "recipe-service" as rcp
+database "밀프렙 저장소\n(RDS PostgreSQL)" as db
+database "레시피 내용 파일\n(S3)" as s3
+
+note over gw
+  /api/prep/* 는 토큰 검증(Cognito 서명 키 캐시, T4) 뒤
+  사용자 번호를 붙여 prep-service로 전달.
+  /api/recipes/* GET은 로그인 없이 통과 (요청 상한만)
+end note
+
+== 1. 만든 통 수 기록 화면 열기 (08) ==
+user -> web : "다 담았나요?" 화면 열기 [UFR-PREP-150]
+activate web
+web -> web : 기기 저장소의 판 사본에서 안내 통 수·판 레시피·내 메뉴 이름 읽기\n(안내 통 수를 미리 채움) [UFR-PREP-150]
+
+web -> gw : GET /api/recipes/storage-guides/common\n공통 보관 안내 3줄 요청 [UFR-PREP-155]
+activate gw
+gw -> rcp : 공통 보관 안내 조회 전달 (T3)
+activate rcp
+opt 메모리 캐시 만료 (TTL 5분, 가정)
+  rcp -> s3 : 레시피 내용 파일 다시 읽기 (T13)
+  s3 --> rcp : 내용 파일 (문구·출처·자료 발행일·확인한 날짜)
+end
+alt 정상
+  rcp --> gw : 200 OK {공통 3줄, 출처, 자료 발행일, 확인한 날짜}\n(셋 중 하나라도 빠진 줄은 빼고 "확인 안 됨" 표시값) [UFR-PREP-155]
+  gw --> web : 공통 보관 안내 3줄
+  web --> user : 통 수 입력 칸(안내 통 수, +/-) · 통 칸 · 공통 보관 안내 3줄 표시 [UFR-PREP-155]
+else recipe-service 멈춤·시간 초과
+  rcp --> gw : 5xx / 응답 없음
+  gw --> web : 오류 응답
+  web --> user : 보관 안내 자리만 "지금은 볼 수 없어요"\n(통 수 기록은 그대로 됨, NFR-RCP-020) [UFR-PREP-155]
+end
+deactivate rcp
+deactivate gw
+
+== 2. 통마다 메뉴 붙이기 (선택) ==
+user -> web : 통 칸 누르고 메뉴 고르기\n(판 레시피 또는 내 메뉴 이름, 같은 메뉴 붙일 통 한 번에 고름) [UFR-PREP-155]
+web --> user : 통 칸에 메뉴 이름 표시\n내 메뉴 통은 "보관 방법 확인 안 됨" [UFR-PREP-155]
+
+== 3. 만든 통 수 기록 ("다 담았어요") ==
+user -> web : 통 수 맞추고 "다 담았어요" 누르기 [UFR-PREP-150]
+alt 통 수가 1 ~ 28 범위 밖 (0, 29 등)
+  web --> user : "1통부터 28통까지 넣을 수 있어요" (보내지 않음) [UFR-PREP-150]
+else 범위 안
+  web -> web : 멱등 키 만들기, 기기 저장소에 통 목록 저장 + 보낼 목록에 넣기 (P3) [UFR-PREP-150]
+  web --> user : "통 5개를 기록했어요" → 10 오늘 "5통 중 0통 먹음, 남은 통 5개" [UFR-PREP-150]
+
+  web -> gw : POST /api/prep/plans/{planId}/containers (Idempotency-Key)\n{만든 통 수, 통마다[통 번호(1부터), 먹을 날 순서, 레시피 번호·버전·이름 또는 내 메뉴 번호]}\n[UFR-PREP-150, UFR-PREP-155]
+  activate gw
+  gw -> prep : 만든 통 기록 요청 전달 (사용자 번호 포함, T2)
+  activate prep
+  prep -> db : 한 트랜잭션: 통 목록(모두 "안 정함") 넣기 + 통 수 = 통 목록 개수\n+ 통마다 레시피 번호·버전·이름 복사 (멱등 키 고유 제약, T6) [UFR-PREP-150, UFR-PREP-155]
+  activate db
+  db --> prep : 저장 결과
+  deactivate db
+  alt 처음 받은 멱등 키
+    prep --> gw : 201 Created {통 목록, 진행 현황 "5통 중 0통 먹음"} [UFR-PREP-150]
+    gw --> web : 만든 통 기록됨
+    web -> web : 보낼 목록에서 지우고 판 사본을 서버 값으로 맞춤
+  else 이미 받은 멱등 키 (재전송)
+    prep --> gw : 200 OK {이미 반영됨, 같은 통 목록}
+    gw --> web : 이미 반영됨
+    web -> web : 보낼 목록에서 지움
+  else 서버 입력 검증 실패 (범위 밖·이름 1 ~ 20자 밖, SC8)
+    prep --> gw : 400 Bad Request {안내 문구}
+    gw --> web : 거절
+    web -> web : 기기 저장소의 통 기록을 "통 기록 전"으로 되돌림
+    web --> user : "1통부터 28통까지 넣을 수 있어요" [UFR-PREP-150]
+  end
+  deactivate prep
+  deactivate gw
+  alt 인터넷 끊김·401
+    web -> web : 보낼 목록에 남김. 다시 연결되면 토큰을 새로 받아(T16) 같은 멱등 키로 재전송\n(재전송 방식은 05 6장과 같음. 통 번호는 기기가 정하므로 뒤따르는 체크도 함께 쌓임) [UFR-PREP-150]
+  end
+end
+deactivate web
+
+== 4. 보관 안내 다시 보기 (10 오늘 → 14) ==
+user -> web : 오늘 화면의 "보관 안내 다시 보기" 누르기 [UFR-PREP-155, UFR-RCP-050]
+activate web
+web -> web : 판 사본에서 통마다 레시피 번호·버전·이름 읽기 (판에 복사된 값, P2)
+alt 조건부 통과 (솔루션 2 통과, RCP-050 출시)
+  web -> gw : GET /api/recipes/storage-guides?refs={레시피 번호:버전,...}\n담은 통 메뉴의 냉장·냉동 보관 방법 요청 [UFR-RCP-050]
+  activate gw
+  gw -> rcp : 보관 방법 조회 전달 (T3)
+  activate rcp
+  opt 메모리 캐시 만료
+    rcp -> s3 : 레시피 내용 파일 다시 읽기 (T13)
+    s3 --> rcp : 내용 파일
+  end
+  alt 정상
+    rcp --> gw : 200 OK {공통 3줄, 메뉴마다 냉장·냉동 보관 문구·출처·자료 발행일·확인한 날짜\n또는 "확인 안 됨"} [UFR-RCP-050]
+    gw --> web : 보관 방법
+    web --> user : 같은 메뉴 통을 묶어 보관 방법과 출처 표시\n내 메뉴 통은 "보관 방법 확인 안 됨" + 공통 3줄 (날짜 숫자 경고 없음) [UFR-RCP-050]
+  else recipe-service 멈춤
+    rcp --> gw : 5xx / 응답 없음
+    gw --> web : 오류 응답
+    web --> user : "지금은 볼 수 없어요" + 통 이름은 판에 남긴 문구로 (체크는 그대로 됨) [UFR-RCP-050]
+  end
+  deactivate rcp
+  deactivate gw
+else 조건부 미통과 (v1.0 기본)
+  web -> gw : GET /api/recipes/storage-guides/common\n공통 보관 안내 3줄 요청 [UFR-PREP-155]
+  activate gw
+  gw -> rcp : 공통 보관 안내 조회 전달 (T3)
+  activate rcp
+  rcp --> gw : 200 OK {공통 3줄, 출처, 자료 발행일, 확인한 날짜}
+  deactivate rcp
+  gw --> web : 공통 보관 안내 3줄
+  deactivate gw
+  web --> user : 공통 보관 안내 3줄 + 통마다 "보관 방법 확인 안 됨" (빈 화면 0개)\n(recipe-service 멈춤이면 "지금은 볼 수 없어요") [UFR-PREP-155]
+end
+
+web -> web : 연 기록(판 번호, 시각)을 기기 저장소 보낼 목록에 넣기 (NFR-C15, 지표 9)
+web ->> gw : POST /api/prep/plans/{planId}/guide-views (Idempotency-Key)\n{안내 종류 "보관 다시 보기", 연 시각} (보낼 목록) [UFR-RCP-050]
+activate gw
+gw ->> prep : 안내 열람 기록 전달 (T2)
+activate prep
+prep -> db : 열람 기록 넣기 (멱등 키 고유 제약, T6)
+db --> prep : 저장 완료
+prep -->> gw : 201 Created / 200 이미 반영됨
+deactivate prep
+gw -->> web : 기록됨 → 보낼 목록에서 지움
+deactivate gw
+user -> web : 닫기
+web --> user : 10 오늘 화면으로 돌아감 [UFR-RCP-050]
+deactivate web
+
+== 5. 만든 통 수 고치기 (12 "더 만들었어요" 또는 13 이번 판) ==
+user -> web : 새 통 수로 고치기 (예: 5 → 6) [UFR-PREP-160]
+activate web
+alt 판 사본 기준 체크된 통 수보다 적음
+  web --> user : "이미 체크한 3통보다 적게는 못 줄여요" (보내지 않음) [UFR-PREP-160]
+else 체크된 통 수 이상 (1 ~ 28)
+  web -> web : 멱등 키 만들기, 기기 저장소에 새 통 수 저장 + 보낼 목록에 넣기
+  web --> user : 진행 현황을 새 통 수로 표시 (예: "6통 중 5통 먹음") [UFR-PREP-160]
+  web -> gw : PATCH /api/prep/plans/{planId}/containers (Idempotency-Key)\n{새 통 수} (보낼 목록) [UFR-PREP-160]
+  activate gw
+  gw -> prep : 만든 통 수 고치기 요청 전달 (T2)
+  activate prep
+  prep -> db : 한 트랜잭션: 늘리면 "안 정함" 통 붙이기 / 줄이면 "안 정함" 통만 지우기\n+ 고친 이력(전·후 통 수, 시각) 넣기 (T6) [UFR-PREP-160]
+  activate db
+  db --> prep : 저장 결과
+  deactivate db
+  alt 성공 (또는 이미 받은 멱등 키)
+    prep --> gw : 200 OK {새 통 목록, 진행 현황} [UFR-PREP-160]
+    gw --> web : 만든 통 수 고쳐짐
+    web -> web : 보낼 목록에서 지우고 판 사본을 서버 값으로 맞춤
+  else 다른 기기에서 먼저 체크되어 체크된 통보다 적음
+    prep --> gw : 409 Conflict {체크된 통 수}
+    gw --> web : 거절
+    web -> web : 판 사본을 서버 값으로 되돌림
+    web --> user : "이미 체크한 n통보다 적게는 못 줄여요" [UFR-PREP-160]
+  else 판이 이미 끝남
+    prep --> gw : 409 Conflict {판 끝남}
+    gw --> web : 거절
+    web --> user : 판 결과 고치기로 안내 (v1.1 UFR-PREP-350) [UFR-PREP-160]
+  end
+  deactivate prep
+  deactivate gw
+end
+deactivate web
+
+@enduml

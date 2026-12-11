@@ -1,0 +1,72 @@
+@startuml prep-worker-탈퇴뒷정리다시하기
+!theme mono
+
+title prep-worker - 탈퇴 뒷정리 다시 하기 (Cognito 계정 지우기, 아침 작업 4단계)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-PREP-040, NFR-S4 / logical-architecture.md T8·T9, SC4, 정의서와 다른 점 4
+'       외부 시퀀스 01 4장
+' 앱 안 탈퇴(P16 DELETE /api/prep/members/me, 기록 지움 + 첫 Cognito 지우기)는 prep-service 1조 몫
+' 여기서는 기록이 이미 지워진 뒤 남은 "뒷정리 대기"(Cognito sub)만 다룸. 개인 기록은 남아 있지 않음
+' 저장소 처리는 한글로 적음 (SQL 없음)
+
+participant "JobRunner" as runner
+participant "RetryWithdrawalCleanupUseCase" as cleanupUc
+participant "PendingCleanupRepository" as pendRepo
+participant "CognitoGateway" as cogGw
+database "RDS PostgreSQL(E)" as db
+participant "Cognito(E)" as cognito
+
+runner -> cleanupUc : 탈퇴 뒷정리 다시 하기 [UFR-PREP-040]
+activate cleanupUc
+
+cleanupUc -> pendRepo : "뒷정리 대기" 목록 읽기 [UFR-PREP-040]
+activate pendRepo
+pendRepo -> db : 뒷정리 대기 표에서 Cognito 계정 지우기가 남은 줄 읽기\n{Cognito 고유 번호(sub), 처음 실패 시각, 시도 횟수} [UFR-PREP-040]
+db --> pendRepo : 대기 목록
+deactivate pendRepo
+pendRepo --> cleanupUc : 대기 목록
+
+loop 대기 줄마다
+  cleanupUc -> cogGw : 계정 지우기 (sub) [UFR-PREP-040]
+  activate cogGw
+  cogGw -> cognito : 사용자 풀에서 사용자 지우기 요청 (관리자 권한, T8)
+  alt 지움
+    cognito --> cogGw : 완료
+    cogGw --> cleanupUc : 지움
+  else 이미 없음 (지난번에 사실은 지워졌음)
+    cognito --> cogGw : 사용자 없음 응답
+    cogGw --> cleanupUc : 지움과 같게 봄 (멱등)
+  else 실패·시간 초과
+    cognito --> cogGw : 오류 / 응답 없음
+    cogGw --> cleanupUc : 실패
+  end
+  deactivate cogGw
+
+  alt 지움 또는 이미 없음
+    cleanupUc -> pendRepo : "뒷정리 대기" 줄 지우기 [UFR-PREP-040]
+    activate pendRepo
+    pendRepo -> db : 해당 sub의 뒷정리 대기 줄 지우기
+    db --> pendRepo : 완료
+    deactivate pendRepo
+  else 실패
+    cleanupUc -> pendRepo : 시도 횟수 늘리고 남김 (다음 날 다시) [UFR-PREP-040]
+    activate pendRepo
+    pendRepo -> db : 해당 줄의 시도 횟수·마지막 시도 시각 고치기
+    db --> pendRepo : 완료
+    deactivate pendRepo
+    opt 처음 실패 뒤 7일 넘게 남음 (가정)
+      cleanupUc -> cleanupUc : 구조화 로그 "탈퇴 뒷정리 오래 남음" (sub 대신 줄 번호만) → 운영 담당 확인
+    end
+  end
+end
+
+cleanupUc --> runner : 결과 {지움 n건, 남김 n건} [UFR-PREP-040]
+deactivate cleanupUc
+
+note over runner, cognito
+  카카오 쪽 연결 끊기를 Cognito 지우기가 함께 하는지는 D6 시험(PoC)에서 확인 (01 외부 시퀀스 note). 결과에 따라 KakaoGateway가 더해질 수 있음
+  저장소 복사본(백업)은 14일 보관 뒤 저절로 사라짐 (NFR-S4). 이 작업은 복사본을 건드리지 않음
+end note
+
+@enduml

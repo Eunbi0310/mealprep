@@ -1,0 +1,156 @@
+@startuml prep-service-회원탈퇴
+!theme mono
+
+title prep-service - 회원 탈퇴 (P16 기록 지우기 · Cognito 계정 지우기 · 실패 때 뒷정리 대기)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-PREP-040, 외부 시퀀스 01 3장 (4장 다시 하기는 prep-worker, 3조),
+'       api-path-list.md 4장 P16, R9(DELETE 멱등 키 없음), logical-architecture.md F7, T6·T8, SC4
+' 구조: Router → UseCase → Repository(약속) / 바깥 호출 약속 CognitoGateway
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+
+participant "MemberRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "WithdrawMemberUseCase" as uc
+participant "MemberRepository" as memberRepo
+participant "PlanRepository" as planRepo
+participant "GuideViewRepository" as viewRepo
+participant "ReminderReservationRepository" as notiRepo
+participant "NotificationRecordRepository" as recRepo
+participant "ChallengeParticipationRepository\n(challenge 칸, v1.1)" as chalRepo
+participant "IdempotencyRepository" as idem
+participant "PendingCleanupRepository" as cleanupRepo
+participant "CognitoGateway" as cognitoGw
+database "RDS PostgreSQL(E)" as db
+participant "Cognito(E)" as cognito
+
+== 1. 요청 받기 ==
+-> router : DELETE /api/prep/members/me [UFR-PREP-040]
+activate router
+router -> router : 토큰 검증 의존성: 진입점이 검증한 sub 꺼내기 (없으면 401, SC1)
+router -> uc : 탈퇴 실행 (sub) [UFR-PREP-040]
+activate uc
+note right of uc
+  DELETE라 멱등 키 없음 (R9). 다시 와도 결과가 같게 만듦:
+  회원이 이미 없으면 지울 기록 없이 Cognito 지우기 단계로 감
+  보낼 목록에 넣지 않음. 응답을 못 받으면 화면이 "다시 눌러 주세요"
+end note
+
+== 2. 한 트랜잭션: 기록 모두 지우기 + 뒷정리 대기 표시 (SC4) ==
+group 한 트랜잭션 (T6)
+  uc -> memberRepo : sub로 회원 찾기 (잠가 읽기) [UFR-PREP-040]
+  activate memberRepo
+  memberRepo -> db : 고유 번호(sub)가 같은 회원 줄 잠가 읽기
+  db --> memberRepo : 회원 또는 없음
+  memberRepo --> uc : 회원 또는 없음
+  deactivate memberRepo
+
+  alt 회원 있음
+    uc -> viewRepo : 이 회원 판의 안내 열람 기록 모두 지우기 [UFR-PREP-040]
+    activate viewRepo
+    viewRepo -> db : 회원의 판에 딸린 열람 기록 지우기 (보관 방법·다시 보기·같은 재료·재료 단추 씀)
+    db --> viewRepo : 지운 개수
+    viewRepo --> uc : 완료
+    deactivate viewRepo
+
+    uc -> notiRepo : 이 회원의 알림 예약 모두 지우기 [UFR-PREP-040]
+    activate notiRepo
+    notiRepo -> db : 예정일·3일 쉼·저녁 알림 예약 지우기 (남은 예약 0건, NFR-S8)
+    db --> notiRepo : 지운 개수
+    notiRepo --> uc : 완료
+    deactivate notiRepo
+    uc -> recRepo : 이 회원의 알림 기록 모두 지우기 (못 닿은 알림 앱 안내 포함) [UFR-PREP-040]
+    activate recRepo
+    recRepo -> db : 회원 번호로 묶인 보낸 알림 기록 지우기
+    db --> recRepo : 지운 개수
+    recRepo --> uc : 완료
+    deactivate recRepo
+
+    opt v1.1 챌린지 참여 기록 있음
+      uc -> chalRepo : 이 회원의 챌린지 참여·반 소속 지우기 [UFR-PREP-040]
+      activate chalRepo
+      chalRepo -> db : 회원의 챌린지 참가 줄 지우기
+      db --> chalRepo : 완료
+      chalRepo --> uc : 완료
+      deactivate chalRepo
+    end
+
+    uc -> planRepo : 이 회원의 판과 딸린 것 모두 지우기 [UFR-PREP-040]
+    activate planRepo
+    planRepo -> db : 판·통·통 상태 이력·통 수 고친 이력·판 레시피·내 메뉴·통 수 안내 기록과\n판에 딸린 판 결과·까닭·양 답·다음 판 일정, 회원의 나만의 기준 지우기 (외래 키 연쇄 지우기 가정)
+    db --> planRepo : 지운 개수
+    planRepo --> uc : 완료
+    deactivate planRepo
+
+    uc -> idem : 이 회원의 멱등 키 기록 지우기
+    activate idem
+    idem -> db : sub로 묶인 멱등 키 줄 지우기 (응답 요약에 판 번호가 남지 않게)
+    db --> idem : 완료
+    idem --> uc : 완료
+    deactivate idem
+
+    uc -> memberRepo : 회원 지우기 [UFR-PREP-040]
+    activate memberRepo
+    memberRepo -> db : 회원 줄과 동의 기록·알림 동의·기기 토큰 지우기 (고유 번호 sub 포함)
+    db --> memberRepo : 완료
+    memberRepo --> uc : 완료
+    deactivate memberRepo
+  else 회원 없음 (이미 탈퇴함, 또는 로그인만 하고 판을 시작하지 않음)
+    note right of uc : 지울 기록 없음. Cognito 계정만 남았을 수 있어 아래 단계는 그대로 함
+  end
+
+  uc -> cleanupRepo : "뒷정리 대기" 표시 넣기 (sub, 넣은 때) [UFR-PREP-040]
+  activate cleanupRepo
+  cleanupRepo -> db : 뒷정리 대기 줄 넣기 (sub 고유. 이미 있으면 그대로 둠)
+  db --> cleanupRepo : 완료
+  cleanupRepo --> uc : 완료
+  deactivate cleanupRepo
+  uc -> uc : 트랜잭션 확정 (커밋)
+end
+note right of uc
+  지우는 차례·외래 키 연쇄 지우기는 데이터 설계에서 정함 (그림의 차례는 딸린 것 먼저)
+  운영자 열람 기록(NFR-PREP-035)의 두는 기간은 법률 검토 때 정함 (UFR-PREP-040)
+  뒷정리 대기 줄에는 sub만 둠 (계정 지우기를 다시 하는 데 필요한 최소 값)
+end note
+
+alt 저장소 지우기 실패·시간 초과
+  uc -> uc : 트랜잭션 되돌림 (반쯤 지운 상태 없음)
+  uc --> router : 탈퇴 실패
+  <-- router : 500 (화면 "탈퇴가 끝나지 않았어요. 다시 눌러 주세요") [UFR-PREP-040]
+end
+
+== 3. Cognito 계정 지우기 (트랜잭션 밖, T8) ==
+uc -> cognitoGw : 계정 지우기 (sub) [UFR-PREP-040]
+activate cognitoGw
+cognitoGw -> cognito : 관리자 권한으로 사용자 지우기 (시간 제한 가정 3초)
+alt 지움 또는 이미 없는 계정
+  cognito --> cognitoGw : 완료 / 사용자 없음
+  cognitoGw --> uc : 지움
+  uc -> cleanupRepo : "뒷정리 대기" 표시 지우기 (sub) [UFR-PREP-040]
+  activate cleanupRepo
+  cleanupRepo -> db : 뒷정리 대기 줄 지우기 (짧은 트랜잭션 하나)
+  db --> cleanupRepo : 완료
+  cleanupRepo --> uc : 완료
+  deactivate cleanupRepo
+else 오류·시간 초과
+  cognito --> cognitoGw : 오류 또는 응답 없음
+  cognitoGw --> uc : 실패
+  uc -> uc : 경고 기록 남김 (sub 대신 뒷정리 대기 번호만 적음)
+  note right of uc
+    기록 지움은 이미 끝남. "뒷정리 대기"를 남겨
+    prep-worker 아침 작업이 다시 함 (외부 01 4장, 3조 내부 시퀀스) [UFR-PREP-040]
+  end note
+end
+deactivate cognitoGw
+
+== 4. 응답 ==
+uc --> router : 탈퇴 끝남
+deactivate uc
+<-- router : 204 No Content (화면은 기기 저장소를 비우고 첫 화면, "탈퇴가 끝났어요") [UFR-PREP-040]
+deactivate router
+
+note over uc, cognito
+  카카오 쪽 연결 끊기 방법(Cognito 경유 여부)은 D6 시험(PoC)에서 확인 (논리 아키텍처 남은 확인 2)
+  저장소 복사본은 14일 보관 뒤 저절로 사라짐 (NFR-S4). 같은 소셜 계정으로 다시 오면 새 회원으로 시작
+end note
+
+@enduml

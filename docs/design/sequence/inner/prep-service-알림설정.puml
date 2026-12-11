@@ -1,0 +1,137 @@
+@startuml prep-service-알림설정
+!theme mono
+
+title prep-service - 알림 설정 (P15 알림 동의·기기 토큰, P14 저녁 알림 켬·끔)
+
+' 근거: sequence/outer/02 6장, outer/09 2장, api-path-list.md 1장 결정 2·4장 P14·P15·8장 5번
+' 관련 UFR: PREP-410(알림 동의, v1.0), PREP-110(저녁 알림 묻기·켜기, v1.1), 425(예정일 하루 전 알림 예약)
+' 동의·기기 토큰은 사용자 단위 한 곳(Member), 저녁 알림 켬·시각은 판 단위(Plan). PUT이라 멱등 키 없음(같은 값 = 같은 결과)
+' 알림을 실제로 보내는 일은 prep-worker(3조) 몫. 여기서는 기록과 예약만 하고 FCM을 부르지 않음
+
+' 2026-12-11 클래스 설계 통합 검증(3단계)으로 고침: 회원 번호는 sub로 받고
+'   MemberRepository.find_by_sub로 회원 번호를 찾음 (없으면 401 MEMBER_NOT_FOUND)
+
+participant "NotificationRouter\n(prep 라우터,\n토큰 검증 의존성)" as router
+participant "UpdateNotificationConsentUseCase" as consentUc
+participant "SetEveningReminderUseCase" as eveUc
+participant "Member\n(사용자 애그리게이트)" as member
+participant "Plan\n(판 애그리게이트)" as plan
+participant "MemberRepository" as memRepo
+participant "PlanRepository" as planRepo
+participant "NextScheduleRepository" as schRepo
+participant "ReminderReservationRepository" as rsvRepo
+participant "ConfigProvider\n(메모리 5분)" as cfg
+database "RDS PostgreSQL(E)" as db
+
+== 1. 알림 동의·기기 토큰 (P15, 02·09 중 먼저 온 곳 한 번 + 설정에서 끄기) ==
+-> router : PUT /api/prep/members/me/notification-consent\n{받음 또는 안 받음, 기기 토큰} [UFR-PREP-410]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼냄 + 본문 검증 (Pydantic)\n받음이면 기기 토큰 필수(길이 상한), 안 받음이면 기기 토큰 무시
+alt 검증 실패 (받음인데 기기 토큰 없음 등)
+  router --> : 400 Bad Request {틀린 칸}
+else 검증 통과
+  router -> consentUc : 알림 동의 바꾸기(sub, 받음 여부, 기기 토큰, 지금 시각)
+  activate consentUc
+  group 한 트랜잭션
+    consentUc -> memRepo : find_by_sub(sub): sub로 회원 찾기
+    memRepo -> db : 고유 번호(sub)가 같은 회원 한 줄 조회
+    db --> memRepo : 회원 / 없음
+    memRepo --> consentUc : Member / 없음
+    alt 회원 없음 (탈퇴 뒤 남은 토큰)
+      consentUc --> router : MemberNotFoundError → 401 MEMBER_NOT_FOUND
+    else 회원 있음
+      consentUc -> member : 알림 동의 바꾸기(받음 여부, 기기 토큰, 답한 때)
+      member -> member : 동의 여부·답한 때·기기 토큰 갈아 끼움\n(안 받음이면 기기 토큰 지움, "물어봄" 표시는 늘 남김)
+      member --> consentUc : 바뀐 Member
+      consentUc -> memRepo : 사용자 저장
+      memRepo -> db : 사용자 한 줄의 동의 칸·기기 토큰 칸 고침
+      db --> memRepo : 저장됨
+      alt 받음
+        consentUc -> schRepo : 아직 시작 안 한 다음 판 예정일 읽기
+        schRepo -> db : 사용자의 마지막 끝난 판의 다음 판 일정 조회 (다음 판 아직 없음 조건)
+        db --> schRepo : 예정일 / 없음
+        schRepo --> consentUc : 예정일 / 없음
+        opt 예정일 있고 예약이 아직 없음
+          consentUc -> cfg : 3일 쉼 일수 읽기 (가정 3)
+          cfg --> consentUc : 3
+          consentUc -> rsvRepo : 알림 예약 넣기: 예정일 하루 전, 예정일 + 3일 쉼(v1.1) [UFR-PREP-425]
+          rsvRepo -> db : 사용자·판·알림 종류별 예약 줄 넣기 (같은 종류가 있으면 넣지 않음)
+          db --> rsvRepo : 넣음
+        end
+      else 안 받음 (처음 거절 또는 설정에서 끄기)
+        consentUc -> rsvRepo : 아직 안 보낸 알림 예약 모두 취소 [UFR-PREP-410]
+        rsvRepo -> db : 사용자의 보내기 전 예약 줄을 "취소됨"으로 고침
+        db --> rsvRepo : 고침
+      end
+      consentUc --> router : 알림 동의 기록됨 {받음 여부, 알림 예약됨 여부}
+    end
+  end
+  deactivate consentUc
+  router --> : 200 OK {알림 동의 기록됨, 예약 여부} / 401 MEMBER_NOT_FOUND [UFR-PREP-410]
+end
+deactivate router
+note right of consentUc
+  기기 토큰을 FCM에 확인하지 않음 (요청 경로 바깥 호출 0, 원칙 P1).
+  틀린 토큰은 prep-worker가 보낼 때 "분명한 실패"로 알게 되고 앱 안내로 대신함
+end note
+
+== 2. 이 판 저녁 알림 켬·끔·시각 (P14, v1.1, 판마다 한 번 물음) ==
+-> router : PUT /api/prep/plans/{planId}/evening-reminder\n{켬 또는 끔, 시각} (기기 토큰 안 보냄) [UFR-PREP-110]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼냄 + 본문 검증 (Pydantic)\n켬이면 시각 필수(HH:MM, 30분 단위)
+alt 검증 실패
+  router --> : 400 Bad Request {틀린 칸}
+else 검증 통과
+  router -> eveUc : 저녁 알림 정하기(sub, 판 번호, 켬 여부, 시각)
+  activate eveUc
+  eveUc -> memRepo : find_by_sub(sub): sub로 회원 찾기 (탈퇴 뒤 남은 토큰 막기)
+  activate memRepo
+  memRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+  db --> memRepo : 회원 또는 없음
+  memRepo --> eveUc : Member(회원 번호) 또는 없음
+  deactivate memRepo
+  alt 회원 없음 (탈퇴 뒤 남은 토큰)
+    eveUc --> router : MemberNotFoundError
+    <-- router : 401 MEMBER_NOT_FOUND
+  end
+  opt 켬
+    eveUc -> cfg : 고를 수 있는 시각 범위 읽기 (법률 검토 뒤 정함, NFR-PREP-050)
+    cfg --> eveUc : 시작·끝 시각
+  end
+  group 한 트랜잭션
+    eveUc -> planRepo : 판 읽기 (판 번호, 회원 번호)
+    planRepo -> db : 판 번호·회원 번호로 판 한 줄 조회
+    db --> planRepo : 판 / 없음
+    planRepo --> eveUc : Plan / 없음
+    alt 판 없음·내 판 아님
+      eveUc --> router : 404 판 없음
+    else 켬 + 시각이 범위 밖
+      eveUc --> router : 400 시각 범위 밖
+    else 판이 이미 끝남
+      eveUc --> router : 409 Conflict {판 끝남}
+    else 켬 + 알림 동의 "받음"이 없음
+      eveUc -> memRepo : 사용자의 알림 동의 읽기
+      memRepo -> db : 회원 번호로 동의 칸 조회
+      db --> memRepo : 동의 없음·안 받음
+      eveUc --> router : 409 Conflict {알림 동의 없음} (문구는 API 설계, 8장 5번)
+    else 받음 (켬 + 동의 있음, 또는 끔)
+      eveUc -> plan : 저녁 알림 정하기(켬 여부, 시각)
+      plan -> plan : 판의 저녁 알림 칸 갈아 끼움 + "이 판에서 물어봄" 표시\n(판이 끝나면 저절로 꺼짐 = prep-worker가 진행 중 판만 고름)
+      plan --> eveUc : 바뀐 Plan
+      eveUc -> planRepo : 판 저장
+      planRepo -> db : 판 한 줄의 저녁 알림 칸(켬·시각·물어봄) 고침
+      db --> planRepo : 저장됨
+      eveUc --> router : 저녁 알림 켜짐 / 꺼진 채로 둠
+    end
+  end
+  deactivate eveUc
+  router --> : 200 OK {켬 여부, 시각} / 400 / 404 / 409 [UFR-PREP-110]
+end
+deactivate router
+
+note over router, db
+  호출 차례는 화면이 정함 (outer 02 6장): 동의가 아직 없으면 P15를 먼저 부르고 P14를 부름.
+  저녁 알림 대상 고르기(오늘 체크 0개·오늘 다른 알림 안 감·판 진행 중·켬)는 prep-worker 30분 작업(3조)
+end note
+
+@enduml

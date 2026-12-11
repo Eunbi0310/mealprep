@@ -1,0 +1,265 @@
+@startuml prep-service-만든통기록
+!theme mono
+
+title prep-service - 만든 통 기록 (P09 만든 통 수 기록·통마다 메뉴 붙이기 · P10 만든 통 수 고치기)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-PREP-150·155·160 (200 통 수 규칙), 외부 시퀀스 04 3장·5장,
+'       api-path-list.md 1장 결정 5, 4장 P09·P10, 8장 넘길 것 2번, logical-architecture.md F2, 보낼 목록 범위 표,
+'       pattern-definition.md IK·HIST, T2·T6, SC1·SC8
+' 구조: Router → UseCase → Plan(애그리게이트: 판·통·통 수 고친 이력) / Repository(약속, 구현은 gateway의 SqlAlchemy 저장소)
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+
+participant "ContainerRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "RecordContainersUseCase" as recUc
+participant "AdjustContainerCountUseCase" as adjUc
+participant "ConfigProvider" as cfg
+participant "IdempotencyRepository" as idem
+participant "MemberRepository" as memberRepo
+participant "PlanRepository" as planRepo
+participant "Plan" as plan
+participant "Container" as container
+database "RDS PostgreSQL(E)" as db
+
+note over router, adjUc
+  두 경로 모두 보낼 목록 경로 (기기 먼저 저장, 끊기면 같은 멱등 키로 재전송, 결정 5)
+  공통: 토큰 검증 의존성이 sub를 꺼냄(없으면 401). 판은 "판 번호 + 회원 번호"로만 찾고 남의 판이면 404 (SC1)
+  범위 값(통 수 1 ~ 28, 이름 1 ~ 20자)은 ConfigProvider 메모리 사본 (5분, T7). 읽는 흐름은 판시작 파일과 같아 줄임
+end note
+
+note over plan, container
+  [가정] 통 번호 규칙 (8장 넘길 것 2번, 데이터 설계에서 확정)
+  - 통 번호 = 판 안 번호, 1부터. 처음 기록(P09)은 1 ~ n이 빠짐·겹침 없이 와야 함
+  - 늘릴 때: 이 판에서 지금까지 쓴 가장 큰 번호 + 1부터 이어 붙임
+  - 줄일 때: "안 정함" 통 가운데 번호가 큰 것부터 지움. 체크된 통의 번호는 바뀌지 않음
+  - 지운 번호는 다시 쓰지 않음 (빈 번호가 생길 수 있음. 늦게 온 체크가 다른 통에 붙지 않게)
+  - 기기도 같은 규칙으로 번호를 정해 보낼 목록의 뒤따르는 체크와 맞춤. 어긋나면 서버 값이 기준 (응답으로 판 사본을 맞춤)
+end note
+
+== 1. 만든 통 수 기록 (P09) [UFR-PREP-150] [UFR-PREP-155] ==
+-> router : POST /api/prep/plans/{planId}/containers (Idempotency-Key)\n{만든 통 수, 통마다 [통 번호, 먹을 날 순서, 레시피 번호·버전·이름 또는 내 메뉴 번호]} [UFR-PREP-150]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼내기, 본문 형식 검사 (정수, 목록, 멱등 키 머리글)
+router -> recUc : 만든 통 기록 (sub, 판 번호, 멱등 키, 통 수, 통 목록) [UFR-PREP-150]
+activate recUc
+recUc -> cfg : 범위 값 요청
+activate cfg
+cfg --> recUc : 통 수 1 ~ 28, 이름 1 ~ 20자
+deactivate cfg
+recUc -> recUc : 입력 검사 (SC8) [UFR-PREP-150]
+note right of recUc
+  - 통 수 1 ~ 28 정수, 통 목록 개수 = 통 수
+  - 통 번호 1 ~ n 빠짐·겹침 없음
+  - 메뉴는 선택. 붙이면 레시피 (번호·버전·이름) 또는 내 메뉴 번호 중 하나만
+  - 레시피 이름 문구 길이 상한 (가정 40자)
+end note
+alt 범위 밖 (0, 29, 번호 빠짐)
+  recUc --> router : 범위 밖
+  <-- router : 400 {안내 문구} (화면은 기기 통 기록을 "통 기록 전"으로 되돌림) [UFR-PREP-150]
+end
+
+group 한 트랜잭션 (T6)
+  recUc -> idem : 멱등 키 찾기 (sub + 멱등 키) [UFR-PREP-150]
+  activate idem
+  idem -> db : 이 사용자의 같은 멱등 키 기록 읽기
+  db --> idem : 기록 또는 없음
+  idem --> recUc : 저장해 둔 응답 또는 없음
+  deactivate idem
+  alt 이미 받은 멱등 키 (보낼 목록 재전송)
+    recUc --> router : 저장해 둔 결과 {같은 통 목록}
+    <-- router : 200 OK {이미 반영됨, 통 목록, 진행 현황} [UFR-PREP-150]
+  end
+  recUc -> memberRepo : sub로 회원 찾기
+  activate memberRepo
+  memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+  db --> memberRepo : 회원 번호
+  memberRepo --> recUc : 회원 번호 (없으면 401 MEMBER_NOT_FOUND)
+  deactivate memberRepo
+  recUc -> planRepo : 본인 판 찾기 (통·내 메뉴 포함, 잠가 읽기) [UFR-PREP-150]
+  activate planRepo
+  planRepo -> db : 판 번호와 회원 번호가 함께 맞는 판 줄을 잠가 읽고 통 목록·내 메뉴 읽기\n(같은 판의 체크·통 수 고치기와 차례로 처리)
+  db --> planRepo : 판 또는 없음
+  planRepo --> recUc : 판 또는 없음
+  deactivate planRepo
+  alt 판 없음 (남의 판 포함)
+    recUc --> router : 판 없음
+    <-- router : 404
+  end
+
+  recUc -> plan : 만든 통 기록 (통 목록) [UFR-PREP-150] [UFR-PREP-155]
+  activate plan
+  alt 판 끝남
+    plan --> recUc : 거절 (판 끝남)
+    recUc -> recUc : 트랜잭션 되돌림
+    recUc --> router : 판 끝남
+    <-- router : 409 Conflict {판 끝남}
+  else 이미 통이 기록됨 (다른 기기에서 다른 멱등 키로 먼저 기록)
+    plan --> recUc : 거절 (통 기록됨)
+    recUc -> recUc : 트랜잭션 되돌림
+    recUc --> router : 이미 통 기록됨 {지금 통 목록}
+    <-- router : 409 Conflict {이미 통 기록됨, 지금 통 목록} (화면은 서버 값으로 맞추고 고치기는 P10) [UFR-PREP-150]
+  else 먹을 날 순서가 이 판 먹을 날 수를 넘음 또는 내 메뉴 번호가 이 판의 것이 아님
+    plan --> recUc : 거절 (범위 밖)
+    recUc -> recUc : 트랜잭션 되돌림
+    recUc --> router : 범위 밖
+    <-- router : 400 {안내 문구} [UFR-PREP-155]
+  else "통 기록 전"
+    loop 통 목록마다
+      plan -> container : 통 만들기 (통 번호, 먹을 날 순서, 상태 "안 정함") [UFR-PREP-150]
+      activate container
+      opt 메뉴를 붙임
+        container -> container : 레시피 번호·그때의 버전·이름 문구 복사\n또는 내 메뉴 번호와 이름 복사 (보관 방법 "확인 안 됨") [UFR-PREP-155]
+      end
+      container --> plan : 새 통
+      deactivate container
+    end
+    plan -> plan : 통 수 = 통 목록 개수로 맞추고 상태 "진행 중"으로 ("만든 통 기록됨") [UFR-PREP-150]
+    plan --> recUc : 통 목록, 진행 현황 {만든 n, 먹은 0, 남은 n}
+  end
+  deactivate plan
+
+  recUc -> planRepo : 판 저장 (통 목록 포함) [UFR-PREP-150]
+  activate planRepo
+  planRepo -> db : 통 줄 n개 넣기 (판 번호 + 통 번호 고유, 모두 "안 정함")\n+ 판 줄의 last_container_id(= n)·상태 "진행 중" 바꾸기 (통 수 칸 없음, 만든 통 수 = 통 줄 수)
+  db --> planRepo : 완료
+  planRepo --> recUc : 완료
+  deactivate planRepo
+  recUc -> idem : 멱등 키와 응답 요약 넣기 {201, 통 목록}
+  activate idem
+  idem -> db : 멱등 키 줄 넣기 (sub + 멱등 키, ON CONFLICT DO NOTHING RETURNING)
+  alt 같은 키가 동시에 먼저 들어감
+    db --> idem : 넣은 줄 없음 (예외 없음)
+    idem --> recUc : 이미 있음
+    recUc -> recUc : 트랜잭션 되돌림 → 새 트랜잭션에서 먼저 들어간 응답 다시 읽기
+    recUc --> router : 저장해 둔 결과
+    <-- router : 200 OK {이미 반영됨, 통 목록}
+  else 처음 넣음
+    db --> idem : 완료
+    idem --> recUc : 완료
+  end
+  deactivate idem
+  recUc -> recUc : 트랜잭션 확정 (커밋)
+end
+alt 저장소 오류
+  recUc --> router : 저장 실패 (되돌림)
+  <-- router : 500 (화면은 보낼 목록에 남겨 같은 멱등 키로 재전송) [UFR-PREP-150]
+else 기록됨
+  recUc --> router : 통 목록, 진행 현황
+  <-- router : 201 Created {통 목록, 진행 현황 "5통 중 0통 먹음"} [UFR-PREP-150]
+end
+deactivate recUc
+deactivate router
+
+== 2. 만든 통 수 고치기 (P10) [UFR-PREP-160] ==
+-> router : PATCH /api/prep/plans/{planId}/containers (Idempotency-Key) {새 통 수} [UFR-PREP-160]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼내기, 본문 형식 검사 (정수, 멱등 키 머리글)
+router -> adjUc : 만든 통 수 고치기 (sub, 판 번호, 멱등 키, 새 통 수) [UFR-PREP-160]
+activate adjUc
+adjUc -> adjUc : 새 통 수 1 ~ 28 정수 검사 (SC8)
+alt 범위 밖
+  adjUc --> router : 범위 밖
+  <-- router : 400 {1통부터 28통까지}
+end
+
+group 한 트랜잭션 (T6)
+  adjUc -> idem : 멱등 키 찾기 (sub + 멱등 키)
+  activate idem
+  idem -> db : 이 사용자의 같은 멱등 키 기록 읽기
+  db --> idem : 기록 또는 없음
+  idem --> adjUc : 저장해 둔 응답 또는 없음
+  deactivate idem
+  alt 이미 받은 멱등 키 (보낼 목록 재전송)
+    adjUc --> router : 저장해 둔 결과
+    <-- router : 200 OK {이미 반영됨, 통 목록, 진행 현황} [UFR-PREP-160]
+  end
+  adjUc -> memberRepo : sub로 회원 찾기
+  activate memberRepo
+  memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+  db --> memberRepo : 회원 번호
+  memberRepo --> adjUc : 회원 번호 (없으면 401 MEMBER_NOT_FOUND)
+  deactivate memberRepo
+  adjUc -> planRepo : 본인 판 찾기 (통 목록 포함, 잠가 읽기) [UFR-PREP-160]
+  activate planRepo
+  planRepo -> db : 판 줄을 잠가 읽고 통 목록(상태 포함)과 이 판에서 쓴 가장 큰 통 번호 읽기
+  db --> planRepo : 판 또는 없음
+  planRepo --> adjUc : 판 또는 없음
+  deactivate planRepo
+  alt 판 없음 (남의 판 포함)
+    adjUc --> router : 판 없음
+    <-- router : 404
+  end
+
+  adjUc -> plan : 만든 통 수 고치기 (새 통 수) [UFR-PREP-160]
+  activate plan
+  alt 판 끝남 (판 끝 판정 뒤)
+    plan --> adjUc : 거절 (판 끝남)
+    adjUc -> adjUc : 트랜잭션 되돌림
+    adjUc --> router : 판 끝남
+    <-- router : 409 Conflict {판 끝남} (화면은 판 결과 고치기 UFR-PREP-350으로 안내) [UFR-PREP-160]
+  else "통 기록 전" (보낼 목록 차례가 지켜지면 생기지 않음)
+    plan --> adjUc : 거절 (통 기록 전)
+    adjUc -> adjUc : 트랜잭션 되돌림
+    adjUc --> router : 통 기록 전
+    <-- router : 409 Conflict {통 기록 전}
+  else 새 통 수 < 체크된 통 수 (다른 기기에서 먼저 체크됨)
+    plan --> adjUc : 거절 {체크된 통 수}
+    adjUc -> adjUc : 트랜잭션 되돌림
+    adjUc --> router : 체크된 통보다 적음
+    <-- router : 409 Conflict {체크된 통 수} (화면 "이미 체크한 n통보다 적게는 못 줄여요") [UFR-PREP-160]
+  else 새 통 수 = 지금 통 수
+    plan --> adjUc : 바뀐 것 없음 (이력 남기지 않음)
+  else 늘림
+    loop 늘린 수만큼
+      plan -> container : 통 만들기 (가장 큰 번호 + 1, 상태 "안 정함",\n먹을 날 순서 = 마지막 먹을 날 순서 (가정)) [UFR-PREP-160]
+      activate container
+      container --> plan : 새 통
+      deactivate container
+    end
+    plan -> plan : 통 수 = 통 목록 개수, 고친 이력 {전·후 통 수, 고친 때} 붙이기 ("만든 통 수 고쳐짐") [UFR-PREP-160]
+    plan --> adjUc : 새 통 목록, 진행 현황
+  else 줄임 (체크된 통 수 이상)
+    plan -> plan : "안 정함" 통 가운데 번호가 큰 것부터 줄인 수만큼 지우기 (체크된 통은 그대로)\n통 수 = 통 목록 개수, 고친 이력 {전·후 통 수, 고친 때} 붙이기 [UFR-PREP-160]
+    plan --> adjUc : 새 통 목록, 진행 현황
+  end
+  deactivate plan
+
+  adjUc -> planRepo : 판 저장 (통 목록·고친 이력) [UFR-PREP-160]
+  activate planRepo
+  planRepo -> db : 늘린 통 줄 넣기 / 줄인 통 줄 지우기\n+ 늘렸으면 판 줄의 last_container_id 바꾸기 (줄일 때는 그대로, 지운 번호 다시 안 씀)\n+ 통 수 고친 이력 줄 넣기 (통 수 칸 없음, 만든 통 수 = 통 줄 수)
+  db --> planRepo : 완료
+  planRepo --> adjUc : 완료
+  deactivate planRepo
+  adjUc -> idem : 멱등 키와 응답 요약 넣기 {200, 통 목록}
+  activate idem
+  idem -> db : 멱등 키 줄 넣기 (sub + 멱등 키, ON CONFLICT DO NOTHING RETURNING)
+  alt 같은 키가 동시에 먼저 들어감
+    db --> idem : 넣은 줄 없음 (예외 없음)
+    idem --> adjUc : 이미 있음
+    adjUc -> adjUc : 트랜잭션 되돌림 → 새 트랜잭션에서 먼저 들어간 응답 다시 읽기
+    adjUc --> router : 저장해 둔 결과
+    <-- router : 200 OK {이미 반영됨, 통 목록}
+  else 처음 넣음
+    db --> idem : 완료
+    idem --> adjUc : 완료
+  end
+  deactivate idem
+  adjUc -> adjUc : 트랜잭션 확정 (커밋)
+end
+alt 저장소 오류
+  adjUc --> router : 저장 실패 (되돌림)
+  <-- router : 500 (화면은 보낼 목록에 남겨 재전송)
+else 고쳐짐
+  adjUc --> router : 새 통 목록, 진행 현황
+  <-- router : 200 OK {새 통 목록, 진행 현황 "6통 중 5통 먹음"} [UFR-PREP-160]
+end
+deactivate adjUc
+deactivate router
+
+note over plan, db
+  통 수 = 통 목록 개수, "안 정함" 통만 지움을 한 트랜잭션 안에서 Plan이 지킴 (NFR-C1·C7, pattern IK·HIST)
+  만든 통 수가 소비 완료율의 분모 (NFR-C3). 시험 예: 통 수 5 → 6, 5통 먹음 → 83% [UFR-PREP-160]
+  공통 보관 안내 3줄은 화면이 recipe-service에서 따로 받음 (P2, 이 경로와 묶지 않음) [UFR-PREP-155]
+end note
+
+@enduml

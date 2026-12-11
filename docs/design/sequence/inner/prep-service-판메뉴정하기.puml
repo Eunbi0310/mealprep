@@ -1,0 +1,191 @@
+@startuml prep-service-판메뉴정하기
+!theme mono
+
+title prep-service - 판 메뉴 정하기 (P07 내 메뉴 이름 적기 · P08 이번 판 레시피 확정)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (1조)
+' 근거: userstory.md UFR-PREP-130·140 (RCP-040 소스 방식 값), 외부 시퀀스 03 5장·6장,
+'       api-path-list.md 1장 결정 5, 4장 P07·P08, R9, logical-architecture.md F2, P2(COPY), T2·T6, SC1·SC2·SC8
+' 구조: Router → UseCase → Plan(애그리게이트) / Repository(약속, 구현은 gateway의 SqlAlchemy 저장소)
+' 표기: -> / --> 동기 호출·반환. 저장소 처리는 한글 설명 (SQL 없음)
+
+participant "PlanRouter\n(FastAPI, 토큰 검증 의존성)" as router
+participant "AddMyMenuUseCase" as addUc
+participant "ConfirmPlanRecipesUseCase" as confirmUc
+participant "IdempotencyRepository" as idem
+participant "MemberRepository" as memberRepo
+participant "PlanRepository" as planRepo
+participant "Plan" as plan
+database "RDS PostgreSQL(E)" as db
+
+note over router, confirmUc
+  공통: 토큰 검증 의존성이 sub를 꺼내고(없으면 401), UseCase가 sub로 회원을 찾음(없으면 401)
+  판은 "판 번호 + 회원 번호"로만 찾음. 남의 판이면 없는 판과 같이 404 (SC1)
+  두 경로 모두 보낼 목록이 아니라 응답을 기다림 (결정 5). recipe-service는 부르지 않음 (P2)
+end note
+
+== 1. 내 메뉴 이름 적기 (P07) [UFR-PREP-130] ==
+-> router : POST /api/prep/plans/{planId}/my-menus (Idempotency-Key) {이름} [UFR-PREP-130]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼내기, 본문 형식 검사 (문자열, 멱등 키 머리글)
+router -> addUc : 내 메뉴 적기 (sub, 판 번호, 멱등 키, 이름) [UFR-PREP-130]
+activate addUc
+addUc -> addUc : 이름 검사: 앞뒤 빈칸 뺀 길이 1 ~ 20자 (SC8) [UFR-PREP-130]
+alt 빈 이름 또는 21자 이상 (화면 검사를 거치지 않은 요청)
+  addUc --> router : 범위 밖
+  <-- router : 400 {1 ~ 20자} [UFR-PREP-130]
+end
+
+group 한 트랜잭션 (T6)
+  addUc -> idem : 멱등 키 찾기 (sub + 멱등 키)
+  activate idem
+  idem -> db : 이 사용자의 같은 멱등 키 기록 읽기
+  db --> idem : 기록 또는 없음
+  idem --> addUc : 저장해 둔 응답 또는 없음
+  deactivate idem
+  alt 이미 받은 멱등 키 (다시 누름)
+    addUc --> router : 저장해 둔 결과 {내 메뉴 번호}
+    <-- router : 200 OK {이미 반영됨, 내 메뉴 번호} [UFR-PREP-130]
+  end
+  addUc -> memberRepo : sub로 회원 찾기
+  activate memberRepo
+  memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+  db --> memberRepo : 회원 번호
+  memberRepo --> addUc : 회원 번호 (없으면 401 MEMBER_NOT_FOUND)
+  deactivate memberRepo
+  addUc -> planRepo : 본인 판 찾기 (판 번호, 회원 번호) [UFR-PREP-130]
+  activate planRepo
+  planRepo -> db : 판 번호와 회원 번호가 함께 맞는 판 읽기 (내 메뉴 목록 포함)
+  db --> planRepo : 판 또는 없음
+  planRepo --> addUc : 판 또는 없음
+  deactivate planRepo
+  alt 판 없음 (남의 판 포함)
+    addUc --> router : 판 없음
+    <-- router : 404
+  end
+  addUc -> plan : 내 메뉴 이름 붙이기 (이름) [UFR-PREP-130]
+  activate plan
+  alt 판 끝남
+    plan --> addUc : 거절 (판 끝남)
+    addUc -> addUc : 트랜잭션 되돌림
+    addUc --> router : 판 끝남
+    <-- router : 409 Conflict {판 끝남}
+  else 판 끝 전 ("통 기록 전"·"진행 중")
+    plan -> plan : 내 메뉴 만들기 (본인 판에만 딸림, 레시피 목록과 섞이지 않음,\n보관 방법은 늘 "확인 안 됨") ("내 메뉴 이름 적힘") [UFR-PREP-130]
+    plan --> addUc : 새 내 메뉴
+  end
+  deactivate plan
+  addUc -> planRepo : 판의 내 메뉴 저장
+  activate planRepo
+  planRepo -> db : 내 메뉴 줄 넣기 (판 번호, 이름, 만든 때)
+  db --> planRepo : 내 메뉴 번호
+  planRepo --> addUc : 내 메뉴 번호
+  deactivate planRepo
+  addUc -> idem : 멱등 키와 응답 요약 넣기 {201, 내 메뉴 번호}
+  activate idem
+  idem -> db : 멱등 키 줄 넣기 (sub + 멱등 키, ON CONFLICT DO NOTHING RETURNING)
+  alt 같은 키가 동시에 먼저 들어감
+    db --> idem : 넣은 줄 없음 (예외 없음)
+    idem --> addUc : 이미 있음
+    addUc -> addUc : 트랜잭션 되돌림 → 새 트랜잭션에서 먼저 들어간 응답 다시 읽기
+    addUc --> router : 저장해 둔 결과
+    <-- router : 200 OK {이미 반영됨, 내 메뉴 번호}
+  else 처음 넣음
+    db --> idem : 완료
+    idem --> addUc : 완료
+  end
+  deactivate idem
+  addUc -> addUc : 트랜잭션 확정 (커밋)
+end
+alt 저장소 오류
+  addUc --> router : 저장 실패 (되돌림)
+  <-- router : 500 (화면 "저장하지 못했어요. 다시 눌러 주세요", 같은 멱등 키) [UFR-PREP-130]
+else 적힘
+  addUc --> router : 내 메뉴 번호
+  <-- router : 201 Created {내 메뉴 번호, 보관 방법 "확인 안 됨"} [UFR-PREP-130]
+end
+deactivate addUc
+deactivate router
+
+note over addUc, plan
+  이름 칸은 메뉴 이름만 받음. 건강 정보 칸 0개 (SC2, 안내 문구는 화면이 늘 보임)
+  v1.0에서 레시피 목록이 빠져도 만든 통 기록 화면에서 같은 경로로 적음 [UFR-PREP-130]
+end note
+
+== 2. 이번 판 레시피 확정 (P08, v1.1) [UFR-PREP-140] ==
+-> router : PUT /api/prep/plans/{planId}/recipes\n{레시피마다 번호·버전·이름 문구, 내 메뉴 번호 목록, 소스 방식(가·나·없음)} [UFR-PREP-140]
+activate router
+router -> router : 토큰 검증 의존성: sub 꺼내기, 본문 형식 검사\n(레시피 번호 문자열, 버전 1 이상 정수, 이름 문구 있음, 소스 방식 값 셋 중 하나)
+router -> confirmUc : 판 레시피 확정 (sub, 판 번호, 레시피 목록, 내 메뉴 번호, 소스 방식) [UFR-PREP-140]
+activate confirmUc
+confirmUc -> confirmUc : 목록 검사: 1개 이상, 같은 레시피 번호 겹침 없음,\n이름 문구 길이 상한 (가정 40자, API 설계에서 확정) (SC8) [UFR-PREP-140]
+alt 빈 목록·겹침·길이 넘음
+  confirmUc --> router : 범위 밖
+  <-- router : 400 {안내} (하나도 안 고르면 화면은 부르지 않고 건너뜀) [UFR-PREP-140]
+end
+note right of confirmUc
+  PUT은 목록 전체 덮어쓰기라 멱등 키 없음 (R9).
+  같은 목록이 두 번 와도 결과가 같음
+  레시피가 실제로 있는지·버전이 맞는지는 묻지 않음 (형식만 검사, P2).
+  화면이 recipe-service 응답에서 꺼낸 값을 그대로 믿고 복사함
+end note
+
+group 한 트랜잭션 (T6)
+  confirmUc -> memberRepo : sub로 회원 찾기
+  activate memberRepo
+  memberRepo -> db : 고유 번호(sub)가 같은 회원 읽기
+  db --> memberRepo : 회원 번호
+  memberRepo --> confirmUc : 회원 번호 (없으면 401 MEMBER_NOT_FOUND)
+  deactivate memberRepo
+  confirmUc -> planRepo : 본인 판 찾기 (판 번호, 회원 번호, 판 레시피·내 메뉴 포함, 잠가 읽기) [UFR-PREP-140]
+  activate planRepo
+  planRepo -> db : 판 번호와 회원 번호가 함께 맞는 판과 판 레시피·내 메뉴 읽기 (동시 고치기 막도록 잠금)
+  db --> planRepo : 판 또는 없음
+  planRepo --> confirmUc : 판 또는 없음
+  deactivate planRepo
+  alt 판 없음 (남의 판 포함)
+    confirmUc --> router : 판 없음
+    <-- router : 404
+  end
+  confirmUc -> plan : 판 레시피 확정 (레시피 번호·버전·이름 문구, 내 메뉴 번호, 소스 방식) [UFR-PREP-140]
+  activate plan
+  alt 판 끝남
+    plan --> confirmUc : 거절 (판 끝남)
+    confirmUc -> confirmUc : 트랜잭션 되돌림
+    confirmUc --> router : 판 끝남
+    <-- router : 409 Conflict {판 끝남}
+  else 내 메뉴 번호가 이 판의 것이 아님
+    plan --> confirmUc : 거절 (없는 내 메뉴)
+    confirmUc -> confirmUc : 트랜잭션 되돌림
+    confirmUc --> router : 범위 밖
+    <-- router : 400 {없는 내 메뉴}
+  else 판 끝 전
+    plan -> plan : 판 레시피 목록을 통째로 바꿈 (번호·버전·이름 문구 복사, 소스 방식 남김)\n("판 레시피 정해짐") [UFR-PREP-140]
+    plan --> confirmUc : 새 판 레시피 목록
+  end
+  deactivate plan
+  confirmUc -> planRepo : 판 레시피 저장 [UFR-PREP-140]
+  activate planRepo
+  planRepo -> db : 이 판의 판 레시피 줄을 모두 지우고 새 목록으로 넣기 + 판의 소스 방식 바꾸기
+  db --> planRepo : 완료
+  planRepo --> confirmUc : 완료
+  deactivate planRepo
+  confirmUc -> confirmUc : 트랜잭션 확정 (커밋)
+end
+alt 저장소 오류
+  confirmUc --> router : 저장 실패 (되돌림)
+  <-- router : 500 (화면 "레시피를 정하지 못했어요. 다시 눌러 주세요", 같은 목록을 다시 보냄) [UFR-PREP-140]
+else 정해짐
+  confirmUc --> router : 판 레시피 목록
+  <-- router : 200 OK {판 레시피 목록} [UFR-PREP-140]
+end
+deactivate confirmUc
+deactivate router
+
+note over confirmUc, db
+  판에 복사한 이름 문구로 보이므로 recipe-service가 멈추거나 내용이 바뀌어도 이 판의 이름은 그대로 (NFR-A3) [UFR-PREP-140]
+  이미 통에 붙인 메뉴(P09에서 복사)는 판 레시피를 바꿔도 그대로 둠 (통마다 따로 복사, 가정)
+  v1.0에는 이 경로가 없고 통마다 메뉴 붙이기(P09)로 대신함 [UFR-PREP-140]
+end note
+
+@enduml

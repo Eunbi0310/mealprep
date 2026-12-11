@@ -1,0 +1,156 @@
+@startuml 07-판끝돌아보기
+!theme mono
+
+title 07. 판 끝 돌아보기 - 외부 시퀀스 (E07, UFR-PREP-290 ~ 350)
+
+' 근거: docs/plan/design/userstory.md E07, docs/design/logical-architecture.md F4·T1 ~ T10·T15,
+'       docs/plan/think/es/07-판끝돌아보기.puml, docs/plan/design/uiux/uiux.md 10 상태 G·15·16·17
+' 표기: -> 동기 요청, --> 동기 응답, ->> 비동기 요청, -->> 비동기 응답. 서비스 안 처리는 그리지 않음
+' API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리). 판 끝 판정 규칙은 prep-service 한 곳(P4)을 API와 prep-worker가 함께 씀
+
+actor "사용자" as user
+participant "mealprep-web\n(PWA, 기기 저장소)" as web
+participant "API Gateway" as gw
+participant "Amazon Cognito" as cognito
+participant "prep-service" as prep
+participant "스케줄러\n(EventBridge Scheduler)" as sched
+participant "prep-worker" as worker
+participant "설정 값 저장소\n(Parameter Store)" as param
+database "밀프렙 저장소\n(RDS PostgreSQL)" as db
+
+== 1. 판 끝 판정 - 정해진 때 (매일 08:00 KST) ==
+sched ->> worker : 아침 작업 실행 (08:00 KST) [UFR-PREP-290]
+activate worker
+worker -> db : 작업 잠금 잡기·마지막 성공 날짜 읽기 [UFR-PREP-290]
+db --> worker : 마지막 성공 날짜
+worker -> db : 끝날 때가 된 판 찾기\n(모든 통 체크 또는 마지막 먹을 날 다음 날 0시, 한국 시간) [UFR-PREP-290]
+db --> worker : 대상 판 목록
+alt 못 돈 날이 있음
+  worker -> db : 마지막 성공 날짜부터 날마다 몰아 판정 [UFR-PREP-290]
+  db --> worker : 대상 판 목록 (밀린 날 포함)
+end
+worker -> db : "판 마쳐짐" 결과 넣기 (판마다 고유 키 1개, 확정 값·통 기록 없음 표시) [UFR-PREP-290]
+db --> worker : 넣음 / 이미 있음 (두 번 돌아도 결과 1개)
+worker -> db : 작업 기록에 마지막 성공 시각 남기기 [UFR-PREP-290]
+db --> worker : 기록됨
+deactivate worker
+note over sched, worker
+  이틀 연속 못 돌면 운영 경보 (NFR-PREP-065).
+  챌린지 판 완주 판정은 같은 트랜잭션 안 챌린지 칸이 함 (T15, 08 흐름)
+end note
+
+== 2. 판 끝 판정 - 앱을 열 때 (같은 규칙) ==
+user -> web : 앱 열기 [UFR-PREP-290]
+web --> user : 기기에 둔 오늘 판 사본으로 먼저 그림 [UFR-PREP-290]
+web -> gw : GET /api/prep/today\n오늘 화면 조회 (토큰, E05 1장과 같은 호출) [UFR-PREP-290]
+activate gw
+opt 받아 둔 토큰 서명 키가 없음
+  gw -> cognito : 토큰 서명 키 받기 (캐시 우선) [UFR-PREP-290]
+  cognito --> gw : 서명 키
+end
+gw -> prep : 오늘 화면 조회 전달 (사용자 번호) [UFR-PREP-290]
+activate prep
+prep -> db : 진행 중 판·통 상태 읽기 [UFR-PREP-290]
+db --> prep : 판·통 상태
+alt 판 끝 조건을 넘었는데 아직 "판 마쳐짐"이 없음 (작업이 못 돎)
+  prep -> db : "판 마쳐짐" 결과 넣기 (같은 고유 키) [UFR-PREP-290]
+  db --> prep : 넣음 / 이미 있음
+end
+prep --> gw : 200 오늘 화면 값 (판 상태 "판 끝남", 판 끝 요약 {마친 날, 만든 통 수, 빈칸 수}) [UFR-PREP-290]
+deactivate prep
+gw --> web : 200 오늘 화면 값 [UFR-PREP-290]
+deactivate gw
+alt 판이 끝남
+  web --> user : 10 상태 G "이번 판 다 먹었어요" + "판 돌아보기" 단추\n(다음 날 열었으면 "n월 n일에 판이 끝났어요") [UFR-PREP-290]
+else 연결 끊김
+  web --> user : 기기 사본 그대로 보임, 연결되면 다시 조회 [UFR-PREP-290]
+end
+
+== 3. 판 돌아보기 열기 ==
+user -> web : "판 돌아보기" 누름 [UFR-PREP-300]
+web -> gw : GET /api/prep/plans/{planId}/review\n돌아보기 조회 [UFR-PREP-300]
+gw -> prep : 돌아보기 조회 전달 [UFR-PREP-300]
+prep -> db : 빈칸 통·못 먹음·상해서 버림 통 읽기 [UFR-PREP-300]
+db --> prep : 통 목록
+prep --> gw : 200 빈칸 목록, 까닭 물을 통 목록\n(상해서 버림 통은 까닭 "상함이 보임" 미리 정함) [UFR-PREP-310]
+gw --> web : 200 돌아보기 내용 [UFR-PREP-300]
+
+== 4. 빈칸 메우기 (15, 빈칸이 있을 때만) ==
+alt 빈칸이 있음
+  web --> user : 15 "체크 안 된 통이 n개 있어요" (1 / 3) [UFR-PREP-300]
+  user -> web : "모두 먹음" 한 번 또는 통마다 먹음·못 먹음·상해서 버림 [UFR-PREP-300]
+  web -> web : 기기에 저장, 보낼 목록에 넣음 (Idempotency-Key) [UFR-PREP-300]
+  web -> gw : POST /api/prep/plans/{planId}/blank-fills (Idempotency-Key)\n빈칸 메우기 {통 번호별 상태} [UFR-PREP-300]
+  gw -> prep : 빈칸 메우기 전달 [UFR-PREP-300]
+  prep -> db : 상태 이력 넣기 (방법 "판 끝에 메움") + 통 상태 바꾸기, 한 트랜잭션 [UFR-PREP-300]
+  db --> prep : 저장됨 / 이미 받은 키
+  prep --> gw : 200 빈칸 메워짐 [UFR-PREP-300]
+  gw --> web : 200 빈칸 메워짐 [UFR-PREP-300]
+  web -> web : 보낼 목록에서 지움 [UFR-PREP-300]
+else "지금은 넘어갈게요"
+  web --> user : 빈칸은 "안 정함"으로 남김, 16으로 넘어감 [UFR-PREP-300]
+else 빈칸이 없음
+  web --> user : 15를 건너뛰고 16이 "1 / 2"로 시작 [UFR-PREP-300]
+end
+
+== 5. 통별 까닭·양 한 번 묻기 (16) ==
+web --> user : 못 먹은 통이 있으면 까닭 6개, 모두 먹었으면 "양은 어땠나요?" [UFR-PREP-310]
+user -> web : 통마다 까닭 고르기 / "모두 같은 까닭" / 양 답 / 넘어가기 [UFR-PREP-310]
+web -> web : 기기에 저장, 보낼 목록에 넣음 (Idempotency-Key) [UFR-PREP-310]
+web -> gw : POST /api/prep/plans/{planId}/reflection (Idempotency-Key)\n까닭·양 {통별 까닭 또는 건너뜀, 양 답} [UFR-PREP-310]
+gw -> prep : 까닭·양 전달 [UFR-PREP-310]
+prep -> db : 통별 까닭·양 답 저장 ("건너뜀"·"안 물음" 나눠 남김),\n"상함이 보임"이면 상해서 버림으로 바꿈 [UFR-PREP-310]
+db --> prep : 저장됨
+prep -> db : 나만의 기준 정해짐·고쳐짐 저장 (다음 판 통 수 1 ~ 28, 메뉴 짝, 바뀐 까닭,\n모두 건너뜀이면 지난 기준 그대로·규칙 번호 5) [UFR-PREP-340]
+db --> prep : 저장됨
+prep --> gw : 201 까닭·양 기록됨 [UFR-PREP-310]
+gw --> web : 201 까닭·양 기록됨 [UFR-PREP-310]
+
+== 6. 판 결과와 응원 (17) ==
+web -> gw : GET /api/prep/plans/{planId}/result\n판 결과 조회 [UFR-PREP-320]
+gw -> prep : 판 결과 조회 전달 [UFR-PREP-320]
+opt 점심값 메모리 값이 5분 지남
+  prep -> param : 점심값·다음 판 기본 일수 다시 읽기 (캐시 우선) [UFR-PREP-330]
+  param --> prep : 점심값 9,500원, 기본 7일
+end
+prep -> db : 판 결과(확정 값·최신 값)·나만의 기준 읽기 [UFR-PREP-320]
+db --> prep : 판 결과, 나만의 기준
+prep -> db : 판 결과 본 판 번호·시각 남기기 (지표 7) [UFR-PREP-320]
+db --> prep : 기록됨
+prep --> gw : 200 먹은 통 수·만든 통 수·완료율 (통 기록 없음이면 계산 안 함),\n안전한 버림 수, 응원 문구 [UFR-PREP-320]\n사 먹었다면 약 n원 (먹은 통 0이면 없음) [UFR-PREP-330]\n나만의 기준·바뀐 까닭 [UFR-PREP-340], 다음 판 기본 일수 7 [UFR-PREP-400]
+gw --> web : 200 판 결과 [UFR-PREP-320]
+web --> user : 17 "5통 중 4통 먹음 · 80%", 응원 한 줄, 나만의 기준 카드,\n"다음 판은 7일 뒤 (바꾸기)" → 다음 판 정하기는 09 흐름 [UFR-PREP-340]
+
+== 7. 판 결과 고치기 (v1.1, 다음 판 시작 전까지) ==
+user -> web : "판 결과 고치기"에서 통 하나 상태 바꾸기 [UFR-PREP-350]
+web -> gw : PATCH /api/prep/plans/{planId}/result (Idempotency-Key)\n판 결과 고치기 {통 번호, 새 상태} (보낼 목록 아님, 응답을 기다림) [UFR-PREP-350]
+gw -> prep : 판 결과 고치기 전달 [UFR-PREP-350]
+prep -> db : 다음 판 시작 여부 읽기 [UFR-PREP-350]
+db --> prep : 시작 여부
+alt 다음 판을 아직 시작하지 않음
+  prep -> db : 상태 이력 + 최신 값 고치기 (확정 값은 그대로),\n나만의 기준 다시 셈, 챌린지 완주 다시 셈 (T15), 한 트랜잭션 [UFR-PREP-350]
+  db --> prep : 저장됨
+  prep --> gw : 200 판 결과 고쳐짐 (최신 값, 나만의 기준) [UFR-PREP-350]
+  gw --> web : 200 판 결과 고쳐짐 [UFR-PREP-350]
+  web --> user : 고친 판 결과 다시 보임 [UFR-PREP-350]
+else 다음 판이 이미 시작됨
+  prep --> gw : 409 고칠 수 없음 [UFR-PREP-350]
+  gw --> web : 409 [UFR-PREP-350]
+  web --> user : 고치지 않고 안내 [UFR-PREP-350]
+end
+
+== 8. 끊김·실패 (4 ~ 7 공통) ==
+alt 연결 끊김 또는 5xx (빈칸 메우기·까닭·양)
+  web -> web : 보낼 목록에 남김 (빈칸 메우기·까닭·양) [UFR-PREP-300]
+  web ->> gw : 다시 연결되면 토큰 새로 받아(T16) 차례대로 재전송 (E05 6장) [UFR-PREP-310]
+  gw ->> prep : 재전송 전달 (같은 멱등 키는 한 번만 반영) [UFR-PREP-310]
+  prep -->> web : 반영됨 / 이미 반영됨 → 판 결과 다시 조회 [UFR-PREP-320]
+else 연결 끊김 또는 5xx (판 결과 고치기)
+  web --> user : "고치지 못했어요. 다시 눌러 주세요" (같은 멱등 키, 화면은 고치기 전 값) [UFR-PREP-350]
+else 401 토큰 만료
+  web -> cognito : 토큰 새로 받기 (T16) [UFR-PREP-300]
+  cognito --> web : 새 토큰
+  web -> gw : 같은 요청 다시 보냄 (같은 멱등 키) [UFR-PREP-300]
+end
+
+@enduml

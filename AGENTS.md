@@ -422,3 +422,51 @@ status
   구글 공식 설치 코드(head 코드 + body 바로 다음 noscript)로 바꿈. 랜딩·10 화면에서 gtm.js·gtm.dom·gtm.load 확인, 콘솔 오류 0.  
   Tag Assistant "연결되지 않음"은 공개 사이트에 코드가 없어서였음 → 두 사이트 Netlify에 다시 올림. 공개 주소 27쪽 GTM 코드 확인,  
   랜딩에서 컨테이너 로드·gtm.js 이벤트 확인. 공개 버전 컨테이너에서는 GA4 전송 요청이 안 보였음(GTM 게시 여부 확인 필요)
+### design: Done (2026-12-11)
+- 진행 모드: 자동 진행
+- ORG: mealprep, ROOT: mealprep (Phase 0 / Step 1에서 기록)
+- CLOUD: AWS (Phase 0 / Step 2에서 기록)
+- 설계 아키텍처 패턴: prep-service→Clean(prep-worker 같은 코드), recipe-service→Layered (Phase 2 / Step 3-2, 자동 진행으로 아키 결정)
+- 백엔드 언어: Python (2026-12-11 사용자 지시 "python 사용으로". 가이드 기본값 Java·Spring Boot 대신.  
+  ORG·ROOT는 Python 패키지 경로 mealprep.{서비스명}으로 씀)
+- 검사 도구: Docker 꺼짐·C 드라이브 1.5GB → .temp/tools/ (plantuml.jar 1.2026.10 + Java 24, swagger-cli 4.0.4,  
+  Mermaid는 브라우저 검사 페이지 mermaid-check.html, 로컬 서버 127.0.0.1:8799)  
+- 2026-12-11: Phase 1/Step 1 패턴 선정 (아키 pattern-definition.md, 마법사 ai-pattern-evaluation.md). 첫 버전 AI 0개.  
+  MVP 패턴 10개, 서비스 2개(밀프렙 prep + prep-worker, 레시피안내 S3 내용 파일만). FastAPI·PostgreSQL(RDS)·PWA·FCM·  
+  Cognito+카카오. Mermaid 4개 통과. 사용자 팀 확인: D4 실행 기반 ECS Fargate(권장, 월 약 6.5 ~ 8.6만 원 가정) vs EKS,  
+  PWA로 UFR-PREP-220 8 → 13점(스프린트 점수 다시 셈). Step 2 리뷰는 자동 진행이라 건너뜀  
+- 2026-12-11: Phase 1/Step 3 논리 아키텍처 (아키 logical-architecture.md·.mmd, 마법사 logical-architecture-ai.md).  
+  서비스 영문명 확정: mealprep-web(PWA)·prep-service·prep-worker·recipe-service. 서비스 사이 직접 호출 없음.  
+  AI는 세 단계 모두 별도 서비스 없음(고도화 때 기존 서비스 안 모듈, 도입은 조건으로만). 정의서도 함께 고침.  
+  Mermaid 5개 브라우저 검사 통과. 레시피 읽기 로그인 없이 허용은 API 설계에서 확정  
+- 2026-12-11: Phase 2/Step 1 외부 시퀀스 9개(E01 ~ E09, 아키 3조 병렬, E10은 4개월차 이후라 뺌) → 아키 정합성 정리  
+  (어긋남 10건 결정, sequence/api-path-list.md: prep-service 27·recipe-service 6 = 33개). 9개 문법+블록 짝 검사 통과,  
+  UFR 56개 모두 들어감(클로니 확인). 공개 plan-settings 없앰, 레시피 GET만 로그인 없이. 반 묶기 초대 번호는 가정  
+  (사용자 팀 결정 필요). 마법사 AI 참여자 검토는 AI 서비스 0개라 안 함  
+- 2026-12-11: 내부 시퀀스 29개(prep-service 18·prep-worker 6·recipe-service 5, 아키 3조 병렬). 구조: prep-service·  
+  prep-worker Clean, recipe-service Layered. 29개 검사 통과, 경로 33개 모두, UFR 53개(010·030·250은 화면 안에서만  
+  끝나 서버 안 흐름 없음). 저장소 이름 ReminderReservationRepository로 통일. 사용자 팀 확인: 확정 값에 빈칸 메우기 포함,  
+  통 기록 없는 챌린지 판은 완주 아님(가정), R01 재료 값이 접근 로그에 남는 문제(물리 설계)  
+- 2026-12-11: Phase 2/Step 2 API 설계 (아키 2명 병렬). api/prep-service-api.yaml 27개·recipe-service-api.yaml 6개,  
+  swagger-cli validate 둘 다 통과(클로니 다시 실행). camelCase, 오류 {code, message, details, context}, 422 대신 400.  
+  AI API 없음(마법사 안 함). 예시 값 스키마 검사는 안 함. recipeId 형식 두 명세 맞춤은 데이터 설계로 넘김  
+- 2026-12-11: Phase 2/Step 3 클래스 설계 (아키 공통 → prep·recipe 병렬 → 통합 검증). class/ 6개 + package-structure.md.  
+  클래스 430개·파일 123개, Router↔API 27/27·6/6, plan→challenge import 0, 순환 0, 서비스끼리 참조 0. 클래스에 맞춰 내부  
+  시퀀스 25개 고침(챌린지 묶기·완주 판정은 같은 트랜잭션 사건 전달, ChallengeStatusGateway). 클로니가 recipe API 오류 모양을  
+  prep에 맞춤(VALIDATION_ERROR, context null). puml 43개 모두 검사 통과(클로니 다시 실행). 남은 확인: 로컬 docker-compose는  
+  MariaDB인데 설계는 PostgreSQL, 탈퇴가 다른 칸 저장소 직접 부름  
+- 2026-12-11: Phase 2/Step 4 데이터 설계 (아키 2명 병렬). database/ prep-service(표 21개, FK 23, PostgreSQL DDL 93문장)·  
+  recipe-service(DB 없음, 내용 파일 JSON Schema)·cache-db-design(첫 버전 메모리 캐시, Redis는 확장 때 할당표만).  
+  검사: SQL은 pglast(PostgreSQL 실제 파서)로 통과 — 실제 DB 실행은 안 함, ERD 2개 통과, JSON Schema 예시 통과.  
+  통 번호 재사용 막는 last_container_id 칸 추가. 마법사 AI 캐시 검토는 AI 0개라 안 함. 남은 확인 prep-service.md 10장 9건  
+- 2026-12-11: 데이터 남은 확인 3건 정리 (아키). 아침 작업에 멱등 키 30일 정리 단계 추가, 만든통기록 문구, 예약 상태는 SENT로 통일  
+- 2026-12-11: Phase 3/Step 2 AI 서비스 설계 먼저 (마법사, HighLevel 9장 입력). ai-service-design.md 18장, 첫 버전 AI 0개·  
+  조건부 설계, P3 후보 4개(C4 통 수 예측 → C3 메뉴 이름 잇기 → C5 맛 바꾸기 초안 → C1 재료 추천), 붙일 자리 클래스 이름으로.  
+  직접 API로 시작, Bedrock은 구현체 교체. Mermaid 4개 브라우저 검사 통과. 아키 확인 4건(18.2장)  
+- 2026-12-11: Phase 3/Step 1 HighLevel 아키텍처 (아키 작성 → 데브-백·데브-프론트·파이프·가디언·마법사 병렬 리뷰 70개(높음 18) →  
+  아키 반영 65·일부 5·미반영 0, design/review/). high-level-architecture.md v1.1, ADR 22개. 판 끝 확정 마감 = 판 끝 뒤 첫 08:00(ADR-020),  
+  멱등 ON CONFLICT(ADR-018), 서비스 워커 1개, CDK 권장, Alembic 배포 앞 일회 작업. 클래스·내부 시퀀스 12개·데이터·API 설명도 맞춤.  
+  비용 다시 셈 1,000명 약 10.6 ~ 13.4만 원(가정, Cognito OIDC 50 MAU 넘으면 1인 0.015달러 공식 확인). PoC 5개는 14.1장  
+- 2026-12-11: Phase 4 완료 보고. 클로니 최종 검사: puml 45개·SQL 94문장(pglast)·클래스 통합·패키지 배치·swagger 2개·Mermaid 모두 통과,  
+  design md 120자 넘는 줄 0. 실제 DB·AWS·브라우저 실행 확인은 안 함. 중간 보고 수신 84회. Advisor 도구 없음  
+- 마지막 완료 Phase/Step: Phase 4 (2026-12-11, design: Done. 다음은 /npd:develop)

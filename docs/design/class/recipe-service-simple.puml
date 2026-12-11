@@ -1,0 +1,245 @@
+@startuml recipe-service-simple
+!theme mono
+
+title recipe-service (mealprep.recipe) - 요약 클래스 다이어그램 (Layered)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 3-3 2단계
+' 상세(프로퍼티·메서드)는 docs/design/class/recipe-service.puml
+' 구조: controller → service → domain·repository, repository → domain. 약속(ABC)은 ContentRepository 하나
+
+package "mealprep.common (공통)" {
+  class CamelModel <<pydantic>>
+  class BadRequestError <<exception>>
+  class NotFoundError <<exception>>
+  class ServiceUnavailableError <<exception>>
+  abstract class Clock <<ABC>>
+  class BaseServiceSettings <<pydantic-settings>>
+  abstract class HealthCheck <<ABC>>
+  class ErrorPolicy <<dataclass>>
+  class AppFactory
+}
+
+package "mealprep.recipe" {
+  package "controller" {
+    class RecipeRouter
+    class QueryValidationError <<exception>>
+    package "dto" {
+      class RecipeListResponse <<pydantic>>
+      class RecipeSummaryResponse <<pydantic>>
+      class RecipeDetailResponse <<pydantic>>
+      class RecipeStorageResponse <<pydantic>>
+      class SauceGuideResponse <<pydantic>>
+      class SauceItemResponse <<pydantic>>
+      class CommonStorageGuideResponse <<pydantic>>
+      class CommonStorageLineResponse <<pydantic>>
+      class StorageGuidesResponse <<pydantic>>
+      class StorageGuideItemResponse <<pydantic>>
+      class FlavorGuideResponse <<pydantic>>
+      class SameIngredientMealResponse <<pydantic>>
+      class FrozenGuideResponse <<pydantic>>
+      class FlavorSauceResponse <<pydantic>>
+      class VerifiedTextResponse <<pydantic>>
+      class SourceInfoResponse <<pydantic>>
+    }
+  }
+
+  package "service" {
+    class RecipeService
+    class SauceGuideService
+    class StorageGuideService
+    class FlavorGuideService
+    package "results" {
+      class RecipeListResult <<dataclass>>
+      class RecipeListItem <<dataclass>>
+      class RecipeDetailResult <<dataclass>>
+      class SauceGuideResult <<dataclass>>
+      class SauceDisplay <<dataclass>>
+      class CommonStorageGuideResult <<dataclass>>
+      class CommonLineDisplay <<dataclass>>
+      class StorageGuidesResult <<dataclass>>
+      class StorageGuideItemResult <<dataclass>>
+      class FlavorGuideResult <<dataclass>>
+    }
+  }
+
+  package "domain" {
+    package "content" {
+      class ContentModel <<pydantic>>
+      class ContentFile <<pydantic>>
+      class ContentVersion <<pydantic>>
+      class Recipe <<pydantic>>
+      class RecipeStorage <<pydantic>>
+      class GuideText <<pydantic>>
+      class SourceInfo <<pydantic>>
+      class CommonStorageLine <<pydantic>>
+      class SauceMethodGuide <<pydantic>>
+      class Sauce <<pydantic>>
+      class FlavorGuideEntry <<pydantic>>
+      class SameIngredientMeal <<pydantic>>
+    }
+    package "rule" {
+      class StorageTextRule
+    }
+    package "model" {
+      enum VerificationStatus
+      enum SauceMethod
+      enum FlavorScope
+      class VerifiedText <<dataclass>>
+      class FrozenDisplay <<dataclass>>
+      class RecipeRef <<dataclass>>
+    }
+    package "errors" {
+      class RecipeNotFoundError <<exception>>
+      class ContentUnavailableError <<exception>>
+    }
+  }
+
+  package "repository" {
+    abstract class ContentRepository <<ABC>>
+    class S3ContentRepository
+    class ContentCache
+    class ContentSnapshot <<dataclass>>
+    class ContentHealthCheck
+  }
+
+  class RecipeSettings <<pydantic-settings>>
+  class main <<module>>
+}
+
+' ---------------------------------------------------------------- 관계
+RecipeSettings --|> BaseServiceSettings
+QueryValidationError --|> BadRequestError
+RecipeNotFoundError --|> NotFoundError
+ContentUnavailableError --|> ServiceUnavailableError
+ContentHealthCheck --|> HealthCheck
+RecipeListResponse --|> CamelModel
+RecipeDetailResponse --|> CamelModel
+SauceGuideResponse --|> CamelModel
+CommonStorageGuideResponse --|> CamelModel
+StorageGuidesResponse --|> CamelModel
+FlavorGuideResponse --|> CamelModel
+
+RecipeRouter --> RecipeService
+RecipeRouter --> SauceGuideService
+RecipeRouter --> StorageGuideService
+RecipeRouter --> FlavorGuideService
+RecipeRouter ..> QueryValidationError
+RecipeRouter ..> RecipeRef
+RecipeRouter ..> RecipeListResponse
+RecipeRouter ..> RecipeDetailResponse
+RecipeRouter ..> SauceGuideResponse
+RecipeRouter ..> CommonStorageGuideResponse
+RecipeRouter ..> StorageGuidesResponse
+RecipeRouter ..> FlavorGuideResponse
+
+RecipeListResponse *-- RecipeSummaryResponse
+RecipeDetailResponse *-- RecipeStorageResponse
+RecipeStorageResponse *-- VerifiedTextResponse
+SauceGuideResponse *-- SauceItemResponse
+SauceItemResponse *-- VerifiedTextResponse
+CommonStorageGuideResponse *-- CommonStorageLineResponse
+CommonStorageLineResponse *-- VerifiedTextResponse
+StorageGuidesResponse *-- CommonStorageLineResponse
+StorageGuidesResponse *-- StorageGuideItemResponse
+StorageGuideItemResponse *-- VerifiedTextResponse
+FlavorGuideResponse *-- SameIngredientMealResponse
+FlavorGuideResponse *-- FrozenGuideResponse
+FlavorGuideResponse *-- FlavorSauceResponse
+FrozenGuideResponse *-- VerifiedTextResponse
+VerifiedTextResponse *-- SourceInfoResponse
+
+RecipeListResponse ..> RecipeListResult
+RecipeDetailResponse ..> RecipeDetailResult
+SauceGuideResponse ..> SauceGuideResult
+CommonStorageGuideResponse ..> CommonStorageGuideResult
+StorageGuidesResponse ..> StorageGuidesResult
+FlavorGuideResponse ..> FlavorGuideResult
+
+RecipeService --> ContentRepository
+RecipeService --> StorageTextRule
+SauceGuideService --> ContentRepository
+SauceGuideService --> StorageTextRule
+StorageGuideService --> ContentRepository
+StorageGuideService --> StorageTextRule
+FlavorGuideService --> ContentRepository
+FlavorGuideService --> StorageTextRule
+RecipeService ..> RecipeListResult
+RecipeService ..> RecipeDetailResult
+RecipeService ..> RecipeNotFoundError
+SauceGuideService ..> SauceGuideResult
+StorageGuideService ..> CommonStorageGuideResult
+StorageGuideService ..> StorageGuidesResult
+FlavorGuideService ..> FlavorGuideResult
+FlavorGuideService ..> FlavorScope
+
+RecipeListResult *-- RecipeListItem
+RecipeListItem o-- Recipe
+RecipeDetailResult o-- Recipe
+SauceGuideResult *-- SauceDisplay
+SauceDisplay o-- Sauce
+CommonStorageGuideResult *-- CommonLineDisplay
+StorageGuidesResult *-- CommonLineDisplay
+StorageGuidesResult *-- StorageGuideItemResult
+FlavorGuideResult o-- SameIngredientMeal
+FlavorGuideResult *-- FrozenDisplay
+FlavorGuideResult o-- Sauce
+
+ContentFile --|> ContentModel
+Recipe --|> ContentModel
+GuideText --|> ContentModel
+SourceInfo --|> ContentModel
+ContentFile *-- ContentVersion
+ContentFile *-- Recipe
+ContentFile *-- CommonStorageLine
+ContentFile *-- SauceMethodGuide
+ContentFile *-- Sauce
+ContentFile *-- GuideText : safety_first_line
+ContentFile *-- FlavorGuideEntry : general_flavor
+Recipe *-- RecipeStorage
+Recipe *-- FlavorGuideEntry : flavor
+RecipeStorage *-- GuideText
+GuideText *-- SourceInfo
+CommonStorageLine *-- GuideText
+Sauce *-- GuideText
+SauceMethodGuide --> SauceMethod
+FlavorGuideEntry *-- SameIngredientMeal
+FlavorGuideEntry *-- GuideText
+
+StorageTextRule ..> GuideText
+StorageTextRule ..> VerifiedText
+StorageTextRule ..> FrozenDisplay
+VerifiedText --> VerificationStatus
+VerifiedText o-- SourceInfo
+FrozenDisplay *-- VerifiedText
+
+S3ContentRepository --|> ContentRepository
+S3ContentRepository *-- ContentCache
+S3ContentRepository --> Clock
+S3ContentRepository ..> ContentUnavailableError
+ContentCache *-- ContentSnapshot
+ContentSnapshot o-- ContentFile
+ContentRepository ..> ContentFile
+ContentHealthCheck --> ContentRepository
+
+main ..> RecipeSettings
+main ..> AppFactory
+main ..> ErrorPolicy
+main ..> S3ContentRepository
+main ..> RecipeRouter
+main ..> ContentHealthCheck
+
+note top of RecipeRouter
+  <b>RecipeRouter 메서드 ↔ API 매핑표</b> (recipe-service-api.yaml, x-controller RecipeRouter)
+  get_sauce_guide: GET /api/recipes/sauce-guides 소스 변주 안내 조회 (R03)
+  get_common_storage_guide: GET /api/recipes/storage-guides/common 공통 보관 안내 3줄 조회 (R04)
+  get_storage_guides_by_refs: GET /api/recipes/storage-guides 담은 통 메뉴의 보관 방법 다시 보기 (R05)
+  get_flavor_guide: GET /api/recipes/flavor-guides 맛 바꾸기 세 칸 안내 조회 (R06)
+  list_recipes: GET /api/recipes 레시피 목록 조회와 재료 단추 거르기 (R01)
+  get_recipe: GET /api/recipes/{recipeId} 레시피 상세와 보관 방법 조회 (R02)
+  --
+  등록 순서는 위 표 순서 (R11: 고정 글자 경로를 /{recipeId}보다 먼저)
+  operationId ↔ 메서드: getSauceGuide·getCommonStorageGuide·getStorageGuidesByRefs·
+  getFlavorGuide·listRecipes·getRecipe (camelCase → snake_case)
+end note
+
+@enduml

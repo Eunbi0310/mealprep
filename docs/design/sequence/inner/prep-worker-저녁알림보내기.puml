@@ -1,0 +1,122 @@
+@startuml prep-worker-저녁알림보내기
+!theme mono
+
+title prep-worker - 저녁 알림 보내기 (30분 간격 작업, v1.1)
+
+' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 1 내부 시퀀스 (3조)
+' 근거: userstory.md UFR-PREP-260·420, NFR-PREP-050·065 (PRD NFR-N1 ~ N7, NFR-A4)
+'       logical-architecture.md T9·T10·T11·T12 / 외부 시퀀스 05 7장
+' 보내기 부분(기록 먼저 → FCM → 결과 남기기)은 아침 알림과 같은 SendNotificationsUseCase 안 같은 함수를 씀
+'   (prep-worker-아침알림보내기 2장과 같음, 여기서는 줄여 그림)
+' 저녁 알림 켬·시각 저장(P14 PUT .../evening-reminder)은 prep-service 몫
+' 저장소 처리는 한글로 적음 (SQL 없음)
+
+participant "스케줄러\n(EventBridge Scheduler)(E)" as sched
+participant "JobRunner" as runner
+participant "JobRecordRepository" as jobRepo
+participant "SendNotificationsUseCase" as notifyUc
+participant "NotificationPolicy\n(알림 규칙, prep-service와 공용)" as policy
+participant "ReminderReservationRepository" as schRepo
+participant "NotificationRecordRepository" as logRepo
+participant "FcmGateway" as fcmGw
+database "RDS PostgreSQL(E)" as db
+participant "FCM(E)" as fcm
+
+== 1. 작업 시작과 잠금 [NFR-PREP-065] ==
+sched ->> runner : 저녁 알림 작업 시작 {예정 시각} (30분 간격, T9) [UFR-PREP-260]
+activate runner
+runner -> runner : 이번 칸 = 지금 시각이 든 30분 칸 (한국 시간, 예: 20:00 ~ 20:29) [UFR-PREP-260]
+runner -> jobRepo : 작업 잠금 잡기 ("저녁 알림") [NFR-PREP-065]
+activate jobRepo
+jobRepo -> db : 작업 기록 표에서 "저녁 알림" 줄을 잠그고 읽기
+db --> jobRepo : 잠금 결과
+deactivate jobRepo
+alt 잠금 못 잡음 (겹친 실행)
+  jobRepo --> runner : 잠금 못 잡음
+  runner -->> sched : 종료 (할 일 0건)
+else 잠금 잡음
+  jobRepo --> runner : 잠금 잡음
+  runner -> notifyUc : 저녁 알림 보내기 (오늘 날짜, 이번 칸) [UFR-PREP-260]
+  activate notifyUc
+
+  == 2. 보낼 사람 고르기 (이번 칸만) [UFR-PREP-260] ==
+  notifyUc -> schRepo : 이번 칸에 저녁 알림을 켠 사람 읽기 [UFR-PREP-260]
+  activate schRepo
+  schRepo -> db : 진행 중 판의 저녁 알림 설정 가운데 알림 시각이 이번 칸 안인 것 읽기\n(동의·알림 켬·기기 토큰·오늘 체크 수·오늘 알림 기록 유무 함께) [UFR-PREP-260]
+  db --> schRepo : 후보 목록
+  deactivate schRepo
+  schRepo --> notifyUc : 후보 목록
+  notifyUc -> policy : 저녁 알림 고르기 (후보 목록, 오늘) [UFR-PREP-260]
+  activate policy
+  policy -> policy : 빼기: 오늘 통을 하나라도 체크함 / 오늘 다른 알림이 이미 감 /\n판이 끝남 / 알림 끔·동의 없음·탈퇴 [UFR-PREP-260]
+  policy -> policy : 문구 "오늘 통 체크할까요?" (권함만, 후원·광고 0건), 열 화면 10 오늘
+  policy --> notifyUc : 보낼 목록
+  deactivate policy
+  note right of policy
+    지난 칸은 보지 않음: 작업이 못 돈 시각을 몰아 처리할 때
+    지난 저녁 알림은 보내지 않음 (NFR-N6, NFR-PREP-065)
+  end note
+
+  == 3. 기록 먼저 → 보내기 → 결과 남기기 [UFR-PREP-420] ==
+  loop 보낼 사람마다
+    notifyUc -> logRepo : 알림 기록 먼저 넣기 {사용자, 날짜, 종류 "저녁", 상태 "보내는 중"} [UFR-PREP-260]
+    activate logRepo
+    logRepo -> db : 알림 기록 넣고 바로 확정 (고유 키: 사용자 + 날짜, 하루 1회)
+    db --> logRepo : 넣음 / 이미 있음
+    deactivate logRepo
+    alt 이미 있음 (아침 알림이 이미 감 또는 겹친 실행)
+      logRepo --> notifyUc : 이미 있음
+      notifyUc -> notifyUc : 건너뜀 (추가 알림 0건) [UFR-PREP-260]
+    else 넣음
+      logRepo --> notifyUc : 넣음
+      notifyUc -> fcmGw : 알림 보내기 {기기 토큰, "오늘 통 체크할까요?", 10 오늘} [UFR-PREP-260]
+      activate fcmGw
+      fcmGw -> fcm : 푸시 보내기 요청 (T11)
+      alt 보냄 성공
+        fcm --> fcmGw : 받음
+        fcmGw --> notifyUc : 보냄
+      else 분명한 실패
+        fcm --> fcmGw : 실패 응답
+        loop 다시 보내기 최대 3번 (Retry)
+          fcmGw -> fcm : 다시 요청
+          fcm --> fcmGw : 결과
+        end
+        fcmGw --> notifyUc : 보냄 또는 "끝내 실패"
+      else 받을 수 없는 기기
+        fcm --> fcmGw : 등록되지 않은 기기 응답
+        fcmGw --> notifyUc : "받을 수 없는 기기"
+      else 응답 없음 (시간 초과)
+        fcm --> fcmGw : 시간 초과
+        fcmGw --> notifyUc : "응답 없음" (다시 보내지 않음, 중복 0 > 놓침 0)
+      end
+      deactivate fcmGw
+      notifyUc -> logRepo : 결과 남기기 [UFR-PREP-260]
+      activate logRepo
+      alt 보냄
+        logRepo -> db : 알림 기록 상태를 "보냄"으로 고치기
+      else 그 밖
+        logRepo -> db : 알림 기록 상태를 "앱 안내"로 고치기 → 다음 접속 때 P01 "앱 안내" [UFR-PREP-260]
+      end
+      db --> logRepo : 완료
+      deactivate logRepo
+    end
+  end
+  notifyUc --> runner : 결과 {보냄 n건, 앱 안내 n건, 건너뜀 n건}
+  deactivate notifyUc
+
+  == 4. 작업 기록과 잠금 풀기 [NFR-PREP-065] ==
+  runner -> jobRepo : 마지막 성공 시각·건수 남기고 잠금 풀기
+  activate jobRepo
+  jobRepo -> db : 작업 기록 줄 고치기 + 잠금 풀기
+  db --> jobRepo : 완료
+  deactivate jobRepo
+  runner -->> sched : 종료
+end
+deactivate runner
+
+note over sched, fcm
+  사용자가 고를 수 있는 시각 범위는 알림 광고성 여부 법률 검토 결과와 함께 정함 (NFR-PREP-050, 사용자 팀 결정 필요)
+  알림을 누르면 10 오늘 화면이 열림 (05 7장). 체크 경로는 이 작업과 상관없이 동작 (P1)
+end note
+
+@enduml
