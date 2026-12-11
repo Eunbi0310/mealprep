@@ -292,7 +292,7 @@ status
 
 ## 환경변수
 - AI_RUNTIME: Claude Code
-- NPD_PLUGIN_DIR: C:/Users/user/.claude/plugins/cache/npd/npd/1.2.0
+- NPD_PLUGIN_DIR: C:/Users/user/plugins/npd
 - PROJECT_DIR: C:/Users/user/workspace/mealprep
 
 ## 산출물 작성 지침 추가  
