@@ -282,8 +282,9 @@
    - 지금 처리: `HealthRouter`로 설계. 권장: API 설계서에 운영 경로로 더함  
 4. 진입점이 sub·그룹을 서비스로 넘기는 방법과 진입점 우회 막기 SC13 (물리 아키텍처)  
    - 지금 처리: 머리글 이름을 설정 값(`auth_sub_header`·`auth_groups_header`)으로 둠  
-5. 운영자 열람 API(NFR-PREP-035)가 API 설계에 없음 (API 설계 담당 아키)  
-   - 지금 처리: `AuthenticatedUser.groups`만 준비. 열람 기록 클래스는 API가 생길 때 prep에 둠  
+5. (닫음, 2026-12-12) 운영자 열람 API(NFR-PREP-035)가 API 설계에 없음  
+   - 사용자 팀 확정: 열람 API 대신 기록 남는 열람 계정 + DB 감사 로그 (HighLevel 11.2.2). 클래스 더할 것 없음  
+   - 지금 처리: `AuthenticatedUser.groups`만 준비 (그대로)  
 6. 규칙 숫자 모델의 칸과 Parameter Store 키 이름 (서비스별 클래스 설계)  
    - 지금 처리: `ConfigProvider<T>`의 T로 받음. prep `RuleConfig` 등은 서비스별 설계에서 정함
 

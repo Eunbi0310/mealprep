@@ -7,6 +7,7 @@ title E01 처음 시작하기 - 외부 시퀀스 다이어그램 (둘러보기 �
 ' 근거: userstory.md E01 (UFR-PREP-010 ~ 040), logical-architecture.md F1·F7, 통신 표 T1 ~ T9
 ' 표기: -> / --> 동기 요청·응답, ->> / -->> 비동기(정해진 때 작업). 서비스 내부 처리는 그리지 않음
 ' API 경로는 sequence/api-path-list.md 기준 (2026-12-11 정합성 정리)
+' 2026-12-12 사용자 팀 결정: 로그인 방법 카카오 + 구글 (HighLevel ADR-023). 두 방법 가입은 별도 회원 (가정)
 
 actor "사용자" as user
 participant "mealprep-web\n(PWA·기기 저장소)" as web
@@ -15,7 +16,7 @@ participant "prep-service" as prep
 participant "prep-worker" as worker
 participant "스케줄러\n(EventBridge Scheduler)" as sched
 participant "Amazon Cognito" as cognito
-participant "카카오 로그인(E)" as kakao
+participant "소셜 로그인(E)\n카카오(OIDC 연합) · 구글(기본 소셜)" as social
 database "밀프렙 저장소\n(RDS PostgreSQL)" as db
 
 == 1. 가입 없이 첫 판 둘러보기 [UFR-PREP-010] ==
@@ -44,14 +45,14 @@ alt 만 14세 미만이에요
   user -> web : "만 14세 미만이에요" 누르기 [UFR-PREP-020]
   web --> user : "만 14세 미만은 가입하고 이용할 수 없어요" (둘러본 값 그대로) [UFR-PREP-020]
 else 만 14세 이상 확인
-  user -> web : 만 14세 이상 확인 후 "[카카오]로 계속하기" [UFR-PREP-020]
-  web -> cognito : 로그인 화면으로 이동 (authorize, 카카오, 범위 openid만, T5) [UFR-PREP-020]
-  cognito -> kakao : 소셜 계정 확인 요청 (OIDC) [UFR-PREP-020]
-  kakao --> user : 카카오 로그인·동의 화면 [UFR-PREP-020]
-  user -> kakao : 카카오 계정으로 로그인 [UFR-PREP-020]
+  user -> web : 만 14세 이상 확인 후 "[카카오]로 계속하기" 또는 "[구글]로 계속하기" 중 하나 [UFR-PREP-020]
+  web -> cognito : 로그인 화면으로 이동 (authorize, 고른 곳 identity_provider, 범위 openid만, T5) [UFR-PREP-020]
+  cognito -> social : 소셜 계정 확인 요청 (카카오는 OIDC, 구글은 기본 소셜) [UFR-PREP-020]
+  social --> user : 고른 곳의 로그인·동의 화면 [UFR-PREP-020]
+  user -> social : 고른 곳의 계정으로 로그인 [UFR-PREP-020]
 
-  alt 소셜 계정 확인 실패·취소·카카오 멈춤
-    kakao --> cognito : 확인 실패·취소 [UFR-PREP-030]
+  alt 소셜 계정 확인 실패·취소·고른 곳 멈춤
+    social --> cognito : 확인 실패·취소 [UFR-PREP-030]
     cognito --> web : 오류와 함께 앱으로 돌아옴 [UFR-PREP-030]
     web -> web : 둘러본 값은 기기 저장소에 그대로 둠 [UFR-PREP-030]
     web --> user : "로그인이 되지 않았어요. 고른 내용은 그대로 있어요"\n(v1.0 다시 누르기 안내, v1.1 "다시 로그인" 버튼) [UFR-PREP-030]
@@ -60,10 +61,11 @@ else 만 14세 이상 확인
       note right of web : 성공하면 먹을 날·통 수를 다시 넣지 않고\n아래 "확인됨" 줄로 이어짐 [UFR-PREP-030]
     end
   else 확인됨
-    kakao --> cognito : 인가 결과 (계정 고유 번호) [UFR-PREP-020]
+    social --> cognito : 인가 결과 (계정 고유 번호) [UFR-PREP-020]
     cognito --> web : 인가 코드와 함께 앱으로 돌아옴 [UFR-PREP-020]
     web -> cognito : 토큰 받기 (인가 코드 교환) [UFR-PREP-020]
     cognito --> web : ID·접근·새로 받기 토큰 (고유 번호 sub만 담김) [UFR-PREP-020]
+    note right of cognito : 로그인 방법마다 Cognito 사용자·sub가 따로 생김.\n같은 사람이 카카오·구글로 각각 가입하면 별도 회원\n(계정 합치기 없음, 가정) [UFR-PREP-020]
     web -> web : 토큰을 기기 저장소에 둠 [UFR-PREP-020]
 
     web -> gw : POST /api/prep/plans (토큰, Idempotency-Key)\n{먹을 날 목록, 확정 통 수, 안내 통 수, 안내 규칙 번호,\n동의 {만 14세 확인, 처리방침 판 번호} (첫 가입 때만)} [UFR-PREP-020]
@@ -94,7 +96,7 @@ note over web, prep
   이미 가입한 사람이 "판 시작"을 누르면 가입 안내 없이
   같은 POST /api/prep/plans 를 동의 값 없이 보냄 (E02 5장, 본문 같음) [UFR-PREP-020]
   설정 화면의 처리방침도 같은 화면 파일 내용을 엶 [UFR-PREP-020]
-  카카오·Cognito가 멈춰도 이미 가입한 사람의 체크 경로에는 영향 없음 (NFR-A1) [UFR-PREP-030]
+  카카오·구글·Cognito가 멈춰도 이미 가입한 사람의 체크 경로에는 영향 없음 (NFR-A1) [UFR-PREP-030]
 end note
 
 == 3. 앱 안 탈퇴 [UFR-PREP-040] ==
@@ -109,7 +111,7 @@ alt 저장소 지우기 실패
   web --> user : "탈퇴가 끝나지 않았어요. 다시 눌러 주세요" [UFR-PREP-040]
 else 지우기 완료
   db --> prep : 완료 [UFR-PREP-040]
-  prep -> cognito : 계정 지우기 (T8) [UFR-PREP-040]
+  prep -> cognito : 계정 지우기 (T8, sub로 Cognito 사용자 이름을 찾은 뒤 지움) [UFR-PREP-040]
   alt 계정 지우기 성공
     cognito --> prep : 지움 [UFR-PREP-040]
     prep -> db : "뒷정리 대기" 표시 지우기 [UFR-PREP-040]
@@ -142,8 +144,8 @@ loop 대기 sub마다
   end
 end
 
-note over cognito, kakao
-  카카오 쪽 연결 끊기 방법(Cognito 경유 여부)은 D6 시험(PoC)에서 확인 [UFR-PREP-040]
+note over cognito, social
+  카카오·구글 쪽 연결 끊기 방법(Cognito 경유 여부)은 D6 시험(PoC)에서 확인 [UFR-PREP-040]
   저장소 복사본은 14일 보관 뒤 저절로 사라짐 (NFR-S4)
 end note
 

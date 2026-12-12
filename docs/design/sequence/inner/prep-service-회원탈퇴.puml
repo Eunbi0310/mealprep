@@ -121,7 +121,7 @@ end
 == 3. Cognito 계정 지우기 (트랜잭션 밖, T8) ==
 uc -> cognitoGw : 계정 지우기 (sub) [UFR-PREP-040]
 activate cognitoGw
-cognitoGw -> cognito : 관리자 권한으로 사용자 지우기 (시간 제한 가정 3초)
+cognitoGw -> cognito : 관리자 권한으로 sub의 Cognito 사용자 이름 찾기(ListUsers) 뒤 사용자 지우기(AdminDeleteUser)\n(시간 제한 가정 3초. 찾기 0건이면 사용자 없음과 같게 봄)
 alt 지움 또는 이미 없는 계정
   cognito --> cognitoGw : 완료 / 사용자 없음
   cognitoGw --> uc : 지움
@@ -149,7 +149,8 @@ deactivate uc
 deactivate router
 
 note over uc, cognito
-  카카오 쪽 연결 끊기 방법(Cognito 경유 여부)은 D6 시험(PoC)에서 확인 (논리 아키텍처 남은 확인 2)
+  카카오·구글 쪽 연결 끊기 방법(Cognito 경유 여부)은 D6 시험(PoC)에서 확인 (논리 아키텍처 남은 확인 2)
+  바깥 로그인 사용자는 AdminDeleteUser에 sub가 아닌 사용자 이름이 필요해 먼저 찾음 (HighLevel 11.2.1, 2026-12-12)
   저장소 복사본은 14일 보관 뒤 저절로 사라짐 (NFR-S4). 같은 소셜 계정으로 다시 오면 새 회원으로 시작
 end note
 

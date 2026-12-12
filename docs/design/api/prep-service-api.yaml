@@ -1504,9 +1504,9 @@ paths:
   /api/prep/challenge-invites/{inviteCode}:
     get:
       tags: [Challenge]
-      summary: 초대 번호로 반 챌린지 안내 찾기 (가정, v1.1)
+      summary: 초대 번호로 반 챌린지 안내 찾기 (v1.1)
       description: |
-        P24. 초대 번호 방식은 가정 (반 묶는 방법·챌린지 여는 사람은 사용자 팀 결정 필요, 결정 9).
+        P24. 초대 번호 방식은 확정 (2026-12-12 사용자 팀 결정, 결정 9). 챌린지 여는 사람은 아직 정하지 않음.
         챌린지가 없거나 기간이 끝났으면 404. 반 진행 숫자는 참여자 5명 이상일 때만 (5명 미만이면 null, NFR-S5).
       operationId: findChallengeByInvite
       x-path-id: P24
@@ -1725,7 +1725,7 @@ components:
       name: inviteCode
       in: path
       required: true
-      description: 반 초대 번호. 영문 대문자·숫자 6 ~ 10자 (가정, 결정 9 사용자 팀 결정 전)
+      description: 반 초대 번호. 영문 대문자·숫자 6 ~ 10자 (초대 번호 방식은 2026-12-12 확정, 글자 수는 가정)
       schema:
         type: string
         pattern: '^[A-Z0-9]{6,10}$'

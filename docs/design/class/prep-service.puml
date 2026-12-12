@@ -409,7 +409,8 @@ package "mealprep.prep.member" as member {
       + delete_user(sub: str): CognitoDeleteResult
     }
     note bottom of Boto3CognitoGateway
-      AdminDeleteUser. UserNotFound → ALREADY_GONE (멱등)
+      ListUsers(Filter sub = "...")로 Cognito 사용자 이름을 찾은 뒤 AdminDeleteUser(사용자 이름).
+      바깥 로그인(카카오·구글) 사용자는 sub로 못 지움 (AWS API 문서). 찾기 0건·UserNotFound → ALREADY_GONE (멱등)
     end note
 
     class MemberRow {
@@ -2555,7 +2556,7 @@ package "mealprep.prep.challenge" as challenge {
     }
     note bottom of JudgeChallengeCompletionUseCase
       API(판 끝 판정·빈칸 메우기·결과 고치기)와 prep-worker(판 끝 판정)가 함께 씀 (v1.1)
-      빈칸 0개 = 완주 (상해서 버림도 완주, 보상 없음). 통 기록 없음 판은 완주 아님 (가정)
+      빈칸 0개 = 완주 (상해서 버림도 완주, 보상 없음). 통 기록 없음 판은 완주 아님 (2026-12-12 사용자 팀 확정)
     end note
 
     class EndChallengePeriodUseCase {

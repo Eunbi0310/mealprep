@@ -65,7 +65,7 @@
 | 가용성 | 바깥 실패에도 저장 0건 실패(A1), 끊김 재전송 중복 0(A2), RCP 멈춰도 체크(A3) | NFR-PREP-010, NFR-RCP-020 | 바깥 호출을 저장 경로에서 뺌 |
 | 가용성 | 알림 3번 재시도 후 앱 안내(A4), 하루 1번 복사 14일(A5), 월 99%(A6) | NFR-PREP-020·050 | 재시도, 관리형 백업, 상태 감시 |
 | 보안 | 건강 정보 0(S1), 소셜 최소 수집(S2), 탈퇴 삭제(S4), 본인 판만(S11) | NFR-PREP-030·035 | 진입점에서 토큰 검증, 행 소유 확인 |
-| 보안 | 암호화 연결만(S12), 운영자 열람 기록(S13), 만 14세(S14) | NFR-PREP-030·035 | TLS 종료를 진입점에, 열람 API 기록 |
+| 보안 | 암호화 연결만(S12), 운영자 열람 기록(S13), 만 14세(S14) | NFR-PREP-030·035 | TLS 종료를 진입점에, 운영자 열람은 DB 감사 로그 (2026-12-12 확정) |
 | 확장성 | 50 ~ 100명 → 1,000명 같은 틀(E1), 3,000명 때 재검토(E2) | NFR-PREP-040 | 수평 확장 가능하되 지금은 최소 |
 | 운영비 | 월 15만 원 이내(E3) | NFR-PREP-040 | 관리형·종량제 위주, 상시 비용 최소 |
 | 내용 관리 | 내용 담당이 개발 없이 고침, 출처 빠지면 반영 안 됨(E4) | NFR-RCP-010 | 코드 밖 내용 저장소 + 자동 검사 |
@@ -108,7 +108,7 @@
 | C9 | 운영 1명·운영비 월 15만 원으로 99% 가동 | NFR-PREP-040, A6, E3 | PRD 8.2·8.4 |
 | C10 | 운영 감시: 멈춤 감지, 작업 이틀 못 돎 감지, 복사·되살리기 | NFR-PREP-020·065, A5·A6 | PRD 8.2 |
 | C11 | 설정 값(점심값 9,500원, 기본 7일, 저녁 8시, 규칙 숫자)을 재배포 없이 고침 | PREP-070·330·400, PRD 8.6 | PRD 8.6 |
-| C12 | 앞으로의 확장: 챌린지 분리, 후원·택배 연동, 사진(결정 대기), 3,000명 신호 | NFR-E2·E5, ES 4-5 | 비즈니스모델 |
+| C12 | 앞으로의 확장: 챌린지 분리, 후원·택배 연동, 사진(첫 버전 기기 안에만 확정, 2026-12-12), 3,000명 신호 | NFR-E2·E5, ES 4-5 | 비즈니스모델 |
 
 - AI 관련 도전과제: 없음. 마법사 평가(`ai-pattern-evaluation.md` 0장·4장)대로 유저스토리 68개 모두 규칙으로  
   처리. AI 관련 패턴은 Phase 3 후보로만 둠 (마법사 부탁 1·2 반영, 이 평가표에 AI 가산점 없음)
@@ -156,7 +156,7 @@
 | Async Request-Reply | 오래 걸리는 요청 없음 (AI 0개) | AI 도입 때 (마법사 5-3) |
 | Priority Queue 등 6개 (아래) | 메시지 흐름·대용량 처리 없음. 작업 중복은 고유 키로 막음 | 해당 없음 |
 | Throttling, Bulkhead | 부하 낮음. 레시피 격리는 서비스 분리 + 데이터 복사로 이미 됨 | Phase 2 (AI·바깥 호출 늘 때) |
-| Gatekeeper, Valet Key | Gatekeeper 몫은 Gateway Offloading이 맡음. Valet Key는 올릴 파일(사진) 없음 | 사진 기능 결정 때 Phase 2 |
+| Gatekeeper, Valet Key | Gatekeeper 몫은 Gateway Offloading이 맡음. Valet Key는 올릴 파일(사진) 없음 | 사진 서버 저장을 다시 열 때 (첫 버전 기기 안에만, 2026-12-12 확정) |
 | Geodes, Deployment Stamps, Edge Workload Configuration | 국내 단일 지역, 단일 사용자층 | 해당 없음 |
 
 - 6개: Priority Queue, Sequential Convoy, Claim Check, Competing Consumers, Pipes and Filters, Leader Election
@@ -202,7 +202,7 @@
 | 패턴 | 이 프로젝트에서 하는 일 | Python·AWS 구현 수단 | 해결 과제 |
 |-----|------------------|-----------------|--------|
 | Static Content Hosting | PWA 화면 파일을 서버 없이 나눠 줌. 껍데기가 휴대폰에 남아 끊겨도 열림 | S3 + CloudFront, Service Worker | C1·C9 |
-| Federated Identity | 소셜 계정 확인을 바깥에 맡기고 우리는 계정 고유 번호만 둠 | Amazon Cognito 사용자 풀 + 카카오 OIDC(확인 필요), PyJWT | C7 |
+| Federated Identity | 소셜 계정 확인을 바깥에 맡기고 우리는 계정 고유 번호만 둠 | Amazon Cognito 사용자 풀 + 카카오 OIDC(확인 필요) + 구글 기본 소셜, PyJWT | C7 |
 | Retry | 알림 발송 실패를 3번까지 다시 보냄(NFR-A4). 기기는 끊긴 체크를 다시 보냄(NFR-A2) | tenacity, PWA 보낼 목록(outbox) | C1·C4 |
 | Scheduler Agent Supervisor | 판 끝·알림 작업을 정해진 때 돌림. 몰아 처리, 두 번 돌아도 같게 감독 | EventBridge Scheduler, job_runs 표 | C3·C10 |
 | External Configuration Store | 레시피·보관 내용 파일과 설정 값을 코드 밖에 둠. 재배포 없이 바뀜, 되돌림 | 아래 설명 | C6·C11 |
@@ -214,7 +214,8 @@
 
 - External Configuration Store 수단: S3 버전 관리 버킷 + CI 검사(내용 파일),  
   AWS Systems Manager Parameter Store(설정 값), pydantic-settings(읽기)  
-- Federated Identity 수단의 카카오 OIDC는 확인 필요 (결정 D6). GR·GO 수단은 Amazon API Gateway HTTP API
+- Federated Identity 수단의 카카오 OIDC는 확인 필요 (결정 D6). 로그인 방법은 카카오 + 구글 (2026-12-12 사용자 팀 결정).  
+  GR·GO 수단은 Amazon API Gateway HTTP API
 
 **채점에서 갈린 판단 (트레이드오프 근거)**
 
@@ -301,9 +302,9 @@
 | D1 | 백엔드 프레임워크 | **FastAPI** + Uvicorn, Pydantic v2, SQLAlchemy 2.0 + Alembic, pytest | Django + DRF, Flask | 아래 설명 |
 | D2 | 앱 여는 방식 (PRD 13장 "설계에서 정함") | **PWA** (휴대폰 인터넷 화면 + 홈 화면 추가) | 앱 장터 앱 (React Native 등) | 아래 설명 |
 | D3 | 저장소 | **Amazon RDS for PostgreSQL** (밀프렙만). 레시피는 S3 내용 파일 | Amazon DynamoDB | 아래 설명 |
-| D4 | 실행 기반 (물리 아키텍처에서 확정) | **권장: Amazon ECS on Fargate** | Amazon EKS, AWS Lambda | 아래 설명. 사용자 팀 확인 필요 |
+| D4 | 실행 기반 (배포 단계 전에 확정) | **권장: Amazon ECS on Fargate** | Amazon EKS, AWS Lambda | 아래 설명. 결정 미룸 (2026-12-12 사용자 팀: 배포 단계 전) |
 | D5 | 알림 발송 (E) | **Firebase Cloud Messaging (FCM)**, Python `firebase-admin` | 표준 Web Push(VAPID) 직접 | 아래 설명 |
-| D6 | 소셜 로그인 | **Amazon Cognito** + 카카오 OIDC (몇 곳인지는 사용자 팀 결정) | Authlib로 직접 + 자체 토큰 | 아래 설명 |
+| D6 | 소셜 로그인 | **Amazon Cognito** + 카카오 OIDC + 구글 기본 소셜 (2026-12-12 사용자 팀 결정) | Authlib로 직접 + 자체 토큰 | 아래 설명 |
 
 - D1 FastAPI: 입력 범위 검증(PRD 8.6, 통 수 1 ~ 28 등)을 Pydantic 모델로 선언해 시험이 쉬움.  
   API 문서(OpenAPI)가 저절로 나와 API 설계 단계와 바로 이어짐. 가벼워 작은 컨테이너에 맞음.  
@@ -325,12 +326,16 @@
 
 - D4 월 어림 (가정): Fargate 약 6.5 ~ 8.6만 원, EKS 약 19만 원 이상, Lambda 약 4.3 ~ 7.2만 원  
 - D4 권장 까닭: 운영비(E3)와 운영 1명(A6)에 가장 맞고, 컨테이너 이미지라 나중에 EKS로 옮기기 쉬움  
-- D4 **사용자 팀 확인 필요**: 교육 과정상 쿠버네티스 배포가 꼭 필요하면 EKS 1개에 개발·운영을 이름공간으로  
-  함께 두는 안(Compute Resource Consolidation)으로 바꾸고, 운영비 가정(E3)을 다시 봄. 패턴 선정은 바뀌지 않음  
+- D4 **결정 미룸 (2026-12-12 사용자 팀)**: 개발 단계 뒤, 배포 단계(`/npd:deploy`) 전에 정함. 개발 단계는 D4와  
+  상관없이 진행 (컨테이너 이미지·코드 같음, 인프라 코드만 달라짐). 교육 과정상 쿠버네티스 배포가 꼭 필요하면  
+  EKS 1개에 개발·운영을 이름공간으로 함께 두는 안(Compute Resource Consolidation)으로 바꾸고, 운영비 가정(E3)을  
+  다시 봄. 패턴 선정은 바뀌지 않음  
 - D5 FCM: PWA(웹) 알림과 나중 앱 장터 앱(안드로이드·아이폰) 알림을 같은 길로 보냄. NPD 플러그인에 설정  
   안내(`firebase-fcm-setup-guide.md`)가 있음. 잃는 것: 구글 서비스 의존. 표준 Web Push는 의존이 없으나  
   앱 장터 앱으로 갈 때 다시 만들어야 함  
-- D6 Cognito + 카카오: 비밀번호를 받지 않고 토큰 검증을 진입점(API Gateway JWT 인증기)에 맡김.  
+- D6 Cognito + 카카오 + 구글: 비밀번호를 받지 않고 토큰 검증을 진입점(API Gateway JWT 인증기)에 맡김.  
+  구글은 Cognito 기본 소셜 제공자, 카카오는 OIDC 제공자(연합). 같은 사람이 두 방법으로 가입하면 별도 회원  
+  (계정 합치기 없음, 가정). 상세는 HighLevel 11.2.1·ADR-023  
   확인 필요: Cognito가 카카오를 OIDC 제공자로 받아들이는지, `openid` 범위만으로 고유 번호만 받는지 →  
   Sprint 1 준비 몫에서 시험(PoC). 안 되면 Authlib로 직접 연결 + 자체 토큰(같은 Federated Identity 패턴)
 
@@ -500,7 +505,7 @@ graph TB
         COG["Amazon Cognito<br/>[Federated Identity]"]
     end
 
-    SNS["(E) 소셜 로그인<br/>카카오 등"]
+    SNS["(E) 소셜 로그인<br/>카카오 · 구글"]
 
     subgraph COMPUTE["컨테이너 실행 묶음 [Compute Resource Consolidation]"]
         PREP["밀프렙 서비스 · FastAPI<br/>회원 · 밀프렙 기록 · 챌린지 칸"]
@@ -700,7 +705,7 @@ def send_push(adapter, token, message):
 | Circuit Breaker | 후원·택배 회사 연동이 사용자 경로에 들어옴 | pybreaker 등 (도입 때 라이브러리 확인) |
 | Rate Limiting | 사람별 상한, 후원 보상 남용 막기 | API Gateway 사용 계획 + slowapi 등 |
 | Anti-Corruption Layer | 후원·택배 회사 응답을 우리 말로 바꾸는 얇은 층 | 챌린지 서비스 안 어댑터 모듈 |
-| (조건) Valet Key | 먹음 사진 기능이 출시 결정되면 (uiux.md 12장 확인 필요) | S3 미리 서명된 주소 (presigned URL) |
+| (조건) Valet Key | 먹음 사진 서버 저장을 다시 열면 (첫 버전은 기기 안에만, 2026-12-12 사용자 팀 확정) | S3 미리 서명된 주소 (presigned URL) |
 
 - 표 밖: AI "다른 한 끼" 초안 도구(마법사 C5)는 배포 서비스 밖 일괄 도구이며 내용 파일 CI 길로만 들어옴.  
   배포 서비스 안 AI는 0개 (`logical-architecture-ai.md` 0장)
@@ -761,12 +766,12 @@ def send_push(adapter, token, message):
 
 | 번호 | 내용 | 누가 | 언제 |
 |-----|-----|-----|-----|
-| 1 | D4 실행 기반: ECS Fargate 권장 vs EKS(NPD 가이드·교육 과정) | 사용자 팀 | 물리 아키텍처 전 |
+| 1 | D4 실행 기반: ECS Fargate 권장 vs EKS(NPD 가이드·교육 과정) → 결정 미룸 (2026-12-12) | 사용자 팀 | 배포 단계(`/npd:deploy`) 전 |
 | 2 | D6 Cognito + 카카오 OIDC 연결, `openid`만으로 고유 번호만 받는지 | 아키·데브-백 | Sprint 1 준비 몫 PoC |
-| 3 | 로그인 방법 몇 곳 (유저스토리 사용자 팀 결정) | 사용자 팀 | Sprint 1 전 |
+| 3 | (닫음) 로그인 방법 → 카카오 + 구글 (2026-12-12 사용자 팀 결정) | 사용자 팀 | 2026-12-12 |
 | 4 | D2 PWA로 UFR-PREP-220이 13점이 됨 → 스프린트 점수 다시 셈 | 도그냥·피오 | 논리 아키텍처 뒤 |
 | 5 | 저녁 알림 30분 간격 (고를 수 있는 시각을 30분 단위로) 가정, 밤 시간 제한 법률 검토와 함께 | 도그냥·인사이트 | v1.1 전 |
-| 6 | 먹음 사진(선택) 출시 여부 → Valet Key·사진 보관 기간(S10) | 사용자 팀 | Phase 2 전 |
+| 6 | (닫음) 먹음 사진(선택) → 기기 안에만, 서버 저장 안 함. Valet Key·사진 보관 기간(S10)은 서버 저장을 다시 열 때 | 사용자 팀 | 2026-12-12 |
 | 7 | AWS 요금 어림을 Pricing Calculator로 다시 확인 | 파이프 | 물리 아키텍처 |
 
 - 다음 단계(논리 아키텍처)로 넘길 것: 서비스 2개 + 작업 프로세스 1개 구조, 진입점 경로 규칙, 보조 기법 5개,  

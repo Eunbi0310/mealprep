@@ -231,7 +231,8 @@ end
 deactivate router
 
 note over uc, db
-  카카오·Cognito는 이 경로에서 부르지 않음 (가입은 토큰의 sub만 씀, P1)
+  카카오·구글·Cognito는 이 경로에서 부르지 않음 (가입은 토큰의 sub만 씀, P1).
+  로그인 방법마다 sub가 달라 두 방법 가입은 별도 회원 (계정 합치기 없음, 가정, 2026-12-12)
   recipe-service도 부르지 않음 (P2). 레시피는 P08·P09에서 화면이 넘긴 값을 복사
 end note
 
