@@ -99,7 +99,7 @@ else "안 정함" 통 있음
     deactivate prep
   else 토큰 만료 (401)
     gw --> web : 401 Unauthorized
-    web -> web : 보낼 목록에 남김 (6장에서 토큰 새로 받아 재전송) [UFR-PREP-220]
+    web -> web : 보낼 목록에 남김 (6장에서 토큰 새로 받아 재전송) [UFR-PREP-222]
   end
   deactivate gw
   alt 인터넷 끊김·5xx
@@ -198,7 +198,7 @@ note over web
   보낼 목록은 누른 차례대로, 처음 만든 멱등 키 그대로 보냄
 end note
 activate web
-web -> cognito : 토큰 새로 받기 (갱신 토큰, T16) [UFR-PREP-220]
+web -> cognito : 토큰 새로 받기 (갱신 토큰, T16) [UFR-PREP-222]
 alt 토큰 갱신 성공
   cognito --> web : 새 토큰
   loop 보낼 목록의 요청마다 (누른 차례대로)
@@ -209,7 +209,7 @@ alt 토큰 갱신 성공
     prep -> db : 한 트랜잭션 쓰기 (멱등 키 고유 제약, T6)
     db --> prep : 저장 결과
     alt 처음 받은 키
-      prep -->> gw : 200 OK {반영됨, "그때 체크" 또는 "최신 값에만 듦"}\n(판 끝 확정 작업 전 도착이면 누른 시각으로 "그때", 뒤면 최신 값만) [UFR-PREP-220]
+      prep -->> gw : 200 OK {반영됨, "그때 체크" 또는 "최신 값에만 듦"}\n(판 끝 확정 작업 전 도착이면 누른 시각으로 "그때", 뒤면 최신 값만) [UFR-PREP-221]
     else 이미 받은 키
       prep -->> gw : 200 OK {이미 반영됨} (두 번 세지 않음) [UFR-PREP-220]
     else 두 기기에서 같은 통을 다르게 누름
@@ -231,7 +231,7 @@ alt 토큰 갱신 성공
 else 토큰 갱신 실패·여전히 끊김
   cognito --> web : 실패 / 응답 없음
   web -> web : 보낼 목록 지우지 않음
-  web --> user : 오래 못 보내면 화면 구석에 "아직 보내지 못한 체크 1개" [UFR-PREP-220]
+  web --> user : 오래 못 보내면 화면 구석에 "아직 보내지 못한 체크 1개" [UFR-PREP-222]
 end
 deactivate web
 

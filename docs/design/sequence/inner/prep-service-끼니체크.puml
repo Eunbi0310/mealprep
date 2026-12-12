@@ -5,7 +5,7 @@ title prep-service - 끼니 체크 (P11 통 상태 바꾸기)
 
 ' 근거: sequence/outer/05 2 ~ 4장·6장, outer/06(바꿔 먹음), api-path-list.md 4장 P11·R9·R10, logical-architecture.md 보낼 목록 표
 ' 관련 UFR: PREP-180(먹음)·190(못 먹음·상해서 버림)·200(통을 넘는 체크 막기)·210(되돌리기·지난 날 고치기)·
-'           220(끊김 재전송·맞춤)·230(도시락 싼 날 수, v1.1)·280(바꿔 먹음, v1.1)
+'           220(끊김 재전송·맞춤)·221(늦게 온 체크 08시 마감)·230(도시락 싼 날 수, v1.1)·280(바꿔 먹음, v1.1)
 ' 이 경로는 "보낼 목록" 대상: 기기가 먼저 저장·화면 반영(1초)한 뒤 보냄. 서버는 멱등 키로 중복을 무시
 
 ' 2026-12-11 클래스 설계 통합 검증(3단계)으로 고침: 회원 번호는 sub로 받고
@@ -95,11 +95,11 @@ else 검증 통과
           planRepo -> db : 통 한 줄의 상태 고침 + 상태 이력 한 줄 넣기
           db --> planRepo : 저장됨
           alt 늦게 온 체크, 확정 마감(판 끝 뒤 첫 08:00 KST) 전 도착
-            uc -> resultRepo : 판 결과 확정·최신 값 다시 셈해 저장 [UFR-PREP-220] (NFR-C10)
+            uc -> resultRepo : 판 결과 확정·최신 값 다시 셈해 저장 [UFR-PREP-221] (NFR-C10)
             resultRepo -> db : 판 결과 한 줄의 확정·최신 값 칸 고침
             db --> resultRepo : 저장됨
           else 늦게 온 체크, 확정 마감 뒤 도착
-            uc -> resultRepo : 판 결과 최신 값 다시 셈해 저장 (확정 값은 그대로) [UFR-PREP-220]
+            uc -> resultRepo : 판 결과 최신 값 다시 셈해 저장 (확정 값은 그대로) [UFR-PREP-221]
             resultRepo -> db : 판 결과 한 줄의 최신 값 칸만 고침
             db --> resultRepo : 저장됨
           end
@@ -123,7 +123,7 @@ else 검증 통과
     end
   end
   deactivate uc
-  router --> : 200 OK (반영됨·이미 반영됨) / 404 / 409\n[UFR-PREP-180, UFR-PREP-190, UFR-PREP-200, UFR-PREP-210, UFR-PREP-220]
+  router --> : 200 OK (반영됨·이미 반영됨) / 404 / 409\n[UFR-PREP-180, UFR-PREP-190, UFR-PREP-200, UFR-PREP-210, UFR-PREP-220, UFR-PREP-221]
 end
 deactivate router
 

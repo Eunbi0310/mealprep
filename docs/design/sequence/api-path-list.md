@@ -97,7 +97,7 @@
 | P08 | PUT | `/api/prep/plans/{planId}/recipes` | 이번 판 레시피 확정 (번호·버전·이름 복사, 목록 통째로 바꿈) | 필요 | - | - | PREP-140, RCP-040 | 03 |
 | P09 | POST | `/api/prep/plans/{planId}/containers` | 만든 통 수 기록 + 통마다 메뉴 붙이기 | 필요 | 필수 | 예 | PREP-150·155 | 04 |
 | P10 | PATCH | `/api/prep/plans/{planId}/containers` | 만든 통 수 고치기 (체크된 통보다 적게 못 줄임) | 필요 | 필수 | 예 | PREP-160·200 | 04 |
-| P11 | POST | `/api/prep/plans/{planId}/containers/{containerId}/status-changes` | 먹음·못 먹음·상해서 버림·되돌리기·지난 날 고치기·바꿔 먹음 | 필요 | 필수 | 예 | PREP-180·190·200·210·220·280 | 05·06 |
+| P11 | POST | `/api/prep/plans/{planId}/containers/{containerId}/status-changes` | 먹음·못 먹음·상해서 버림·되돌리기·지난 날 고치기·바꿔 먹음 | 필요 | 필수 | 예 | PREP-180·190·200·210·220·221·280 | 05·06 |
 | P12 | POST | `/api/prep/plans/{planId}/containers/bulk-status-changes` | 돌아옴 몰아 체크 (판 끝 전) | 필요 | 필수 | 예 | PREP-240 | 05 |
 | P13 | POST | `/api/prep/plans/{planId}/guide-views` | 안내 열람 기록 (보관 방법·다시 보기·같은 재료 다른 한 끼·재료 단추 씀) | 필요 | 필수 | 예 | RCP-020·030·050·070 | 03·04·06 |
 | P14 | PUT | `/api/prep/plans/{planId}/evening-reminder` | 이 판 저녁 알림 켬·끔·시각 (동의 없으면 409) | 필요 | - | - | PREP-110 | 02 |

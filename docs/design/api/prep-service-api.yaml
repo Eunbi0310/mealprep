@@ -723,7 +723,7 @@ paths:
         마지막 통을 체크해도 판을 바로 끝내지 않음 (직후 되돌리기를 막지 않기 위함). 통 기록 전 판은 통이 없어 404.
       operationId: changeContainerStatus
       x-path-id: P11
-      x-user-story: [UFR-PREP-180, UFR-PREP-190, UFR-PREP-200, UFR-PREP-210, UFR-PREP-220, UFR-PREP-230, UFR-PREP-280]
+      x-user-story: [UFR-PREP-180, UFR-PREP-190, UFR-PREP-200, UFR-PREP-210, UFR-PREP-220, UFR-PREP-221, UFR-PREP-230, UFR-PREP-280]
       x-controller: ContainerRouter
       parameters:
         - $ref: '#/components/parameters/PlanId'

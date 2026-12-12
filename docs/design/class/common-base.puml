@@ -219,7 +219,7 @@ package "mealprep.common" {
       sub 없음 → UnauthorizedError(UNAUTHORIZED, "다시 로그인해 주세요")
       경로·본문의 사용자 번호는 받지 않음
       쓰는 곳: prep-service 라우터 전부. recipe-service는 공개 GET이라 쓰지 않음 (SC7)
-      groups는 운영자 열람(NFR-PREP-035) 때만 봄
+      groups는 첫 버전에 쓰지 않음. 운영자 열람(NFR-PREP-035)은 DB 감사 로그 방식 (2026-12-12 확정), 열람 API가 생길 때 씀
     end note
 
     class RequestLoggingMiddleware {
