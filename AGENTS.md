@@ -549,7 +549,7 @@ status
   Phase 4/Step 3 최종 보고서 docs/develop/test/final-report.md (조건부 PASS, 남은 이슈 5·개선 4)
 - 2026-12-14: Phase 5 (클로니). tools/run-frontend.py 복사(실행 확인 3000 200), run-backend.py는 Java용이라 안 씀 → tools/run-local.py.  
   README.md 기존 기획 내용 아래 "개발·실행" 장 덧붙임(사용자 결정). 서비스 모두 멈춤, docker compose down(볼륨 보존). 커밋 안 함
-### deploy-compose
+### deploy-compose: Done (2026-12-14)
 - 진행 모드: 자동 진행 (2026-12-14)
 - BACKEND_STACK: PYTHON (develop 지원 변수에서 가져옴)
 - CLOUD: AWS (design 기록)
@@ -569,4 +569,9 @@ status
 - 2026-12-14: Phase 3 (파이프). 커밋 47e8984·46255bd 푸시, VM 소스는 git bundle(토큰 미전송, 가이드 PAT 대신), 환경파일 scp.  
   VM build·up: postgres·prep·recipe·web healthy, migrate Exited(0), worker·gateway Up, 공개는 gateway 80·443만.  
   certbot 발급(만료 2027-03-14), 갱신 cron 매주 월 03:00. 클로니 로컬 확인: / 200, http 301, /api/prep 401, /health 404
-- 마지막 완료 Phase/Step: Phase 3 / Step 3 (2026-12-14)
+- 2026-12-14: Phase 4 (파이프). 공개 주소 브라우저 확인: 체험 계정 시작 → 판 저장 201 → 먹음 체크 200 → 탈퇴 204, 콘솔 오류 0,  
+  localhost 호출 0. 결과서 docs/deploy-compose/compose-result.md + 캡처 3장, 커밋 650b305 푸시, VM HEAD 650b305(bundle).  
+  클로니 확인: VM ps -a 7개 정상, 공개 포트 gateway 80·443만. 탈퇴 뒷정리(아침 작업) 결과는 08:00 KST 이후 확인 필요  
+- 2026-12-14: Phase 5 완료 보고 (클로니). 중간 보고 수신 5회. Advisor 도구 없음. 커밋 공동 작성자 줄은 작업 모델(Sonnet 5.5)로 들어감  
+- 남은 것: 구글·카카오 로그인(Cognito 권한 필요, 구글로그인-설정안내.md), 휴대폰 알림(Firebase), 재배포는 bundle 방식
+- 마지막 완료 Phase/Step: Phase 5 (2026-12-14, deploy-compose: Done. 다음은 /npd:cicd-compose)
