@@ -478,3 +478,38 @@
   .lp-say .w { color: var(--ink); }
   .lp-marquee__row { flex-wrap: wrap; width: auto; }
 }
+
+/* ---------- 미리 써 보기 (프로토타입 체험·시연) ---------- */
+.lp-try { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xxl); margin-top: var(--space-4xl); }
+.lp-try__card { display: flex; flex-direction: column; overflow: hidden; background: var(--white); border-radius: var(--radius-sheet); box-shadow: 0 0 0 1px var(--line); }
+.lp-try__art { position: relative; height: 300px; overflow: hidden; background: linear-gradient(180deg, var(--lime-soft), rgba(180, 227, 63, 0)); }
+.lp-try__art img { position: absolute; left: 50%; top: 36px; width: 200px; height: auto; border-radius: 22px; background: var(--white);
+  box-shadow: 0 0 0 1px var(--line), 0 18px 36px rgba(42, 42, 42, .14); transition: transform .6s var(--ease-out); }
+.lp-try__art--one img { transform: translateX(-50%); }
+.lp-try__card:hover .lp-try__art--one img { transform: translateX(-50%) translateY(-8px); }
+.lp-try__art--fan img { width: 170px; top: 48px; }
+.lp-try__art--fan img:nth-child(1) { transform: translateX(-118%) rotate(-7deg); }
+.lp-try__art--fan img:nth-child(2) { transform: translateX(-50%); z-index: 1; top: 30px; }
+.lp-try__art--fan img:nth-child(3) { transform: translateX(18%) rotate(7deg); }
+.lp-try__card:hover .lp-try__art--fan img:nth-child(1) { transform: translateX(-128%) rotate(-9deg); }
+.lp-try__card:hover .lp-try__art--fan img:nth-child(3) { transform: translateX(28%) rotate(9deg); }
+.lp-try__body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-m); padding: var(--space-3xl); flex: 1; }
+.lp-try__title { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.lp-try__body .lp-btn { margin-top: auto; }
+.lp-try__body .lp-body2 { margin-bottom: var(--space-m); }
+
+@media (max-width: 1024px) {
+  .lp-try__art--fan img { width: 150px; }
+}
+@media (max-width: 680px) {
+  .lp-try { grid-template-columns: 1fr; gap: var(--space-l); margin-top: var(--space-3xl); }
+  .lp-try__art { height: 240px; }
+  .lp-try__art img { width: 160px; top: 28px; }
+  .lp-try__art--fan img { width: 132px; top: 40px; }
+  .lp-try__art--fan img:nth-child(2) { top: 24px; }
+  .lp-try__body { padding: var(--space-xxl); }
+  .lp-try__title { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-try__art img { transition: none; }
+}

@@ -5,7 +5,7 @@
 (function () {
   var URL = "__SUPABASE_URL__/rest/v1/button_clicks";
   var KEY = "__SUPABASE_KEY__";
-  // 자리: top 맨 위 메뉴 줄, hero 첫 화면, bottom 맨 아래 시작 구역, 그 밖은 구역 id
+  // 자리: top 맨 위 메뉴 줄, hero 첫 화면, bottom 맨 아래 시작 구역, try 미리 써 보기, 그 밖은 구역 id
   function place(btn) {
     if (btn.closest("header")) return "top";
     if (btn.closest(".lp-hero")) return "hero";

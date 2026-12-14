@@ -17,6 +17,7 @@
 | `project/components/LandingPage/preview.html` | 본문 원본. 글 · 구성을 고칠 때는 이 파일을 고침 |
 | `project/components/bundle.css`, `tokens.local.css` | 모양 (색 · 글꼴 · 움직임) |
 | `images/` | 바탕을 뺀 그림 (`cutout.py`로 만듦) |
+| `favicon.svg` | 탭 아이콘. 위 메뉴의 임시 로고 그림 (정식 로고가 정해지면 바꿈) |
 | `build.py` | 원본으로 `index.html`(저장소 안에서 여는 판)과 `dist/`(올리는 판)를 만듦 |
 | `track.js` | 버튼 누른 수 기록 코드. `dist/`에만 들어감 |
 | `supabase.json` | 기록을 보낼 Supabase 주소와 공개 키 (비밀 키 아님) |
@@ -50,3 +51,13 @@ npx -y netlify-cli@latest login
 - 프로토타입 주소가 바뀌면 `PROTOTYPE_URL`을 고치고 위 3장 순서로 다시 올림  
   (프로토타입 배포 방법은 `../uiux/prototype/README.md`)
 - 저장소 안에서 여는 `index.html`은 버튼이 저장소 안 프로토타입 파일(`../uiux/prototype/01-첫화면.html`)로 감
+
+## 5. 미리 써 보기 (체험 · 시연)
+- 누르면 같은 탭에서 프로토타입으로 넘어감. 프로토타입 맨 위 '← 소개 페이지로' 띠로 돌아옴 (뒤로 가기도 됨)
+  - 체험해 보기: 프로토타입 처음 상태(`?scenario=first`)
+  - 시연 보기: 흐름 발표 화면(`flow-script.html`)
+- 입구 3곳: 첫 화면 '체험해 보기'(흰 단추), 위 메뉴 '미리 써 보기'(구역으로 이동), `#try` 구역 카드 단추 2개
+- 단추 주소는 `build.py`의 `LINKS`(저장소 판) · `DIST_LINKS`(올리는 판)에서 `#proto-app` · `#proto-flow`를 바꿔 넣음
+- 카드 그림 `images/try-*.webp`는 프로토타입 캡처(09 오늘 · 03 통 수 · 23 판 결과)를 잘라 만듦
+- 버튼 기록 자리 이름: `try`(카드 단추), `hero`(첫 화면 '체험해 보기'). 페이지가 넘어가도 기록됨
+- 2026-12-14 바뀜: 처음엔 페이지 위 창으로 띄웠으나, 시연 화면이 좁고 Esc로 안 닫히는 문제로 같은 탭 이동으로 바꿈

@@ -32,6 +32,7 @@
       </a>
       <nav class="lp-nav__links" aria-label="페이지 안 이동">
         <a href="#how">이렇게 써요</a>
+        <a href="#try">미리 써 보기</a>
         <a href="#result">판 결과</a>
         <a href="#keep">보관 안내</a>
         <a href="#together">함께하기</a>
@@ -57,7 +58,7 @@
           <p class="lp-lead rv" style="--d:.3s">먹을 날을 고르면 몇 통 만들지 알려 드려요.<br>그다음엔 끼니마다 한 번, 먹은 통만 누르면 돼요.</p>
           <div class="lp-btns rv" style="--d:.45s">
             <a class="lp-btn lp-btn--primary lp-btn--shine" href="#start" data-cta>첫 판 둘러보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
-            <a class="lp-btn lp-btn--ghost" href="#how">어떻게 쓰나요</a>
+            <a class="lp-btn lp-btn--ghost" href="#proto-app" data-preview="app">체험해 보기</a>
           </div>
           <ul class="lp-facts rv" style="--d:.6s" aria-label="시작 조건">
             <li><svg aria-hidden="true"><use href="#i-check"/></svg>가입 없이 바로</li>
@@ -252,6 +253,43 @@
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-1. 미리 써 보기 (프로토타입 체험·시연) -->
+    <section id="try" class="lp-section lp-section--card" aria-labelledby="try-title">
+      <div class="lp-wrap">
+        <div class="lp-head lp-head--center">
+          <p class="lp-eyebrow rv">미리 써 보기</p>
+          <h2 id="try-title" class="lp-title rv-lines"><span class="lp-line"><span>가입 없이,</span></span><span class="lp-line"><span><em>지금 바로 눌러 보세요.</em></span></span></h2>
+          <p class="lp-lead rv" style="--d:.15s">미리 만들어 본 화면으로 넘어가요. 누른 기록은 이 기기 안에만 남아요.</p>
+        </div>
+        <div class="lp-try">
+          <article class="lp-try__card rv" style="--d:.1s">
+            <div class="lp-try__art lp-try__art--one" aria-hidden="true">
+              <img src="images/try-today.webp" alt="" width="378" height="844" loading="lazy">
+            </div>
+            <div class="lp-try__body">
+              <span class="lp-chip">휴대폰 화면 그대로</span>
+              <h3 class="lp-try__title">체험해 보기</h3>
+              <p class="lp-body2">먹을 날 고르기부터 먹음 누르기, 판 돌아보기까지 직접 눌러 볼 수 있어요.</p>
+              <a class="lp-btn lp-btn--primary" href="#proto-app" data-preview="app">체험해 보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            </div>
+          </article>
+          <article class="lp-try__card rv" style="--d:.25s">
+            <div class="lp-try__art lp-try__art--fan" aria-hidden="true">
+              <img src="images/try-plan.webp" alt="" width="378" height="844" loading="lazy">
+              <img src="images/try-today.webp" alt="" width="378" height="844" loading="lazy">
+              <img src="images/try-result.webp" alt="" width="378" height="844" loading="lazy">
+            </div>
+            <div class="lp-try__body">
+              <span class="lp-chip">설명과 함께</span>
+              <h3 class="lp-try__title">시연 보기</h3>
+              <p class="lp-body2">한 판을 짜고, 먹고, 돌아보는 흐름을 화면과 설명으로 한 장씩 넘겨 봐요.</p>
+              <a class="lp-btn lp-btn--ghost" href="#proto-flow" data-preview="flow">시연 보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            </div>
+          </article>
         </div>
       </div>
     </section>

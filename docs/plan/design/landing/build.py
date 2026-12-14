@@ -29,17 +29,27 @@ IMAGES = {
     "/_blob/564e7534ff90396de5ee223a3e541385": "images/g3-empty.webp",
     "/_blob/48785e168e2a0679c60d978ad21fb450": "images/g4-result.webp",
     "/_blob/8cf71c640d3650ba1254b185e6df1bbf": "images/g5-class-hd.webp",
+    # 미리 써 보기 카드 (프로토타입 캡처를 잘라 만듦: 09 오늘 · 03 통 수 · 23 판 결과)
+    "images/try-today.webp": "images/try-today.webp",
+    "images/try-plan.webp": "images/try-plan.webp",
+    "images/try-result.webp": "images/try-result.webp",
 }
 LINKS = {
     'href="#start" data-cta': 'href="../uiux/prototype/01-첫화면.html" data-cta',
     'href="#privacy" data-privacy': 'href="../uiux/prototype/05-개인정보처리방침.html" data-privacy',
+    'href="#proto-app" data-preview': 'href="../uiux/prototype/01-첫화면.html?scenario=first" data-preview',
+    'href="#proto-flow" data-preview': 'href="../uiux/prototype/flow-script.html" data-preview',
 }
 # 공유용: 첫 판 둘러보기 버튼은 따로 올린 프로토타입 주소로 (uiux/prototype/README.md)
-PROTOTYPE_URL = "https://mealprep-prototype.netlify.app/?scenario=first"
+# from=landing: 프로토타입 맨 위에 '소개 페이지로' 띠를 보이게 함 (prototype/back-to-landing.js)
+PROTOTYPE_URL = "https://mealprep-prototype.netlify.app/?scenario=first&from=landing"
 DIST_LINKS = {
     # 첫 판 둘러보기 → 올린 프로토타입 첫 화면 (scenario=first: 가입 전 처음 상태로 시작)
     'href="#start" data-cta': f'href="{PROTOTYPE_URL}" data-cta',
     'href="#privacy" data-privacy': 'href="#top" data-privacy',
+    # 미리 써 보기: 체험(프로토타입 처음 상태) · 시연(흐름 발표 화면)을 페이지 위 창에 띄움
+    'href="#proto-app" data-preview': f'href="{PROTOTYPE_URL}" data-preview',
+    'href="#proto-flow" data-preview': 'href="https://mealprep-prototype.netlify.app/flow-script.html?from=landing" data-preview',
 }
 
 TITLE = "밀프렙 트레이너 (가칭) - 만든 도시락, 마지막 통까지"
@@ -78,7 +88,7 @@ def head(extra: str) -> str:
   <meta name="claude:search" content="{SEARCH}">
   <meta name="description" content="{DESC}">
   <meta name="color-scheme" content="light">
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {extra}</head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -117,6 +127,7 @@ def build_dist() -> None:
     if DIST.exists():
         shutil.rmtree(DIST)
     (DIST / "images").mkdir(parents=True)
+    shutil.copy2(HERE / "favicon.svg", DIST / "favicon.svg")
     table = dict(IMAGES)
     for blob, path in IMAGES.items():
         name = Path(path).name
