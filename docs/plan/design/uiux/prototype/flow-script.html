@@ -13,12 +13,16 @@
   <title>MealRoutine - 사용자 흐름 따라가기</title>
   <link rel="icon" href="data:,">
   <style>
-    /* 스타일 가이드 4색 + 흰색만 씀 */
+    /* 랜딩과 같은 흰 바탕 (2026-12-14, 짙은 초록 바탕에서 바꿈). 글자는 짙은 초록, 강조는 라임 면 */
     :root {
       --lime: #B4E33F;
-      --dark2: #1F4D3A;
-      --dark1: #2B5E48;
-      --gray: #B9B9B9;
+      --lime-soft: #F2FADC;
+      --ink: #1F4D3A;
+      --ink-2: #2B5E48;
+      --sub: #6E6E6E;
+      --card: #F5F5F5;
+      --line: #EDEDED;
+      --line-2: #D6D6D6;
       --white: #FFFFFF;
       --radius: 12px;
       --font: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
@@ -27,8 +31,8 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; }
     body {
-      background: var(--dark2);
-      color: var(--white);
+      background: var(--white);
+      color: var(--ink);
       font-family: var(--font);
       font-size: 15px;
       line-height: 1.6;
@@ -37,22 +41,22 @@
       min-height: 100vh;
     }
     button { font: inherit; color: inherit; cursor: pointer; }
-    :focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+    :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 
     /* 위 줄: 제목 + 흐름 고르기 */
     .top {
       padding: 12px 20px 0;
-      border-bottom: 1px solid var(--dark1);
-      background: var(--dark2);
+      border-bottom: 1px solid var(--line);
+      background: var(--white);
     }
     .top__row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
     .top__title { margin: 0; font-size: 18px; font-weight: 800; }
-    .top__title b { color: var(--lime); }
-    .top__sub { margin: 0; color: var(--gray); font-size: 13px; }
-    .top__keys { margin-left: auto; color: var(--gray); font-size: 13px; }
+    .top__title b { color: var(--ink); font-weight: 900; }
+    .top__sub { margin: 0; color: var(--sub); font-size: 13px; }
+    .top__keys { margin-left: auto; color: var(--sub); font-size: 13px; }
     .kbd {
-      display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--gray);
-      border-radius: 4px; text-align: center; font-size: 12px; line-height: 20px; color: var(--white);
+      display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--line-2);
+      border-radius: 4px; text-align: center; font-size: 12px; line-height: 20px; color: var(--ink); background: var(--white);
     }
     .flow-tabs {
       display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: thin;
@@ -60,15 +64,15 @@
     .flow-tab {
       flex: none; display: flex; align-items: center; gap: 6px;
       min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px 10px 0 0;
-      background: var(--dark1); color: var(--gray); font-weight: 600; font-size: 14px; white-space: nowrap;
+      background: var(--card); color: var(--sub); font-weight: 600; font-size: 14px; white-space: nowrap;
     }
-    .flow-tab:hover { color: var(--white); }
-    .flow-tab[aria-selected="true"] { background: var(--lime); color: var(--dark2); }
+    .flow-tab:hover { color: var(--ink); }
+    .flow-tab[aria-selected="true"] { background: var(--lime); color: var(--ink); }
     .flow-tab__no {
       display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
-      background: var(--dark2); color: var(--white); font-size: 12px;
+      background: var(--white); color: var(--ink); font-size: 12px;
     }
-    .flow-tab[aria-selected="true"] .flow-tab__no { background: var(--dark2); color: var(--lime); }
+    .flow-tab[aria-selected="true"] .flow-tab__no { background: var(--ink); color: var(--lime); }
     .flow-tab__tag { font-size: 11px; font-weight: 700; }
 
     /* 3단 */
@@ -81,33 +85,34 @@
 
     /* 왼쪽: 단계 목록 */
     .step-list {
-      background: var(--dark1);
+      background: var(--white);
+      border-right: 1px solid var(--line);
       padding: 16px 12px;
       overflow-y: auto;
       max-height: calc(100vh - 106px);
     }
     .step-list__head { padding: 0 6px; }
     .step-list__name { margin: 0; font-size: 16px; font-weight: 800; }
-    .step-list__desc { margin: 2px 0 0; color: var(--gray); font-size: 13px; line-height: 1.5; }
+    .step-list__desc { margin: 2px 0 0; color: var(--sub); font-size: 13px; line-height: 1.5; }
     .progress { margin: 12px 6px 4px; }
-    .progress__bar { height: 6px; border-radius: 3px; background: var(--dark2); overflow: hidden; }
+    .progress__bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
     .progress__fill { height: 100%; width: 0; background: var(--lime); transition: width .25s ease; }
-    .progress__text { margin-top: 4px; color: var(--gray); font-size: 12px; }
+    .progress__text { margin-top: 4px; color: var(--sub); font-size: 12px; }
     .steps { list-style: none; margin: 8px 0 0; padding: 0; }
     .step {
       width: 100%; display: flex; align-items: center; gap: 8px; text-align: left;
       min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: transparent;
-      color: var(--gray); font-size: 14px; line-height: 1.35;
+      color: var(--sub); font-size: 14px; line-height: 1.35;
     }
-    .step:hover { background: var(--dark2); color: var(--white); }
-    .step[aria-current="step"] { background: var(--dark2); color: var(--white); font-weight: 700; }
+    .step:hover { background: var(--card); color: var(--ink); }
+    .step[aria-current="step"] { background: var(--lime-soft); color: var(--ink); font-weight: 700; }
     .step__mark {
       flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-      border: 1px solid var(--gray); font-size: 12px; color: var(--white);
+      border: 1px solid var(--line-2); font-size: 12px; color: var(--ink); background: var(--white);
     }
-    .step.is-visited .step__mark { background: var(--lime); border-color: var(--lime); color: var(--dark2); }
-    .step[aria-current="step"] .step__mark { border: 2px solid var(--lime); }
-    .step__screen { display: block; font-size: 11px; color: var(--gray); font-weight: 400; }
+    .step.is-visited .step__mark { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+    .step[aria-current="step"] .step__mark { border: 2px solid var(--ink); }
+    .step__screen { display: block; font-size: 11px; color: var(--sub); font-weight: 400; }
 
     /* 가운데: 휴대폰 틀 */
     .stage {
@@ -118,9 +123,9 @@
       position: relative;
       padding: 8px;
       border-radius: 34px;
-      background: var(--dark1);
-      border: 1px solid var(--gray);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      background: var(--ink);
+      border: 0;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.10);
       flex: none;
     }
     .phone__screen {
@@ -129,41 +134,42 @@
     }
     .phone__screen img { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--white); }
     .nav-btn {
-      flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--gray);
-      background: var(--dark1); font-size: 20px; line-height: 1;
+      flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line-2);
+      background: var(--white); color: var(--ink); font-size: 20px; line-height: 1;
     }
-    .nav-btn:hover { background: var(--lime); color: var(--dark2); border-color: var(--lime); }
-    .nav-btn[disabled] { opacity: .35; cursor: default; background: var(--dark1); color: var(--white); border-color: var(--gray); }
+    .nav-btn:hover { background: var(--lime); color: var(--ink); border-color: var(--lime); }
+    .nav-btn[disabled] { opacity: .35; cursor: default; background: var(--white); color: var(--ink); border-color: var(--line-2); }
 
     /* 오른쪽: 나레이션 */
     .narration {
-      background: var(--dark1);
+      background: var(--white);
+      border-left: 1px solid var(--line);
       padding: 20px 20px 16px;
       overflow-y: auto;
       max-height: calc(100vh - 106px);
       display: flex; flex-direction: column; gap: 14px;
     }
-    .n__count { color: var(--gray); font-size: 13px; }
-    .n__count b { color: var(--lime); font-size: 22px; font-weight: 800; margin-right: 2px; }
+    .n__count { color: var(--sub); font-size: 13px; }
+    .n__count b { color: var(--ink); font-size: 22px; font-weight: 800; margin-right: 2px; }
     .n__title { margin: 0; font-size: 20px; line-height: 1.35; font-weight: 800; }
     .n__tags { display: flex; flex-wrap: wrap; gap: 6px; }
     .tag {
       display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-      border: 1px solid var(--gray); color: var(--white);
+      border: 1px solid var(--line-2); color: var(--ink);
     }
-    .tag--next { background: var(--lime); border-color: var(--lime); color: var(--dark2); }
-    .box { border-radius: var(--radius); padding: 12px 14px; background: var(--dark2); }
-    .box__label { margin: 0 0 4px; color: var(--lime); font-size: 12px; font-weight: 700; }
+    .tag--next { background: var(--lime); border-color: var(--lime); color: var(--ink); }
+    .box { border-radius: var(--radius); padding: 12px 14px; background: var(--lime-soft); }
+    .box__label { margin: 0 0 4px; color: var(--ink-2); font-size: 12px; font-weight: 700; }
     .box__text { margin: 0; }
     .n__narration { margin: 0; font-size: 16px; line-height: 1.75; }
-    .n__note { margin: 0; color: var(--gray); font-size: 13px; line-height: 1.6; }
-    .n__path { margin: 0; color: var(--gray); font-size: 12px; line-height: 1.6; }
+    .n__note { margin: 0; color: var(--sub); font-size: 13px; line-height: 1.6; }
+    .n__path { margin: 0; color: var(--sub); font-size: 12px; line-height: 1.6; }
     .n__nav { margin-top: auto; display: flex; gap: 8px; }
     .n__nav button {
-      flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid var(--gray); background: transparent;
+      flex: 1; min-height: 48px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--white);
       font-weight: 700;
     }
-    .n__nav .is-main { background: var(--lime); border-color: var(--lime); color: var(--dark2); }
+    .n__nav .is-main { background: var(--lime); border-color: var(--lime); color: var(--ink); }
     .n__nav button[disabled] { opacity: .35; cursor: default; }
 
     .sr-only {
@@ -196,7 +202,7 @@
     }
     .fold-btn {
       display: none; align-items: center; min-height: 44px; margin-top: 6px; padding: 0 12px;
-      border: 1px solid var(--gray); border-radius: 10px; background: transparent; font-size: 13px;
+      border: 1px solid var(--line-2); border-radius: 10px; background: var(--white); font-size: 13px;
     }
   </style>
 </head>
