@@ -568,4 +568,9 @@ status
   이 PC 컨테이너는 TLS 인증서 확인 실패로 빌드 불가 → VM 원격 빌드·기동으로 확인: 모두 healthy, 마이그레이션 Exited(0),  
   토큰 없는 prep 401, dev 토큰 5xx 없음, 레시피 GET 200. Dockerfile-backend에 config/ 복사 1줄 추가(설정 파일 없음 500 고침).  
   ENVIRONMENT=local·dev 로그인(공개 주소에서 누구나 임의 사용자 가능, 화면은 고정 사용자 local-tester-01), FCM은 log  
-- 마지막 완료 Phase/Step: Phase 2 / Step 3 (2026-12-14)
+- 2026-12-14: Phase 3 VM 빌드·기동·HTTPS (파이프). 브랜치 claude/npd-plugin-update-e0b456 푸시(9f0bf7c·2365edb·a66ef23, main 안 건드림),  
+  VM ~/workspace/mealprep a66ef23. 비공개 저장소는 토큰 한 번만 쓰고 VM에 안 남김(remote·.git/config·.git-credentials 확인).  
+  서비스 healthy, 마이그레이션 Exited(0), 공개 포트 80·443만. Let's Encrypt 1회 발급(만료 2027-03-14), 갱신 cron(월 03:00 UTC)·  
+  아침 작업 cron(23:00 UTC = 08:00 KST, 수동 1회 성공). 클로니가 이 PC에서 다시 확인: https 200, http 301, 토큰 없음 401,  
+  레시피 200. 남은 확인: /api/recipes/storage-guides·sauce-guides 404(앱 응답)
+- 마지막 완료 Phase/Step: Phase 3 / Step 3 (2026-12-14)
