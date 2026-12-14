@@ -1,0 +1,21 @@
+# mealprep-common: 두 서비스(prep·recipe)와 prep-worker가 함께 쓰는 공통 라이브러리
+# 오류 모양·camelCase·KST 시계·설정·/health·사용자 머리글 (dev-plan 10-1, package-structure 3장)
+[project]
+name = "mealprep-common"
+version = "0.1.0"
+description = "mealprep 공통 모듈 (오류 모양, camelCase, KST 시계, 설정, 상태 확인)"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "fastapi==0.168.0",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "boto3==1.44.23",
+    "tzdata==2026.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mealprep.common"

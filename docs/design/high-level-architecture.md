@@ -384,7 +384,8 @@ docs/design/sequence/inner/{서비스명}-{시나리오}.puml       (내부 29�
 | `mealprep.common` | (라이브러리) | 프레임워크 없는 모듈(`schema`·`errors`·`time`·`config` 약속)과 FastAPI 모듈(`web`)을 나눔 |
 
 - 근거와 의존 방향: `docs/design/class/architecture-pattern-rationale.md`, 패키지·파일: `class/package-structure.md`  
-- 모노레포 한 저장소: `common/`·`prep-service/`·`recipe-service/` + (결정) `mealprep-web/`. 이미지 2개(prep·recipe)
+- 모노레포 한 저장소: `common/`·`prep-service/`·`recipe-service/` + 화면 `frontend/`(서비스 이름은 `mealprep-web` 그대로,  
+  폴더만 NPD 실행 도구 규칙에 맞춤, 2026-12-12 개발 계획 결정 D-05). 이미지 2개(prep·recipe)
 
 ### 6.3 개발 가이드라인
 
@@ -1150,7 +1151,7 @@ docs/design/ai-service-design.md 5.2 ~ 5.5 기능별 흐름, 5.6 붙을 자리(�
 | 단계 | 기간 (가정) | 주요 산출물 | 마일스톤 |
 |------|------|-------------|-----------|
 | Phase 1-0 준비 몫 | Sprint 1 안 (1 ~ 2주차) | GitHub 저장소·CI·보호 가지, 인프라 코드(CDK), AWS 기본(진입점·Cognito·RDS·S3, 실행 기반은 D4 권장안 기준 임시), 로컬 PostgreSQL, PoC 5개: (1) 카카오 OIDC·구글 소셜 + 화면 왕복 4곳 (2) 머리글 매핑·`GET /api/recipes` 두 경로·429/401 다른 출처 브라우저 (3) Cloud Map 연동 + 배포 중 1분 요청 오류 0 (D4 권장안 기준, EKS로 정해지면 다시 함) (4) SW 하나로 끊김 열기 + 알림 받기 (5) 아이폰 홈 화면 알림·글자 크기 | 로그인 → 판 저장 → 남의 판 거절이 운영과 같은 길로 동작. 보호 가지·승인 1명·`authored_by` CI가 실제로 막는 것 확인 |
-| Phase 1 MVP v1.0 | Sprint 1 ~ 6 (약 12주차, 164점) | S1 판 저장·만든 통 / S2 체크·끊김 / S3 판 끝·완료율 / S4 나만의 기준·알림 / S5 다음 판·보관 안내·탈퇴 / S6 복구 연습·출시 점검 | Must가 실제로 동작함을 확인 (PRD 11장) |
+| Phase 1 MVP v1.0 | Sprint 1 ~ 6 (약 12 ~ 13주차, (가) 177점 / (나) 172점, userstory 7장 2026-12-12) | S1 판 저장·만든 통 / S2 체크·끊김 / S3 판 끝·완료율 / S4 나만의 기준·알림 / S5 다음 판·보관 안내·탈퇴 / S6 복구 연습·출시 점검 | Must가 실제로 동작함을 확인 (PRD 11장) |
 | D4 결정 (2026-12-12 사용자 팀 결정) | 개발 단계 끝 ~ 배포 단계(`/npd:deploy`) 시작 전 | 실행 기반 ECS on Fargate(권장) vs EKS 결정, Pricing Calculator 운영비 재확인(15.3 5번), 고른 쪽 인프라 코드·배포 설정 | 결정 기록을 ADR-003에 남기고 배포 단계 시작 |
 | Phase 1 v1.1 ~ v1.2 | 첫 반 사용 기간 (4 ~ 6주) | 저녁 알림 작업(30분 간격), 반 챌린지, 1통 지름길, 판 결과 고치기 등 Should 23개 | 판과 판 사이에만 출시 (NFR-C11) |
 | Phase 2 확장 | v2.0 후원 챌린지 (4 ~ 6개월차) | 챌린지 서비스 분리, Pub-Sub + Outbox, CB·RL·ACL, (사진 서버 저장을 다시 열 때만) 사진 Valet Key | 활동 500명 + 후원 챌린지 끝까지 체크 60% (PRD 11장) |

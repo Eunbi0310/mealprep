@@ -1,0 +1,9 @@
+{
+  "_설명": "qa-a 판 손계산. 1 먹음·2 못 먹음·3 상해서 버림·4 먹음·6 먹음 (5번은 지움), 모든 통 체크로 P01이 마침",
+  "response.numbers": {
+    "madeCount": 5, "eatenCount": 3, "notEatenCount": 1, "safeDiscardCount": 1, "blankCount": 0,
+    "completionRate": 0.6
+  },
+  "response.eatOutCostWon": 28500,
+  "response.menus[].name": ["가가가가가가가가가가가가가가가가가가가가", "김치볶음밥"]
+}

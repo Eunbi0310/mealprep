@@ -1,0 +1,11 @@
+/* 05 개인정보 처리방침 (프로토타입 05 style 그대로) */
+.policy { font-size: var(--font-size-body1); line-height: 1.6; }
+.policy h2 { font-size: var(--font-size-h2); margin-bottom: var(--spacing-m); }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--c-line); border-radius: var(--radius-input); }
+.tbl { width: 100%; border-collapse: collapse; font-size: var(--font-size-body1); line-height: 1.6; }
+.tbl th, .tbl td { padding: var(--spacing-m) var(--spacing-s); text-align: left; vertical-align: top; border-bottom: 1px solid var(--c-line); }
+.tbl thead th { background: var(--c-card); font-weight: var(--fw-bold); white-space: nowrap; }
+.tbl tbody th { font-weight: var(--fw-bold); width: 42%; }
+.tbl tr:last-child th, .tbl tr:last-child td { border-bottom: 0; }
+.not-taken { margin-top: var(--spacing-l); }
+.policy .placeholder { color: var(--color-text-secondary); }

@@ -125,12 +125,11 @@ cognitoGw -> cognito : 관리자 권한으로 sub의 Cognito 사용자 이름 �
 alt 지움 또는 이미 없는 계정
   cognito --> cognitoGw : 완료 / 사용자 없음
   cognitoGw --> uc : 지움
-  uc -> cleanupRepo : "뒷정리 대기" 표시 지우기 (sub) [UFR-PREP-040]
-  activate cleanupRepo
-  cleanupRepo -> db : 뒷정리 대기 줄 지우기 (짧은 트랜잭션 하나)
-  db --> cleanupRepo : 완료
-  cleanupRepo --> uc : 완료
-  deactivate cleanupRepo
+  note right of uc
+    "뒷정리 대기" 줄을 바로 지우지 않고 탈퇴 표시로 남김 (D-43, 2026-12-14).
+    남은 접근 토큰(가정 최대 1시간)으로 P06 다시 가입을 막음.
+    접근 토큰 유효 시간이 지난 뒤 첫 아침 작업 4단계가 지움 [UFR-PREP-040]
+  end note
 else 오류·시간 초과
   cognito --> cognitoGw : 오류 또는 응답 없음
   cognitoGw --> uc : 실패

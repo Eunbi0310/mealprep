@@ -34,6 +34,14 @@ info:
 
     **가정 표시**: description에 `(가정)`이 붙은 제약 값은 사용자 팀·데이터 설계 확정 전 값. 범위 값(먹을 날 1 ~ 14,
     통 수 1 ~ 28, 일수 1 ~ 60 등)은 설정 값(Parameter Store)이라 바뀔 수 있고, 서버가 설정 값으로 다시 검증함.
+
+    **운영 경로·머리글 (2026-12-12 개발 계획 보완, 경로 수 27개에 넣지 않음)**:
+    - `GET /health` 프로세스만 봄(200 UP), `GET /health/ready` 저장소·설정 값까지 봄(200 UP / 503 DOWN). 토큰 없음,
+      진입점 경로에 넣지 않음 (HighLevel 6.5 5번)
+    - 요청 머리글 `X-Client-Version`(화면 앱 버전, 로그에만 남김), `X-Request-Id`(진입점이 넣음, 없으면 서비스가 만듦)
+    - 진입점이 직접 만든 429는 본문에 `code`가 없어 화면 API 층이 `TOO_MANY_REQUESTS`로 맞춤. 서비스는 429를 돌려주지 않음
+    - v1.1 칸에 기본값이 아닌 값이 오면(예: `oneContainerShortcut: true`, `swapped: true`, 통 메뉴 RECIPE) v1.0 서버는
+      400 `VALIDATION_ERROR`로 거절 (`docs/develop/dev-plan.md` 결정 D-04)
   contact:
     name: mealprep 설계팀 (아키)
 
@@ -82,9 +90,12 @@ paths:
         P01. 10 오늘 화면 한 장을 한 번에 채움 (R8, 결정 1). 응답 범위는 api-path-list.md 3장.
         GET이지만 진행 중 판이 끝 조건을 넘었으면 "판 마쳐짐"을 판 번호 고유 키로 넣음 (두 번 불러도 결과 1개, P4).
         반 진행 숫자는 넣지 않음 (P26 따로). 외부 호출 0개, 2초 목표 (NFR-P7).
+        2026-12-12 보완 (개발 계획 결정 D-02): 기기 판 사본을 다시 채우고 13 이번 판 통 목록을 그리도록 `plan`(판 사본)·
+        `notificationStatus`를 더하고, `progress`는 판 끝남에도 채우며 `lastPlanId`는 상태와 상관없이 가장 최근 끝난 판
+        번호를 줌. 필드 더하기만 함 (HighLevel 6.5 3번). 새 경로는 만들지 않음 (경로 수 27개 그대로)
       operationId: getToday
       x-path-id: P01
-      x-user-story: [UFR-PREP-170, UFR-PREP-220, UFR-PREP-230, UFR-PREP-240, UFR-PREP-260, UFR-PREP-270, UFR-PREP-290, UFR-PREP-420]
+      x-user-story: [UFR-PREP-170, UFR-PREP-210, UFR-PREP-220, UFR-PREP-230, UFR-PREP-240, UFR-PREP-260, UFR-PREP-270, UFR-PREP-290, UFR-PREP-410, UFR-PREP-420]
       x-controller: TodayRouter
       responses:
         '200':
@@ -104,11 +115,11 @@ paths:
                       mealDayOrder: 2
                       status: UNDECIDED
                       menu:
-                        kind: RECIPE
-                        recipeId: rcp-012
-                        recipeVersion: 3
-                        name: 닭가슴살 카레
-                        myMenuId: null
+                        kind: MY_MENU
+                        recipeId: null
+                        recipeVersion: null
+                        name: 엄마표 제육
+                        myMenuId: 77
                     progress: { madeCount: 5, eatenCount: 2, remainingCount: 3 }
                     lunchboxDays: 12
                     planOrdinal: 3
@@ -116,16 +127,41 @@ paths:
                     showFlavorLink: false
                     planEndSummary: null
                     nextPlanDate: null
-                    lastPlanId: null
+                    lastPlanId: 1031
                     appNotices: []
                     challengeId: null
+                    notificationStatus: ACCEPTED
+                    plan:
+                      planId: 1042
+                      status: IN_PROGRESS
+                      mealDates: ['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']
+                      containers:
+                        - containerId: 1
+                          mealDayOrder: 1
+                          status: EATEN
+                          checkedDate: '2026-12-08'
+                          menu: { kind: MY_MENU, recipeId: null, recipeVersion: null, name: 엄마표 제육, myMenuId: 77 }
+                        - containerId: 2
+                          mealDayOrder: 1
+                          status: EATEN
+                          checkedDate: '2026-12-08'
+                          menu: null
+                        - containerId: 3
+                          mealDayOrder: 2
+                          status: UNDECIDED
+                          checkedDate: null
+                          menu: { kind: MY_MENU, recipeId: null, recipeVersion: null, name: 엄마표 제육, myMenuId: 77 }
+                        - { containerId: 4, mealDayOrder: 3, status: UNDECIDED, checkedDate: null, menu: null }
+                        - { containerId: 5, mealDayOrder: 4, status: UNDECIDED, checkedDate: null, menu: null }
+                      myMenus:
+                        - { myMenuId: 77, name: 엄마표 제육 }
                 ended:
                   summary: 판 끝남 (예정일 아직 없음)
                   value:
                     status: ENDED
                     planId: 1042
                     todayContainer: null
-                    progress: null
+                    progress: { madeCount: 5, eatenCount: 3, remainingCount: 1 }
                     lunchboxDays: null
                     planOrdinal: null
                     returnContainers: []
@@ -135,6 +171,18 @@ paths:
                     lastPlanId: 1042
                     appNotices: []
                     challengeId: null
+                    notificationStatus: NOT_ASKED
+                    plan:
+                      planId: 1042
+                      status: ENDED
+                      mealDates: ['2026-12-11', '2026-12-12', '2026-12-13', '2026-12-14']
+                      containers:
+                        - { containerId: 1, mealDayOrder: 1, status: EATEN, checkedDate: '2026-12-11', menu: null }
+                        - { containerId: 2, mealDayOrder: 2, status: EATEN, checkedDate: '2026-12-12', menu: null }
+                        - { containerId: 3, mealDayOrder: 3, status: EATEN, checkedDate: '2026-12-13', menu: null }
+                        - { containerId: 4, mealDayOrder: 4, status: NOT_EATEN, checkedDate: '2026-12-14', menu: null }
+                        - { containerId: 5, mealDayOrder: 4, status: UNDECIDED, checkedDate: null, menu: null }
+                      myMenus: []
                 noPlan:
                   summary: 판 없음 (다음 판 예정일 있음)
                   value:
@@ -153,6 +201,8 @@ paths:
                       - kind: NEXT_PLAN_DAY_BEFORE
                         noticeDate: '2026-12-20'
                     challengeId: null
+                    notificationStatus: ACCEPTED
+                    plan: null
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -206,6 +256,9 @@ paths:
       summary: 판 시작 (첫 가입+판 시작·가입한 사람·1통 지름길·다음 판 모두 같은 본문)
       description: |
         P06 (결정 3). 처음 보는 `sub`면 회원을 만들며 판을 시작함 (동의 값 필수, 없으면 400 `CONSENT_REQUIRED`).
+        다만 탈퇴 표시(뒷정리 대기 `pending_cleanups`)가 남은 `sub`는 회원을 만들지 않고 401 `MEMBER_NOT_FOUND`
+        (탈퇴 뒤 남은 토큰으로 다시 가입돼 지울 수 없는 회원이 생기는 것을 막음, dev-plan D-43). 동의 검사보다 먼저 봄.
+        같은 소셜 계정으로 다시 로그인하면 Cognito가 새 sub를 주므로 새 회원으로 시작함 (UFR-PREP-040).
         이미 가입한 사람이 보낸 동의 값은 무시 (처음 동의 기록 유지). 지난 판 번호는 받지 않고 서버가 본인 마지막
         끝난 판을 찾아 이어 하기를 판정함. 진행 중 판이 있으면 409 `PLAN_IN_PROGRESS_EXISTS`.
         1통 지름길(v1.1)은 먹을 날 [오늘] 하나·확정 통 수 1이어야 하고, 통 1개를 함께 만듦.
@@ -306,7 +359,12 @@ paths:
       summary: 판 짜기 안내 바탕 조회 (안내 규칙·기준 통 수·메뉴 짝·나눔 일수·범위·진행 중 판)
       description: |
         P03. 읽기만 함. 안내 규칙 번호는 1(첫 판)·2(나만의 기준)·3(모자랐음 +1)·5(모두 건너뜀) 중 하나.
+        규칙 3의 +1은 P19가 나만의 기준을 정할 때 한 번만 더함 (기준 = 만든 통 + 1). 여기서는 기준 통 수를 그대로 돌려주고
+        규칙 번호 3으로 까닭만 알림 (두 번 늘지 않음, dev-plan D-36).
         규칙 4(불러오기 실패)는 이 응답을 못 받았을 때 화면이 고름. 안내 문구는 화면이 만듦.
+        회원 줄이 없는 sub(로그인만 하고 P06 전, 탈퇴 뒤 남은 토큰 포함)도 401이 아니라 200 규칙 1
+        (기준 통 수 null, 진행 중 판 null). 가입은 P06에서만 하므로 가입 직전 조회는 정상 상태임 (dev-plan D-42).
+        회원을 만들지 않고 아무것도 쓰지 않음. 남은 토큰은 P06·P01에서 401 `MEMBER_NOT_FOUND`로 걸림.
       operationId: getPlanGuide
       x-path-id: P03
       x-user-story: [UFR-PREP-060, UFR-PREP-070, UFR-PREP-075, UFR-PREP-080, UFR-PREP-090, UFR-PREP-430]
@@ -329,7 +387,16 @@ paths:
                 ruleVersion: '2026.12-1'
                 inProgressPlanId: null
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: 토큰 없음·틀림 (진입점). 회원 줄이 없는 sub는 401이 아니라 200 규칙 1 (D-42)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: UNAUTHORIZED
+                message: 다시 로그인해 주세요
+                details: []
+                context: null
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -340,6 +407,9 @@ paths:
       summary: 먹을 날 달력 (첫 판 시작 날, 기록 있는 날)
       description: |
         P04. 기록 있는 날 = 그날 먹음·못 먹음·버림 체크가 하나라도 있는 한국 날짜 (가정).
+        "체크" = 판 안에서 누른 바꿈만 (방법 `AT_THE_TIME`·`CORRECTION`, 누른 시각의 한국 날짜, 늦은 체크 포함).
+        판 끝 뒤 바꿈(`PLAN_END_FILL` 빈칸 메우기·`REVIEW` 상함이 보임·`RESULT_CORRECTION` 판 결과 고치기)은
+        달력에 잡지 않음. 그 값은 판 결과(P20)·지난 판 목록(P02)에서만 보임 (dev-plan D-46).
         조회 기간은 최대 26주 (가정). from이 to보다 늦거나 26주를 넘으면 400.
       operationId: getCalendar
       x-path-id: P04
@@ -384,7 +454,9 @@ paths:
     get:
       tags: [Plan]
       summary: 기록 있는 지난 날 그날 기록 (보기만)
-      description: P05. 그날 체크한 통 목록. 기록이 없으면 빈 목록. 이 경로로 고치지 않음 (고치기는 P11).
+      description: |
+        P05. 그날 체크한 통 목록 (통마다 그날 마지막 상태). 기록이 없으면 빈 목록. 이 경로로 고치지 않음 (고치기는 P11).
+        P04와 같은 기준: 판 안에서 누른 바꿈(`AT_THE_TIME`·`CORRECTION`)만, 판 끝 뒤 바꿈은 뺌 (D-46).
       operationId: getCalendarDay
       x-path-id: P05
       x-user-story: [UFR-PREP-060]
@@ -756,7 +828,7 @@ paths:
                   screenOpenedAt: null
       responses:
         '200':
-          description: '반영됨·이미 반영됨 (`alreadyApplied`), 늦게 온 체크면 `lateCheck: true`'
+          description: '반영됨·이미 반영됨 (`alreadyApplied`). 확정 마감 뒤 도착해 최신 값에만 들었으면 `lateCheck: true` (D-35)'
           content:
             application/json:
               schema:
@@ -1040,6 +1112,8 @@ paths:
       description: |
         P16. 한 트랜잭션으로 본인 기록을 모두 지우고 "뒷정리 대기"를 남긴 뒤 Cognito 계정을 지움.
         Cognito 지우기가 실패해도 기록 지움은 끝났으므로 204 (prep-worker 아침 작업이 다시 함).
+        뒷정리 대기 줄은 Cognito 지우기가 성공해도 바로 지우지 않고 "탈퇴 표시"로 둠: 접근 토큰 유효 시간(가정 1시간)이
+        지난 뒤 첫 아침 작업이 지움. 그동안 남은 토큰의 P06 다시 가입을 막음 (D-43).
         DELETE라 멱등 키 없음. 회원이 이미 없어도(다시 부름) 401이 아니라 204 (이 경로만 예외).
       operationId: withdrawMember
       x-path-id: P16
@@ -1113,6 +1187,7 @@ paths:
       description: |
         P18 (보낼 목록 경로). `fills` 목록과 `allEaten` 중 하나만 보냄. "안 정함" 통만 바꾸고 이미 정해진 통은 건너뜀.
         확정 값 = "판 마쳐짐" 때 값 + 판 끝 빈칸 메우기 (가정, 확인 필요). 챌린지 판이면 완주를 다시 판정 (v1.1).
+        메운 통은 달력(P04·P05)의 "기록 있는 날"에 잡히지 않음 (메운 날은 먹은 날이 아님, D-46).
         "지금은 넘어갈게요"는 요청 없음.
       operationId: fillBlanks
       x-path-id: P18
@@ -1176,9 +1251,14 @@ paths:
       summary: 통별 까닭·양 답 + 나만의 기준 정해짐
       description: |
         P19 (보낼 목록 경로). 한 판에 한 번만 받음: 다른 멱등 키로 또 오면 409 `ALREADY_ANSWERED`.
-        `containerAnswers`와 `sameReasonForAll` 중 하나만 (모두 같은 까닭은 못 먹음·버림 통마다 펼쳐 남김).
+        `containerAnswers`와 `sameReasonForAll` 중 하나만. 모두 같은 까닭은 못 먹음 통마다만 펼쳐 남김.
+        상해서 버림 통은 미리 정한 "상함이 보임"을 그대로 두고, 못 먹음 통이 0개면 펼칠 통이 없어 무시함 (D-37).
+        쓰지 않는 칸은 빼도 되고 null이어도 됨 (둘 다 "없음", D-38).
         먹음 통에 까닭이 오거나 모두 먹지 않은 판에 양 답이 오면 400 `NOT_ASKABLE_CONTAINER`.
         글을 쓰는 칸 0개 ("기타"는 고르기만, NFR-S1). 못 먹음 통에 "상함이 보임"이면 그 통을 "상해서 버림"으로 바꿈.
+        이 바꿈은 판 결과 최신 값만 다시 셈 (확정 값은 판 끝 값 그대로, 완료율은 둘 다 그대로, D-39).
+        통마다 남기는 답: 못 먹음 → 까닭 또는 건너뜀, 상해서 버림 → 상함이 보임, 빈칸 → 안 물음(NOT_ASKED),
+        먹음 통은 줄을 남기지 않음 (D-37).
       operationId: recordReflection
       x-path-id: P19
       x-user-story: [UFR-PREP-310, UFR-PREP-340]
@@ -1267,6 +1347,8 @@ paths:
       description: |
         P20. 화면에 보이는 값은 최신 값 (회사 지표는 확정 값). 완료율 = 먹음 통 ÷ 만든 통, 만든 통 0이면 null.
         사 먹었다면 금액 = 먹은 통 × 점심값(설정 값, 현재 9,500원), 먹은 통 0이면 null. 처음 본 시각을 남김 (지표 7).
+        판 기간(`mealDates`)과 이번 판 메뉴(`menus`)는 17 메뉴 그림 줄·20 "지난 판 · 12월 9일 ~ 12월 13일"용
+        (2026-12-12 보완, 결정 D-41). 이미 잠가 읽은 판·통에서 만듦 (읽기 더함 0번, 표·칸 바뀜 0)
       operationId: getPlanResult
       x-path-id: P20
       x-user-story: [UFR-PREP-320, UFR-PREP-330, UFR-PREP-340, UFR-PREP-380, UFR-PREP-400]
@@ -1283,6 +1365,18 @@ paths:
               example:
                 planId: 1042
                 noContainerRecord: false
+                mealDates: ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']
+                menus:
+                  - kind: MY_MENU
+                    recipeId: null
+                    recipeVersion: null
+                    name: 엄마표 제육
+                    myMenuId: 77
+                  - kind: MY_MENU
+                    recipeId: null
+                    recipeVersion: null
+                    name: 닭가슴살 덮밥
+                    myMenuId: 78
                 numbers:
                   madeCount: 5
                   eatenCount: 4
@@ -1301,6 +1395,7 @@ paths:
                   basePlanId: 1042
                 nextSchedule:
                   defaultDays: 7
+                  minDays: 1
                   scheduledDate: null
                   firstDays: null
                 challengeCompleted: null
@@ -1388,6 +1483,11 @@ paths:
       description: |
         P22. 처음: 처음 정한 일수 고정 + 예정일 = 마친 날 + 일수. 같은 값이 다시 오면 바뀜 없음.
         다른 값이 다시 오면 예정일·지금 일수만 새 값, 처음 정한 일수와 미룬 횟수는 그대로 (8장 3번, 미루기는 P23만).
+        처음 정한 일수 고정은 PRD FR-09-1·NFR-C8 그대로 둠 (1일 → 7일로 바꿔도 이어 하기는 1일로 셈, dev-plan D-44).
+        예정일(마친 날 + 일수)이 오늘(한국 날짜)보다 이르면 저장하지 않고 400 `OUT_OF_RANGE`, `context.minDays` =
+        오늘 이후가 되는 가장 작은 일수 (D-45). 판 끝을 앱 열 때 판정해(ADR-020) 늦게 연 사람이 지난 날을 안 고르게 함.
+        검사 차례: 범위(1 ~ 60) → 같은 값 다시 옴(바뀜 없음 200, 날짜 검사 안 함) → 지난 날 검사.
+        오늘은 고를 수 있음 (예정일 = 오늘). 하루 전 알림 날이 지났으면 예약하지 않음 (앱 오늘 화면 안내로 대신).
         알림 동의가 "받음"이고 예정일이 바뀌면 예약을 다시 넣음. `askNotificationConsent`가 true면 화면이 동의를 물음.
       operationId: setNextSchedule
       x-path-id: P22
@@ -1417,16 +1517,26 @@ paths:
                 postponeCount: 0
                 askNotificationConsent: true
         '400':
-          description: 정수가 아님 또는 범위 밖 (1 ~ 60일)
+          description: 정수가 아님, 범위 밖 (1 ~ 60일), 또는 예정일이 오늘보다 이름 (D-45)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: OUT_OF_RANGE
-                message: 60일까지 정할 수 있어요
-                details: [{ field: days, reason: 1 ~ 60 사이 정수여야 함 }]
-                context: null
+              examples:
+                outOfRange:
+                  summary: 범위 밖
+                  value:
+                    code: OUT_OF_RANGE
+                    message: 60일까지 정할 수 있어요
+                    details: [{ field: days, reason: 1 ~ 60 사이 정수여야 함 }]
+                    context: null
+                pastDate:
+                  summary: 예정일이 오늘보다 이름 (마친 날 12-10, 오늘 12-14, 3일 보냄)
+                  value:
+                    code: OUT_OF_RANGE
+                    message: 4일부터 정할 수 있어요
+                    details: [{ field: days, reason: 예정일이 오늘 이후가 되게 4일 이상이어야 함 }]
+                    context: { minDays: 4 }
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -1907,7 +2017,6 @@ components:
       properties:
         code:
           type: string
-          description: 기계가 읽는 오류 이름 (대문자 스네이크)
           enum:
             - VALIDATION_ERROR
             - OUT_OF_RANGE
@@ -1931,6 +2040,10 @@ components:
             - NOTIFICATION_CONSENT_REQUIRED
             - CHALLENGE_ENDED
             - INTERNAL_ERROR
+            - TOO_MANY_REQUESTS
+          description: |
+            기계가 읽는 오류 이름 (대문자 스네이크). `TOO_MANY_REQUESTS`는 서비스가 돌려주지 않고, 진입점이 직접 만든 429를
+            화면 API 층이 맞춘 값 (ADR-011, 2026-12-12 보완)
           example: PLAN_ENDED
         message:
           type: string
@@ -1949,7 +2062,8 @@ components:
             화면이 다음 동작에 쓰는 값. 없으면 null. 쓰는 키:
             `inProgressPlanId`(PLAN_IN_PROGRESS_EXISTS), `containers`·`progress`(CONTAINERS_ALREADY_RECORDED),
             `checkedCount`(BELOW_CHECKED_COUNT), `progress`(ALL_CONTAINERS_CHECKED),
-            `consentStatus`(NOTIFICATION_CONSENT_REQUIRED), `containerIds`(CONTAINER_NOT_FOUND)
+            `consentStatus`(NOTIFICATION_CONSENT_REQUIRED), `containerIds`(CONTAINER_NOT_FOUND),
+            `minDays`(P22 예정일이 오늘보다 이른 OUT_OF_RANGE, D-45)
           example: { inProgressPlanId: 1042 }
     FieldError:
       type: object
@@ -2084,6 +2198,9 @@ components:
           allOf:
             - $ref: '#/components/schemas/Progress'
           nullable: true
+          description: |
+            진행 현황. IN_PROGRESS·ENDED일 때 채움 (ENDED는 통의 지금 상태 = 최신 값 기준, remainingCount = 빈칸 수).
+            BEFORE_RECORD·NO_PLAN이면 null (2026-12-12 보완)
         lunchboxDays:
           type: integer
           nullable: true
@@ -2119,7 +2236,9 @@ components:
           type: integer
           format: int64
           nullable: true
-          description: 지난 판 번호 (판 없음·판 끝남)
+          description: |
+            가장 최근 끝난 판 번호. 판 상태와 상관없이 채움(진행 중 판이 있어도 그 앞의 끝난 판), 끝난 판이 없으면 null.
+            ENDED면 planId와 같음 (2026-12-12 보완, 20 돌아보기가 씀)
           example: 1042
         appNotices:
           type: array
@@ -2132,6 +2251,21 @@ components:
           nullable: true
           description: 참여 중 챌린지 번호 (v1.1)
           example: null
+        notificationStatus:
+          type: string
+          nullable: true
+          description: |
+            예정일 알림 동의 상태 (회원 칸 `notification_status`). NOT_ASKED 안 물음, ACCEPTED 받음, DECLINED 안 받음.
+            21 내 정보 알림 스위치의 지금 값 (2026-12-12 보완). 회원이 있으면 늘 채움
+          enum: [NOT_ASKED, ACCEPTED, DECLINED]
+          example: ACCEPTED
+        plan:
+          allOf:
+            - $ref: '#/components/schemas/PlanSnapshot'
+          nullable: true
+          description: |
+            planId 판의 사본 (BEFORE_RECORD·IN_PROGRESS·ENDED일 때 채움, NO_PLAN이면 null). 화면은 이 값으로 기기 판 사본을
+            다시 채우고 13 이번 판 통 목록·먹을 날 줄을 그림 (2026-12-12 보완, 결정 D-02)
     PlanEndSummary:
       type: object
       required: [endedDate, madeCount, blankCount]
@@ -2161,6 +2295,63 @@ components:
           type: string
           format: date
           example: '2026-12-20'
+    PlanSnapshot:
+      type: object
+      description: |
+        판 하나의 사본 (P01 `plan`, 2026-12-12 보완). 저장소 표 바뀜 없음: plans.meal_dates·status, containers 줄,
+        my_menus 줄, 통 상태 이력의 마지막 누른 시각에서 만듦
+      required: [planId, status, mealDates, containers, myMenus]
+      properties:
+        planId:
+          type: integer
+          format: int64
+          example: 1042
+        status:
+          type: string
+          description: 판 상태 (plans.status)
+          enum: [BEFORE_RECORD, IN_PROGRESS, ENDED]
+          example: IN_PROGRESS
+        mealDates:
+          type: array
+          description: 먹을 날 목록 (한국 날짜, 오름차순, 1 ~ 14개)
+          items:
+            type: string
+            format: date
+          example: ['2026-12-08', '2026-12-09']
+        containers:
+          type: array
+          description: 통 전체 (통 번호 오름차순, 통 기록 전이면 빈 목록, 최대 28개)
+          items:
+            $ref: '#/components/schemas/PlanSnapshotContainer'
+        myMenus:
+          type: array
+          description: 이 판의 내 메뉴 (번호 오름차순, 없으면 빈 목록). 08 메뉴 고르기 창이 씀
+          items:
+            $ref: '#/components/schemas/MyMenuSummary'
+    PlanSnapshotContainer:
+      allOf:
+        - $ref: '#/components/schemas/Container'
+        - type: object
+          required: [checkedDate]
+          properties:
+            checkedDate:
+              type: string
+              format: date
+              nullable: true
+              description: |
+                지금 상태가 된 체크의 누른 날 (통 상태 이력 마지막 줄 pressed_at의 한국 날짜). UNDECIDED면 null
+              example: '2026-12-09'
+    MyMenuSummary:
+      type: object
+      required: [myMenuId, name]
+      properties:
+        myMenuId:
+          type: integer
+          format: int64
+          example: 77
+        name:
+          type: string
+          example: 엄마표 제육
 
     # ---------------------------------------------------------- P02
     EndedPlanListResponse:
@@ -2205,7 +2396,9 @@ components:
       properties:
         guideRuleNo:
           type: integer
-          description: 안내 규칙 번호. 1 첫 판, 2 나만의 기준, 3 모자랐음 +1, 5 모두 건너뜀 (4는 화면이 고름)
+          description: |
+            안내 규칙 번호. 1 첫 판, 2 나만의 기준, 3 모자랐음 +1, 5 모두 건너뜀 (4는 화면이 고름).
+            규칙 3도 baseContainerCount는 나만의 기준 그대로 (+1은 P19가 기준에 이미 넣음, D-36)
           enum: [1, 2, 3, 5]
           example: 2
         baseContainerCount:
@@ -2938,10 +3131,14 @@ components:
           items:
             $ref: '#/components/schemas/ContainerAnswer'
         sameReasonForAll:
-          allOf:
-            - $ref: '#/components/schemas/Reason'
+          type: string
           nullable: true
-          description: 모두 같은 까닭 (못 먹음·버림 통마다 펼쳐 남김)
+          description: |
+            모두 같은 까닭 (못 먹음 통마다만 펼쳐 남김, 상해서 버림 통은 "상함이 보임" 그대로, D-37).
+            값은 Reason과 같음. allOf + nullable로 쓰면 모의 서버(Prism)가 null을 enum 위반으로 막아
+            직접 적음 (D-38). 빼거나 null이면 "없음"
+          enum: [TOO_MUCH, SCHEDULE, UNSURE_SAFE, BORED, LOOKED_SPOILED, OTHER]
+          example: null
         portionAnswer:
           type: string
           nullable: true
@@ -3032,7 +3229,7 @@ components:
           example: 0.8
     PlanResultResponse:
       type: object
-      required: [planId, noContainerRecord, numbers, cheerMessageType, lunchPriceWon, nextSchedule]
+      required: [planId, noContainerRecord, mealDates, menus, numbers, cheerMessageType, lunchPriceWon, nextSchedule]
       properties:
         planId:
           type: integer
@@ -3041,11 +3238,34 @@ components:
         noContainerRecord:
           type: boolean
           example: false
+        mealDates:
+          type: array
+          description: |
+            이 판의 먹을 날 (plans.meal_dates, 한국 날짜, 오름차순, 1 ~ 14개, 늘 채움). 20 판 기간은 첫 날 ~ 마지막 날
+            (빠진 날이 있어도 두 끝만 씀). PlanSnapshot.mealDates와 같은 모양 (2026-12-12 보완, D-41)
+          minItems: 1
+          maxItems: 14
+          items:
+            type: string
+            format: date
+          example: ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']
+        menus:
+          type: array
+          description: |
+            이번 판 메뉴 (통에 복사해 둔 메뉴, NFR-A3). 통 번호 오름차순으로 처음 나온 차례, 같은 메뉴(kind + name)는 1번,
+            메뉴 안 붙인 통은 뺌, 개수 자르지 않음 (화면이 4개 + "+n"). 메뉴를 하나도 안 붙인 판·통 기록 없음 판은
+            빈 목록 (null 아님) → 화면은 그림 줄을 숨김 (uiux 4-17·12장 33번). 2026-12-12 보완, D-41
+          maxItems: 28
+          items:
+            $ref: '#/components/schemas/ContainerMenu'
         numbers:
           $ref: '#/components/schemas/ResultNumbers'
         cheerMessageType:
           type: string
-          description: 응원 문구 종류 (먹은 끼니를 먼저 말하는 것만, 문구는 화면, 종류 이름 가정)
+          description: |
+            응원 문구 종류 (먹은 끼니를 먼저 말하는 것만, 문구는 화면, D-40). ALL_EATEN 만든 통을 모두 먹음,
+            EATEN_FIRST 먹은 통이 있음, NEXT_TRY 먹은 통 0개, NO_CONTAINER_RECORD 통 기록 없는 판
+          enum: [ALL_EATEN, EATEN_FIRST, NEXT_TRY, NO_CONTAINER_RECORD]
           example: EATEN_FIRST
         eatOutCostWon:
           type: integer
@@ -3072,13 +3292,21 @@ components:
           example: null
     NextScheduleSummary:
       type: object
-      required: [defaultDays]
+      required: [defaultDays, minDays]
       properties:
         defaultDays:
           type: integer
           minimum: 1
           description: 다음 판 기본 일수 (설정 값 7)
           example: 7
+        minDays:
+          type: integer
+          minimum: 1
+          description: |
+            지금 정하면 예정일이 오늘보다 이르지 않은 가장 작은 일수 = max(범위 최소 1, 오늘 − 마친 날) (D-45).
+            P22는 이보다 작은 값을 400으로 거절함. 범위 최대(60)보다 크면 이 판은 일수를 정할 수 없음
+            (화면은 "쉬었다가 할래요"를 숨기고 정하지 않은 채 닫음). 화면 18 바꾸기의 최소·처음 값에 씀
+          example: 1
         scheduledDate:
           type: string
           format: date

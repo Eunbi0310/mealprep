@@ -69,13 +69,13 @@ else 검증 통과
         uc --> router : 400 Bad Request {물을 수 없는 통}
       else 받음
         uc -> refl : 통별 답 만들기(Plan, 답)
-        refl -> refl : 통마다 "까닭" / "건너뜀" / "안 물음"(먹음 통) 나눠 남김 (NFR-C14)\n상해서 버림 통은 "상함이 보임" 미리 정함
+        refl -> refl : 못 먹음 통 "까닭"·"건너뜀" / 빈칸 통 "안 물음" 나눠 남김, 먹음 통은 줄 없음 (NFR-C14)\n상해서 버림 통은 "상함이 보임" 미리 정함 (D-37)
         refl --> uc : Reflection
         opt 못 먹음 통에 "상함이 보임"
           uc -> plan : 그 통을 "상해서 버림"으로 바꿈 (방법 "돌아보기", 이력 남음) [UFR-PREP-310]
           plan --> uc : 바뀐 통
-          uc -> resultRepo : 판 결과의 안전한 버림 수 다시 셈해 저장 (완료율은 그대로)
-          resultRepo -> db : 판 결과 한 줄의 버림·못 먹음 수 칸 고침
+          uc -> resultRepo : 판 결과 최신 값의 안전한 버림 수 다시 셈해 저장 (확정 값·완료율 그대로, D-39)
+          resultRepo -> db : 판 결과 한 줄의 최신 값 칸만 고침
         end
         uc -> stdRepo : 지난 나만의 기준 읽기
         stdRepo -> db : 회원 번호로 가장 최근 나만의 기준 조회
@@ -109,7 +109,8 @@ end
 deactivate router
 
 note over router, db
-  "모두 같은 까닭"은 Router가 못 먹음·버림 통마다 같은 까닭 목록으로 펼쳐 UseCase에 넘김
+  "모두 같은 까닭"은 Reflection이 못 먹음 통에만 펼침. 버림 통은 "상함이 보임" 그대로, 못 먹음 0개면 무시 (D-37)
+  쓰지 않는 칸은 빼도·null이어도 "없음" (D-38). "모자랐음"이면 기준 = 만든 통 + 1을 여기서 한 번만 (D-36)
   글을 쓰는 칸 0개: Pydantic 모델에 자유 글 칸을 두지 않음 ("기타"는 고르기만)
   외부 호출 0개. 설정 값은 메모리 (5분마다 다시 읽음, Parameter Store 호출은 ConfigProvider 안쪽 일)
 end note

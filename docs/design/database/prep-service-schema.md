@@ -3,7 +3,9 @@
 - 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 4 데이터 설계 (prep-service 담당)  
 - 대상: AWS RDS PostgreSQL 16 (가정), 데이터베이스 `prep`, 스키마 `prep`. recipe-service와 저장소 공유 없음  
 - 근거: `docs/design/database/prep-service.md` (표 정의·결정), `docs/design/class/prep-service.puml` (`{X}Row` 21개)  
-- 실행 차례: 아래 sql 블록 1 ~ 7을 위에서 아래로. 한 트랜잭션으로 묶어 실행 권장 (블록 0 `BEGIN`, 블록 8 `COMMIT`)  
+- 실행 차례: 아래 sql 블록 1 ~ 7을 위에서 아래로(6-1 집계 조회 포함). 한 트랜잭션으로 묶어 실행 권장  
+  (블록 0 `BEGIN`, 블록 8 `COMMIT`)  
+- 대상 버전: 운영·로컬 모두 PostgreSQL 18로 맞춤 (HighLevel 8.2.1, 2026-12-12 개발 계획 결정 D-32). 위 "16 (가정)"은 지난 값  
 - Alembic 첫 바꾸기 파일은 이 스크립트를 기준으로 씀. 함수(`is_valid_result_numbers`)·부분 색인 조건은  
   자동 생성(autogenerate)이 놓치므로 `op.execute`로 손으로 넣음  
 - 검사: `python -I .temp/tools/check-sql.py docs/design/database/prep-service-schema.md` (PostgreSQL 파서 검사).  
@@ -608,6 +610,40 @@ CREATE TABLE challenge_period_ends (
         CHECK (outcome IN ('NOT_COMPLETED', 'COMPLETION_KEPT', 'JUDGED_ON_PLAN_END'))
 );
 COMMENT ON TABLE challenge_period_ends IS '챌린지 기간 끝남 기록 (참가 하나에 1줄, 몰아 돌아도 1개)';
+```
+
+## 6-1. 회사 지표 집계 조회 (v1.0, 2026-12-12 개발 계획 보완)
+
+- 근거: HighLevel 9.4 3번·15.2 8번(사용자 팀 확정 "개인 번호 없는 집계 조회 v1.0"), 데이터 설계 5-2 회사 지표 식  
+- 표가 아닌 조회(VIEW). 회원 번호·sub·판 번호 칸 0개. 운영자는 기록 남는 열람 계정으로만 읽음 (NFR-PREP-035)  
+- 완료율 = Σ 확정 먹은 통 ÷ Σ 확정 만든 통 (판별 비율 평균 아님). 통 기록 없음 판은 만든 통 0이라 분모에 안 듦
+
+```sql
+SET search_path TO prep;
+
+CREATE VIEW company_metrics_monthly AS
+SELECT
+    date_trunc('month', r.ended_date)::date                                        AS ended_month,
+    p.release_no                                                                    AS release_no,
+    count(*)                                                                        AS ended_plan_count,
+    count(*) FILTER (WHERE NOT r.no_container_record)                               AS recorded_plan_count,
+    sum((r.confirmed_numbers ->> 'made_count')::int)                                AS made_sum,
+    sum((r.confirmed_numbers ->> 'eaten_count')::int)                               AS eaten_sum,
+    sum((r.confirmed_numbers ->> 'blank_count')::int)                               AS blank_sum,
+    sum((r.confirmed_numbers ->> 'eaten_count')::int)::numeric
+      / NULLIF(sum((r.confirmed_numbers ->> 'made_count')::int), 0)                 AS completion_rate,
+    count(*) FILTER (WHERE p.kept_suggestion AND NOT r.no_container_record)         AS kept_suggestion_plan_count,
+    sum((r.confirmed_numbers ->> 'eaten_count')::int) FILTER (WHERE p.kept_suggestion)::numeric
+      / NULLIF(sum((r.confirmed_numbers ->> 'made_count')::int)
+               FILTER (WHERE p.kept_suggestion), 0)                                 AS kept_suggestion_completion_rate,
+    count(*) FILTER (WHERE EXISTS (
+        SELECT 1 FROM plans n WHERE n.previous_plan_id = r.plan_id))                AS continued_plan_count
+FROM plan_results r
+JOIN plans p ON p.plan_id = r.plan_id
+GROUP BY date_trunc('month', r.ended_date)::date, p.release_no;
+
+COMMENT ON VIEW company_metrics_monthly IS
+  '회사 지표·AI 도입 조건 지표 월별 집계 (개인 번호 없음, 확정 값 기준, 완료율 = 합 ÷ 합)';
 ```
 
 ## 7. 처음 값 (작업 기록 2줄)

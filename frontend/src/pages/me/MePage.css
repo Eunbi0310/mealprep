@@ -1,0 +1,14 @@
+/* 21 내 정보 (프로토타입 21-내정보.html style 그대로) */
+.section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); }
+.device-off { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.account-line { display: flex; align-items: center; gap: var(--spacing-m); }
+.notify-card .switch-row { min-height: 64px; }
+.notify-card .device-off { padding-bottom: var(--spacing-m); }
+.version { font-size: var(--font-size-body2); color: var(--c-gray-text); min-height: 44px; display: flex; align-items: center; }
+/* 22 탈퇴 확인 */
+.withdraw-sub { margin-top: var(--spacing-s); }
+.erase-list { margin-top: var(--spacing-s); }
+.erase-list li { position: relative; padding-left: 14px; }
+.erase-list li::before { content: "·"; position: absolute; left: 2px; font-weight: var(--fw-bold); }
+.busy-note { text-align: center; font-size: var(--font-size-body2); color: var(--c-gray-text); min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.withdraw-error { justify-content: center; margin: 0 0 var(--spacing-s); }

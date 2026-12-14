@@ -1,0 +1,21 @@
+/* 전역 스타일 진입점. 순서: 글꼴 → 토큰 → 초기화 → 부품 */
+@import './fonts.css';
+@import './variables.css';
+@import './reset.css';
+@import './components.css';
+
+#root { min-height: 100vh; }
+
+/* 뼈대 안 자리 (uiux 4-10 상태 F · 5-7): 원 그래프 자리 #EDEDED 원 64px, 메뉴 그림 자리 #EDEDED 둥근 네모 64px */
+.skeleton-ring { position: absolute; top: var(--spacing-xl); right: var(--spacing-xl); width: 64px; height: 64px; border-radius: 50%; background: var(--c-line); }
+.skeleton-thumb { position: absolute; top: var(--spacing-xl); left: var(--spacing-xl); width: 64px; height: 64px; border-radius: var(--radius-eat); background: var(--c-line); }
+
+/* 글꼴을 크게(150 ~ 200%) 키운 기기 (2026-12-12 대조 · 확인에서 고침)
+   - 건너뛰기 링크: 위 -60px 고정이면 키가 커져 화면 위에 걸쳐 보임 → 제 키만큼 위로 밀어 둠 */
+.skip-link { top: 0; transform: translateY(calc(-100% - 8px)); }
+.skip-link:focus { top: 0; transform: translateY(8px); }
+/* - 아래 고정 버튼 묶음: 키가 늘어나면 본문 끝이 버튼 뒤에 숨음 → BottomCta가 잰 실제 키(--cta-h)만큼 본문 아래 여백을 줌
+     보통 글꼴에서는 프로토타입 값 그대로 (max의 앞 값) */
+body.has-cta .page { padding-bottom: max(calc(56px + 16px + var(--safe-bottom) + 48px), calc(var(--cta-h, 0px) + 24px)); }
+body.has-cta.has-cta-2 .page { padding-bottom: max(calc(56px + 44px + 24px + var(--safe-bottom) + 48px), calc(var(--cta-h, 0px) + 24px)); }
+body.has-cta .toast-wrap { bottom: max(calc(56px + 32px + var(--safe-bottom) + 16px), calc(var(--cta-h, 0px) + 8px)); }

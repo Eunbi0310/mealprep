@@ -1,0 +1,55 @@
+/* 01 첫 화면 · 02 먹을 날 고르기 · 03 통 수 정하기 · 04 가입 안내 (프로토타입 각 화면 style 그대로) */
+
+/* 01 */
+.start-brand { font-size: var(--font-size-h3); font-weight: var(--fw-black); }
+.hero-sub { margin-top: var(--spacing-m); color: var(--color-text-secondary); }
+.steps.card-hero { padding-top: var(--spacing-s); padding-bottom: var(--spacing-s); }
+.steps li { display: flex; align-items: center; gap: var(--spacing-m); padding: var(--spacing-m) 0; }
+.steps li + li { border-top: 1px solid var(--c-line); }
+.steps .no { font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; min-width: 1.6em; }
+.steps .what { flex: 1; min-width: 0; font-weight: var(--fw-bold); }
+.steps .note { white-space: nowrap; font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+.bottom-cta .btn-text { align-self: center; }
+.pending-note { display: flex; align-items: flex-start; gap: var(--spacing-s); }
+
+/* 02 */
+.month { font-weight: var(--fw-bold); margin-bottom: var(--spacing-s); }
+.cal-grid { row-gap: var(--spacing-s); }
+.cal-week { width: 100%; max-width: 48px; padding-bottom: var(--spacing-xs); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--spacing-l); row-gap: var(--spacing-xs); font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+.legend span { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
+.legend .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--c-gray-text); background: var(--c-white); }
+.legend .dot.is-on { background: var(--c-dark); border-color: var(--c-dark); }
+.legend .dot.is-record { background: radial-gradient(circle, var(--c-dark) 0 2px, var(--c-card) 2.5px); border-color: var(--c-gray-text); }
+.cal-card.card-hero { padding-left: var(--spacing-s); padding-right: var(--spacing-s); }
+.cal-card .month, .cal-card .legend { padding: 0 var(--spacing-m); }
+.cal-card .legend { margin-top: var(--spacing-l); }
+.summary-line { display: flex; align-items: center; justify-content: center; gap: var(--spacing-s);
+  min-height: 44px; padding: var(--spacing-s) var(--spacing-l); margin-bottom: var(--spacing-s);
+  border-radius: var(--radius-list); background: var(--c-lime-soft); color: var(--c-dark); font-weight: var(--fw-bold); text-align: center; }
+.bottom-cta .error-text { justify-content: center; margin: 0 0 var(--spacing-s); }
+.bottom-cta .error-text:empty { display: none; }
+
+/* 03 */
+.count-card mp-box-icons { margin-top: var(--spacing-l); }
+
+/* 04 */
+.login-msg { margin-bottom: var(--spacing-m); }
+.login-sheet .check-row { margin: var(--spacing-l) 0; }
+.login-sheet .card-guide { margin-top: var(--spacing-s); }
+.login-sheet .check-row.card-press { border-radius: var(--radius-input); }
+.policy-link { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+.policy-link .icon { width: 16px; height: 16px; }
+.login-btns { display: flex; flex-direction: column; gap: var(--spacing-s); }
+/* 로그인 버튼: 두 회사 지침 색 (style-guide 1-4 4색 예외), 폭 · 높이 56px · 둥글기 12px 같게 */
+.btn-login { position: relative; width: 100%; min-height: 56px; border-radius: var(--radius-input); gap: var(--spacing-s); font-weight: var(--fw-bold); }
+.btn-login svg { width: 20px; height: 20px; flex: none; }
+.btn-login--kakao { background: var(--c-kakao-bg); color: var(--c-kakao-text); }
+.btn-login--kakao svg { color: var(--c-kakao-symbol); }
+.btn-login--google { background: var(--c-white); color: var(--c-google-text); box-shadow: inset 0 0 0 1px var(--c-google-border); }
+.btn-login[aria-disabled="true"] { opacity: 0.4; }
+.inapp-card .card-guide__body > * + * { margin-top: var(--spacing-s); }
+.inapp-card .btn { margin-top: var(--spacing-s); }
+
+/* 03 끊긴 채 판 시작: 단추 위 회색 안내 한 줄 (M1) */
+.cta-note { display: flex; align-items: center; justify-content: center; gap: var(--spacing-xs); margin-bottom: var(--spacing-s); text-align: center; }

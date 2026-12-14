@@ -1,0 +1,6 @@
+/* 11 못 먹음 고르기 · 12 통을 더 만들었나요 · 13 아래 창 (프로토타입 11 · 12 · 13 style 그대로) */
+.sheet__title--thumb { display: flex; align-items: center; gap: var(--spacing-m); }
+.count-sheet__fix { margin-top: var(--spacing-xxl); }
+.count-sheet__fix .sheet__actions { margin-top: var(--spacing-xxl); }
+.count-sheet__note { margin-bottom: var(--spacing-xl); }
+.count-sheet__ask .btn-text { align-self: center; }

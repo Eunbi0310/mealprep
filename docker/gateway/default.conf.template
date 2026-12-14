@@ -1,0 +1,117 @@
+# 로컬 진입점 흉내 (D-01, dev-plan 10-3). 로컬 전용 — 운영 이미지·배포에 쓰지 않음
+# nginx 이미지가 시작할 때 envsubst로 ${GATEWAY_ALLOWED_ORIGIN}·${PREP_UPSTREAM}·${RECIPE_UPSTREAM}만 바꿈
+#
+# /api/prep/**    Authorization: Bearer dev-{sub} 필수 → X-Mealprep-User-Sub: {sub} 로 덮어씀
+#                 들어온 X-Mealprep-User-Sub·X-Mealprep-User-Groups는 버림, X-Request-Id 넣음
+#                 토큰 없음·모양 다름 → 401 {"message":"Unauthorized"} (운영 진입점과 같은 모양, ADR-011)
+# /api/recipes/** GET·HEAD만, 토큰 없이 통과. 사용자 머리글 둘은 지움
+# 운영 진입점(JWT 인증기)은 dev- 토큰을 거절하므로 이 규칙이 운영으로 새도 열리지 않음
+
+# Bearer dev-{sub} → sub. 모양이 다르면 빈 값
+map $http_authorization $dev_sub {
+    default "";
+    "~^Bearer dev-([A-Za-z0-9._@:-]{1,128})$" $1;
+}
+
+# 허용 출처만 되돌려 줌 (다른 출처는 CORS 머리글 없음)
+map $http_origin $cors_allow_origin {
+    default "";
+    "${GATEWAY_ALLOWED_ORIGIN}" $http_origin;
+}
+
+upstream prep_upstream {
+    server ${PREP_UPSTREAM};
+}
+
+upstream recipe_upstream {
+    server ${RECIPE_UPSTREAM};
+}
+
+server {
+    listen 8080;
+    server_name _;
+
+    default_type application/json;
+    charset utf-8;
+    client_max_body_size 1m;
+
+    # 밑줄 머리글(X_Mealprep_User_Sub 등)은 nginx 기본값대로 버림
+    underscores_in_headers off;
+
+    # CORS: 401·404·502에도 붙도록 always (dev-plan 10-3)
+    add_header Access-Control-Allow-Origin $cors_allow_origin always;
+    add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
+    add_header Access-Control-Allow-Headers "Authorization, Content-Type, Idempotency-Key, X-Client-Version" always;
+    add_header Access-Control-Expose-Headers "X-Request-Id, Retry-After" always;
+    add_header Access-Control-Max-Age "600" always;
+    add_header Vary "Origin" always;
+    add_header X-Request-Id $request_id always;
+
+    # 서비스가 CORS 머리글을 따로 붙여도 두 번 나가지 않게 숨김
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Expose-Headers;
+    proxy_hide_header Access-Control-Max-Age;
+    proxy_hide_header Vary;
+
+    proxy_http_version 1.1;
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 30s;
+
+    # 사전 요청(preflight)은 토큰 없이 204
+    if ($request_method = OPTIONS) {
+        return 204;
+    }
+
+    # 진입점 흉내 자체 상태 확인 (compose healthcheck용)
+    location = /gateway-health {
+        return 200 '{"status":"UP"}';
+    }
+
+    # ---------------------------------------------------
+    # prep-service: 보호 API 전부
+    # ---------------------------------------------------
+    location /api/prep/ {
+        if ($dev_sub = "") {
+            return 401 '{"message":"Unauthorized"}';
+        }
+
+        # proxy_set_header가 정한 이름은 들어온 같은 이름 머리글을 대신함 (덮어쓰기)
+        # 빈 값은 머리글을 아예 보내지 않음 (지우기)
+        proxy_set_header Host $host;
+        proxy_set_header X-Mealprep-User-Sub $dev_sub;
+        proxy_set_header X-Mealprep-User-Groups "";
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://prep_upstream;
+    }
+
+    # ---------------------------------------------------
+    # recipe-service: 공개 GET만 (security: [])
+    # ---------------------------------------------------
+    location ~ ^/api/recipes(/.*)?$ {
+        if ($request_method !~ ^(GET|HEAD)$) {
+            return 405 '{"message":"Method Not Allowed"}';
+        }
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Mealprep-User-Sub "";
+        proxy_set_header X-Mealprep-User-Groups "";
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://recipe_upstream;
+    }
+
+    # 서비스가 꺼져 있으면 502 (JSON 모양, 운영 진입점과 같은 message 하나)
+    error_page 502 503 504 = @upstream_down;
+    location @upstream_down {
+        return 502 '{"message":"Bad Gateway"}';
+    }
+
+    location / {
+        return 404 '{"message":"Not Found"}';
+    }
+}

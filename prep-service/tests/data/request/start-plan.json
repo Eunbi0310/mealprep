@@ -1,0 +1,7 @@
+{
+  "mealDates": ["@D+0", "@D+1", "@D+2"],
+  "confirmedContainerCount": 3,
+  "suggestedContainerCount": 3,
+  "guideRuleNo": 1,
+  "consent": { "over14Confirmed": true, "privacyPolicyVersion": "2026-12-01" }
+}

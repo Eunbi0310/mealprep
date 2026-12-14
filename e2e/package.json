@@ -1,0 +1,14 @@
+{
+  "name": "mealprep-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Phase 4 브라우저 시험 (Playwright Test, 실제 API)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12"
+  }
+}

@@ -482,3 +482,70 @@ status
   DB 열람 기록 설정). 확정 S1 26·S2 31점, 뒤는 임시 (가) 사진 유지·S6 2주 177점 약 13주차 / (나) 사진 v1.1 172점 약 12주차 →  
   4주차 관문 때 2주차 실제 속도로 고름. 도그냥 userstory 46곳, 아키 설계 9개 21곳(220·221·222 번호, 감사 로그 문구 2곳).  
   클로니 검사 puml·클래스·swagger 통과. 남은 확인: 사진 저장 공간 모자랄 때 userstory 724 vs HL 360 어긋남
+### develop: Done (2026-12-14)
+- 진행 모드: 자동 진행 (2026-12-12 Phase 0 / Step 6)
+- 개발 범위: Phase 1 MVP v1.0 (S1 ~ S6 Must, 로컬 동작 확인. 1-0 준비 몫의 AWS·CDK·PoC는 배포 단계로 넘김)
+- 마지막 완료 Phase/Step: Phase 5 (2026-12-14, develop: Done. 다음은 /npd:deploy-compose 또는 /npd:deploy)
+- 지원 변수:
+  - TEST_MODE: AUTO (Phase 0 / Step 5, 자동 진행이라 Phase 4에서도 AUTO)
+  - PLATFORM: REACT (HL 6.1.2)
+  - FRONTEND_PORT: 3000
+  - MOCK: MULTI (Prism 2개 4010·4011, dev-plan D-22. 가이드 기본 SINGLE과 다름)
+  - BACKEND_STACK: PYTHON (FastAPI·uv, 배포 스킬이 읽음)
+- 기술스택 (dev-plan 10-5):
+  - Python: 3.15.2 (uv 0.13.14로 설치 확인), FastAPI 0.168·SQLAlchemy 2.1·Alembic 1.20·psycopg 3.3·pytest 9.2
+  - 빌드 도구: uv 작업공간 (Java·Spring Boot·Gradle 안 씀)
+  - Node.js: 22.18.0, 프론트엔드: React 19 + Vite 8 + TypeScript
+  - DB: PostgreSQL 18 (로컬 컨테이너), AI 프레임워크: 없음 (AI SKIP)
+- 2026-12-12: Phase 1/Step 1-1 개발 계획서 (데브-백·데브-프론트·마법사 초안 → 아키 통합, docs/develop/dev-plan.md).  
+  결정 34건(D-01 ~ D-34): 로컬 로그인은 nginx 진입점 흉내(8080, Bearer dev-{sub}), v1.0 API 17개(prep 16·recipe 1),  
+  화면 20개, AI SKIP(Phase 1/Step 5·2/Step 3·3/Step 2 건너뜀), 폴더 frontend/, P01 응답 보강(13 통 목록),  
+  집계 VIEW company_metrics_monthly. 설계 보완: prep API yaml(validate 통과, 클로니 다시 확인)·데이터 2개·시퀀스 1개·HL.  
+  사용자 팀 확인 7건(dev-plan 13장)
+- 크리덴셜: 카카오·구글·Cognito·Gemini 모두 '나중에 설정' → .env.example에 빈 키만. AI 크리덴셜(Step 4)은  
+  첫 버전 AI 0개라 건너뜀
+- 개발 지침 적용: 지시서는 Java·Spring Boot·Gradle 기준이나 백엔드는 Python(FastAPI)로 바꿔 적용 (design 결정)
+- 2026-12-12: Phase 1/Step 1-2 행위 계약 (아키 2조 병렬). test/design-contract/ spec 38개(prep 18·worker 6·recipe 5·외부 9),  
+  분기 554 = it() 554(291 + 263), tsc --noEmit 오류 0 (클로니 다시 실행). v1.1·조건부·v1.2는 머리표로 구분, loop는 it() 안에
+- 2026-12-12: Phase 1/Step 3 백킹서비스 (데브-백). docker-compose: PostgreSQL 18.7(UTC, prep·prep_test)·nginx 진입점 흉내 8080  
+  (늘 기동)·Prism 4010·4011(mock, --multiprocess=false). MariaDB 컨테이너 뺌(볼륨 보존). .env에 새 키 덧붙임(기존 값 그대로).  
+  진입점 401·위조 머리글 제거·CORS 확인. 클로니 다시 확인: 토큰 없음 401, Prism 레시피 200
+- 2026-12-12: Phase 1/Step 4 프론트엔드 초기화 (데브-프론트). frontend/ Vite 8.4.2·React 19.3.1·TypeScript 5.9.3  
+  (openapi-typescript가 TS 7 미지원). build 성공, vitest 21개 통과(클로니 다시 실행), dev 3000 200
+- 2026-12-12: Phase 1/Step 2 백엔드 환경 (데브-백). uv 작업공간(common·prep-service·recipe-service, uv.lock, Python 3.15),  
+  mealprep.common, Alembic 첫 리비전(표 21·FK 23·VIEW·함수) upgrade head 성공, 두 앱 /health 200. 시험 도구 httpx2  
+  (Starlette 1.10 testclient가 요구, 클로니 확인). alembic.ini는 ASCII만(cp949 오류)
+- 2026-12-12: Phase 1/Step 6 실행 프로파일 (데브-백). tools/run-local.py(start·stop·status·list·migrate·worker, 표준 라이브러리만),  
+  서비스별 SERVICE_NAME 덮어쓰기, {서비스}/.run/*.run.md. pytest 145개 통과(클로니 다시 실행 99 → 145 확인은 데브-백 보고)
+- 2026-12-12: Phase 1 스텁 검출 게이트 3종 통과 (클로니). MOCK_MODE 전환 스위치 4곳은 ALLOW 사유 표시. Step 5(AI) SKIP
+- 2026-12-12: Phase 2/Step 1 일부. R1 recipe R04(시험 90개, 진입점 200). 보관 문구 인사이트 검수(docs/develop/storage-guide-review.md):  
+  1·2번 그대로, 3번은 식약처 75℃ 재가열 문구로 바꿈(클로니가 원문 대조 후 내용 파일 반영, 판 2026.12.12-02). B1·B2 API 7개 +  
+  공통 기반(UnitOfWork·멱등·RuleConfig), pytest 425개(클로니 다시 실행), 진입점 경유 24번 호출 기대 상태 코드
+- 2026-12-12: Phase 2/Step 2 프론트엔드 화면 20개 (데브-프론트 3묶음: 공통 부품 20개·10 ~ 13 → 1조 01 ~ 05·08·09·14 / 2조 15 ~ 22·  
+  먹음 사진·D-23). vitest 154개·build 통과(클로니 다시 실행), Playwright 화면별 콘솔 오류 0. cognito·Firebase 실제 시험 못 함(키 없음)
+- 사용자 팀 확인 모음(develop): 보관 문구 사람 검수, 출처 이용 조건(2010·2022 자료 공공누리 없음), 02에서 오늘 고르기(프로토타입 허용 vs  
+  uiux "내일부터", 지금은 허용), dev-plan 13장 7건
+- 2026-12-12: Phase 2/Step 1 백엔드 끝 (데브-백 B3·B4·B5·B6). v1.0 API 17개(prep 16·recipe 1) + 워커 morning 4단계(판 끝·알림·  
+  탈퇴 뒷정리·멱등 키 정리). pytest 667개 통과(551은 클로니 다시 실행, 667은 데브-백 로그 확인), 진입점 경유·워커 실제 실행 확인.  
+  운영 Cognito·FCM은 키 없어 Stubber 시험만. 아키 결정 D-35 ~ D-41(코드 변경은 D-41 P20 mealDates·menus만). 스텁 게이트 3종 0건
+- 2026-12-12: Phase 3/Step 1 PREV_ACTION 프로토타입 대조 (데브-프론트). 차이 17건 고침, 360px·글꼴 200% 넘침 0, axe 위반 0,  
+  vitest 156개. 기획 결정 필요 차이 6건(02 오늘 고르기, 10 E·G 문구, 18 한 창 vs 두 걸음, 05 처리방침 판 표기, 21 판 번호,  
+  10 C 알림 카드)은 docs/develop/prototype-compare-result.md. 도그냥 확인: UFR-PREP-075 "나만의 기준 4통" 문구
+- 2026-12-14: Phase 3/Step 1 실제 API 연동 (데브-프론트). 판 3개로 01 → 22 → 01 실제 서버(8080) 확인, 오프라인 보낼 목록·워커 판 끝 포함.  
+  화면 문제 4건 고침(첫 가입 P03 401 → 규칙 1, 빈 답 P19 {}, 17 판 번호 붙잡기, 401 알림) + D-41 17·20. 데브-백 D-41 P20 칸 2개  
+  (pytest 685개, 시험용 pyyaml 6.0.4 추가). 클로니: vitest 159·build·게이트 0 다시 확인, .env MOCK_MODE만 false로 바꿈(빌드가  
+  .env로 runtime-env를 다시 만들어 Prism으로 되돌아가던 것). 카카오·구글·Firebase 실제 확인은 키 없어 못 함. Step 2 AI SKIP
+- 2026-12-14: Phase 3/Step 3 API 시험 (가디언). 1차 312줄 PASS 308·FAIL 4, 서버 버그 3건(B-1 확정 완료율에 늦은 체크 섞임,  
+  B-2 sub 65자 이상 500, B-3 번호 넘침 500) → 데브-백 고침. 아키 결정 D-42 ~ D-47(P03 회원 없음 200 규칙 1, 탈퇴 표시 줄,  
+  P22 지난 날 400 + minDays, 달력은 판 안 체크만 등) → 데브-백·데브-프론트 반영(vitest 187). 2차 340줄 모두 PASS,  
+  pytest 741개(가디언 직접 실행, 로그 확인). 사용자 팀 확인 U-8·U-9 추가. 결과 docs/develop/api-test-result.md
+- 2026-12-14: Phase 4/Step 1 브라우저 자동 시험 (가디언, e2e/tests/scenarios.spec.ts). 1회차 57개 중 55 PASS, 화면 결함 2건  
+  (GAP-13 판 끝 직후 03 막힘 — P03 캐시, GAP-12 통 수 오류 글 남음) → 데브-프론트 고침(planStateSync, vitest 204) → 2회차 62개 모두 PASS.  
+  보고서 docs/develop/test/e2etest-1·2.md, 캡처 .temp/iter-2/. 진입점 502 1회(로컬 nginx 주소 고정, 배포 때 확인)
+- 2026-12-14: Phase 4/Step 2 제품 검증 1차 (피오·도그냥). Critical 0, Major 6(모두 화면 문구·표시), 피오 판정 "조건부 실사용 검증 가능",  
+  완료율 손계산 67%·100% 일치. 사용자 결정 (나): 고친 뒤 관련 e2e 통과 + 도그냥 1명이 바뀐 화면만 재검증(가이드 2-1d 4종 범위 줄임)
+- 2026-12-14: Phase 4/Step 2 개선 1회 (데브-프론트, Major 6 + Minor 2 화면만 고침, 서버 바꿈 없음). 사용자 결정으로 개선 반복을 멈추고  
+  재검증(도그냥·피오)은 안 함. 클로니 확인: vitest 222·build·스텁 게이트 3종 0건(e2e 시험 패턴 1줄 ALLOW), 관련 e2e 9개는 데브-프론트 실행.  
+  Phase 4/Step 3 최종 보고서 docs/develop/test/final-report.md (조건부 PASS, 남은 이슈 5·개선 4)
+- 2026-12-14: Phase 5 (클로니). tools/run-frontend.py 복사(실행 확인 3000 200), run-backend.py는 Java용이라 안 씀 → tools/run-local.py.  
+  README.md 기존 기획 내용 아래 "개발·실행" 장 덧붙임(사용자 결정). 서비스 모두 멈춤, docker compose down(볼륨 보존). 커밋 안 함

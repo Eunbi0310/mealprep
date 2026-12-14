@@ -1,0 +1,33 @@
+/* 15 · 16 · 17 판 돌아보기 (프로토타입 15-빈칸메우기 · 16-까닭과양 · 17-판결과 style 그대로) */
+.ended-note { font-size: var(--font-size-body2); color: var(--c-gray-text); margin-bottom: var(--spacing-xs); }
+.done-head { display: flex; align-items: center; gap: var(--spacing-s); }
+.review-lead { margin-top: var(--spacing-s); }
+.review-all { margin-top: var(--spacing-xxl); }
+.review-cards { margin-top: var(--spacing-xxl); }
+.review-cards > li + li { margin-top: var(--spacing-m); }
+.review-card { padding: var(--spacing-l); }
+.review-card__head { display: flex; align-items: center; gap: var(--spacing-m); margin-bottom: var(--spacing-m); }
+.review-card__name { font-weight: var(--fw-bold); min-width: 0; }
+.chip-group.is-three .chip { padding: 0 var(--spacing-s); min-height: 48px; margin: 0; }
+.chip-group.is-three .chip::after { top: 0; bottom: 0; }
+.fixed-reason { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.amount-group .chip { min-width: 120px; }
+.same-group { margin-top: var(--spacing-m); }
+.same-group__label { margin: var(--spacing-s) 0; }
+/* 17 판 결과 */
+.cheer { font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
+.cheer-card { align-items: center; }
+.menu-row { display: flex; align-items: center; gap: var(--spacing-m); margin-top: var(--spacing-l); }
+.menu-row__label { font-size: var(--font-size-caption); color: var(--c-gray); }
+.card-lime .std-head { display: flex; align-items: center; gap: var(--spacing-s); font-size: var(--font-size-body2); }
+.card-lime p { color: var(--c-dark); }
+.card-lime .std-num { margin: var(--spacing-xs) 0; }
+.next-row { min-height: 56px; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-line); }
+.next-row .btn-text { display: inline-flex; align-items: center; gap: 2px; font-weight: var(--fw-bold); padding-right: 0; }
+.next-row .btn-text .icon { width: 20px; height: 20px; }
+.review-wait { display: flex; align-items: center; gap: var(--spacing-m); }
+/* 18 다음 판 날짜 */
+.next-date { text-align: center; font-size: var(--font-size-h3); font-weight: var(--fw-bold); margin-top: var(--spacing-m); }
+#sheet-next .stepper__range { display: none; }
+.range-help { text-align: center; font-size: var(--font-size-body2); color: var(--c-gray-text); margin-top: var(--spacing-s); }
+.range-help.no-rest { margin-top: var(--spacing-l); }

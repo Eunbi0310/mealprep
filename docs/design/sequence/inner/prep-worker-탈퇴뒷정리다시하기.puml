@@ -22,7 +22,7 @@ activate cleanupUc
 
 cleanupUc -> pendRepo : "뒷정리 대기" 목록 읽기 [UFR-PREP-040]
 activate pendRepo
-pendRepo -> db : 뒷정리 대기 표에서 Cognito 계정 지우기가 남은 줄 읽기\n{Cognito 고유 번호(sub), 처음 실패 시각, 시도 횟수} [UFR-PREP-040]
+pendRepo -> db : 뒷정리 대기 표에서 남은 줄 읽기 (P16 성공 뒤 남긴 탈퇴 표시 포함, D-43)\n{Cognito 고유 번호(sub), 넣은 때, 시도 횟수} [UFR-PREP-040]
 db --> pendRepo : 대기 목록
 deactivate pendRepo
 pendRepo --> cleanupUc : 대기 목록
@@ -44,7 +44,11 @@ loop 대기 줄마다
   deactivate cogGw
 
   alt 지움 또는 이미 없음
-    cleanupUc -> pendRepo : "뒷정리 대기" 줄 지우기 [UFR-PREP-040]
+    note right of cleanupUc
+      넣은 지 접근 토큰 유효 시간(설정 값, 가정 1시간)이 안 지난 줄은
+      지우지 않고 다음 날 다시 봄 (탈퇴 표시로 P06 다시 가입을 막음, D-43 2026-12-14)
+    end note
+    cleanupUc -> pendRepo : "뒷정리 대기" 줄 지우기 (접근 토큰 유효 시간이 지난 줄만) [UFR-PREP-040]
     activate pendRepo
     pendRepo -> db : 해당 sub의 뒷정리 대기 줄 지우기
     db --> pendRepo : 완료

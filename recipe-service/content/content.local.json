@@ -1,0 +1,62 @@
+{
+  "version": {
+    "value": "2026.12.12-02",
+    "schema_version": 1,
+    "published_at": "2026-12-12T08:25:17Z"
+  },
+  "recipes": [],
+  "common_storage_lines": [
+    {
+      "line_no": 1,
+      "guide": {
+        "text": "조리한 음식 상온에서 2시간 이상 방치하지 마세요",
+        "source": {
+          "name": "식품의약품안전청 보도자료 '가정에서 위생관리 이렇게 하세요!' (대한민국 정책브리핑 전재)",
+          "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=155675770",
+          "published_on": "2010-08-25",
+          "checked_on": "2026-12-12"
+        },
+        "authored_by": {
+          "kind": "tool",
+          "name": "데브-백 (Claude Code 에이전트)"
+        }
+      }
+    },
+    {
+      "line_no": 2,
+      "guide": {
+        "text": "조리한 음식은 식힌 후 즉시 냉장고에 보관",
+        "source": {
+          "name": "식품의약품안전청 보도자료 '가정에서 위생관리 이렇게 하세요!' (대한민국 정책브리핑 전재)",
+          "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=155675770",
+          "published_on": "2010-08-25",
+          "checked_on": "2026-12-12"
+        },
+        "authored_by": {
+          "kind": "tool",
+          "name": "데브-백 (Claude Code 에이전트)"
+        }
+      }
+    },
+    {
+      "line_no": 3,
+      "guide": {
+        "text": "보관된 음식 섭취 시 독소가 파괴되도록 75℃ 이상으로 재가열해야 합니다.",
+        "source": {
+          "name": "식품의약품안전처 미디어뉴스(서울지방식품의약품안전청) '여름철 식중독 예방 홍보_대량조리음식 식중독 주의요령'",
+          "url": "https://mfds.go.kr/brd/m_827/view.do?seq=3607",
+          "published_on": "2022-07-07",
+          "checked_on": "2026-12-12"
+        },
+        "authored_by": {
+          "kind": "tool",
+          "name": "인사이트 검수안 반영 (Claude Code 에이전트)"
+        }
+      }
+    }
+  ],
+  "sauce_guides": [],
+  "sauces": [],
+  "safety_first_line": null,
+  "general_flavor": null
+}
