@@ -10,76 +10,157 @@
   "libraries": [],
   "sections": {},
   "groups": [
-    "Illustrations"
+    "Illustrations",
+    "Menu",
+    "Screens"
   ],
   "assetGroups": {
     "Illustrations": {
       "name": "Illustrations",
       "tile": "m",
       "order": [
-        "g1-first.webp",
-        "g4-result.webp",
-        "g3-empty.webp",
-        "g5-class-hd.webp",
-        "g1-first.jpg",
-        "g4-result.jpg",
-        "g5-class.jpg",
-        "g3-empty.jpg",
-        "g2-rest.jpg"
+        "g1-first.svg",
+        "g2-rest.svg",
+        "g3-empty.svg",
+        "g4-result.svg",
+        "g5-class.svg",
+        "hero-boxes.svg",
+        "hero-stack.svg",
+        "together.svg",
+        "final-week.svg"
       ],
       "files": {
-        "g1-first.webp": {
-          "name": "g1-first.webp",
-          "blob": "faf2cf85dac77e99c266579fb098a555",
-          "size": 79058,
+        "g1-first.svg": {
+          "name": "g1-first.svg",
+          "blob": "a762cadd41d584272da02663cea9faaa",
+          "size": 20389,
+          "type": "image/svg+xml"
+        },
+        "g2-rest.svg": {
+          "name": "g2-rest.svg",
+          "blob": "d8810029443388a95e50f4320ef94cd5",
+          "size": 923,
+          "type": "image/svg+xml"
+        },
+        "g3-empty.svg": {
+          "name": "g3-empty.svg",
+          "blob": "8f3c2953c6ba711acb9b5225aca1ef4e",
+          "size": 665,
+          "type": "image/svg+xml"
+        },
+        "g4-result.svg": {
+          "name": "g4-result.svg",
+          "blob": "3bcd3863cdbcf2f3a277485eaba2239a",
+          "size": 2197,
+          "type": "image/svg+xml"
+        },
+        "g5-class.svg": {
+          "name": "g5-class.svg",
+          "blob": "3d07396b1fe0e51663d816d18afc46e8",
+          "size": 16039,
+          "type": "image/svg+xml"
+        },
+        "hero-boxes.svg": {
+          "name": "hero-boxes.svg",
+          "blob": "03e32d0dd5b17e9346318fc31be406b0",
+          "size": 99862,
+          "type": "image/svg+xml"
+        },
+        "hero-stack.svg": {
+          "name": "hero-stack.svg",
+          "blob": "5ef793257c92e4424207d16128d116a8",
+          "size": 902,
+          "type": "image/svg+xml"
+        },
+        "together.svg": {
+          "name": "together.svg",
+          "blob": "7bbeb986b4b74853e885a4bdcdf9f2a1",
+          "size": 304153,
+          "type": "image/svg+xml"
+        },
+        "final-week.svg": {
+          "name": "final-week.svg",
+          "blob": "f6faa03c9e903d5b2507b8748086a7a2",
+          "size": 75389,
+          "type": "image/svg+xml"
+        }
+      }
+    },
+    "Menu": {
+      "name": "Menu",
+      "tile": "m",
+      "order": [
+        "m-jeyuk.svg",
+        "m-teriyaki.svg",
+        "m-dubu.svg",
+        "m-broccoli.svg",
+        "m-gamja.svg",
+        "m-cabbage.svg"
+      ],
+      "files": {
+        "m-jeyuk.svg": {
+          "name": "m-jeyuk.svg",
+          "blob": "f19eca310c7570ae0b61b86e9948d08c",
+          "size": 7337,
+          "type": "image/svg+xml"
+        },
+        "m-teriyaki.svg": {
+          "name": "m-teriyaki.svg",
+          "blob": "9f6f57f7e6d3b1e7612c2579f839d601",
+          "size": 8026,
+          "type": "image/svg+xml"
+        },
+        "m-dubu.svg": {
+          "name": "m-dubu.svg",
+          "blob": "a14035ca19f9567a1b5c90e8a79f235b",
+          "size": 7378,
+          "type": "image/svg+xml"
+        },
+        "m-broccoli.svg": {
+          "name": "m-broccoli.svg",
+          "blob": "b288809fc70facf2f57255f99bab5a44",
+          "size": 6436,
+          "type": "image/svg+xml"
+        },
+        "m-gamja.svg": {
+          "name": "m-gamja.svg",
+          "blob": "3ca7de72e6c63700715a2075b102dca9",
+          "size": 7230,
+          "type": "image/svg+xml"
+        },
+        "m-cabbage.svg": {
+          "name": "m-cabbage.svg",
+          "blob": "c597d56a15bb838cadfae2bf4c6c9e38",
+          "size": 7129,
+          "type": "image/svg+xml"
+        }
+      }
+    },
+    "Screens": {
+      "name": "Screens",
+      "tile": "s",
+      "order": [
+        "try-today.webp",
+        "try-plan.webp",
+        "try-result.webp"
+      ],
+      "files": {
+        "try-today.webp": {
+          "name": "try-today.webp",
+          "blob": "0bb64f9600f2b22ffa9a33080053712c",
+          "size": 15820,
           "type": "image/webp"
         },
-        "g3-empty.webp": {
-          "name": "g3-empty.webp",
-          "blob": "564e7534ff90396de5ee223a3e541385",
-          "size": 126044,
+        "try-plan.webp": {
+          "name": "try-plan.webp",
+          "blob": "07c1d1d0152e83fcc76eea82e0de7336",
+          "size": 9312,
           "type": "image/webp"
         },
-        "g4-result.webp": {
-          "name": "g4-result.webp",
-          "blob": "48785e168e2a0679c60d978ad21fb450",
-          "size": 74472,
-          "type": "image/webp"
-        },
-        "g1-first.jpg": {
-          "name": "g1-first.jpg",
-          "blob": "0ca7aad6ba89da2a2ff05e9a9e6b159d",
-          "size": 89860,
-          "type": "image/jpeg"
-        },
-        "g2-rest.jpg": {
-          "name": "g2-rest.jpg",
-          "blob": "c356030c5dcfcb3e713e985d95faaaa3",
-          "size": 53003,
-          "type": "image/jpeg"
-        },
-        "g3-empty.jpg": {
-          "name": "g3-empty.jpg",
-          "blob": "83678da1bb8f19066fad31aca6d38755",
-          "size": 125707,
-          "type": "image/jpeg"
-        },
-        "g4-result.jpg": {
-          "name": "g4-result.jpg",
-          "blob": "bca338afcdabe9c7cc5850c9ff506b1d",
-          "size": 81061,
-          "type": "image/jpeg"
-        },
-        "g5-class.jpg": {
-          "name": "g5-class.jpg",
-          "blob": "3ac100d01119445fdc876c5863a52cc9",
-          "size": 125416,
-          "type": "image/jpeg"
-        },
-        "g5-class-hd.webp": {
-          "name": "g5-class-hd.webp",
-          "blob": "8cf71c640d3650ba1254b185e6df1bbf",
-          "size": 419390,
+        "try-result.webp": {
+          "name": "try-result.webp",
+          "blob": "ce597d20cfee513fa3ed6fee1a72be2e",
+          "size": 21410,
           "type": "image/webp"
         }
       }
@@ -92,8 +173,8 @@
   },
   "lastChange": {
     "by": "Claude",
-    "at": "2026-12-09T08:14:00Z",
+    "at": "2026-12-14T11:25:00Z",
     "via": "Claude Code",
-    "note": "함께하기 그림을 원본 크기(1536px)로 바꿈"
+    "note": "랜딩 내용을 지금 판(MealRoutine)으로 맞춤: 미리보기 · 스타일 · 토큰 색 · 포인트 글꼴 · 표지 · 설명서, 미리 써 보기 화면 3장 추가"
   }
 }

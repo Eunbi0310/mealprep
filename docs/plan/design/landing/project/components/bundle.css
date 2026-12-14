@@ -187,15 +187,17 @@
 .lp-sticker--3 { left: 250px; top: 20px; animation-delay: -3.5s; }
 
 /* 6. 요약 카드 · 통 칸 · 먹음 버튼 (앱과 같은 부품) */
-.lp-tally { background: var(--ink); color: var(--white); border-radius: var(--radius-card); padding: 18px; }
-.lp-tally > * + * { margin-top: var(--space-m); }
-.lp-tally__label { font-size: 11px; color: var(--gray); }
-.lp-tally__row { display: flex; align-items: baseline; gap: var(--space-s); }
-.lp-tally__num { display: inline-block; font-size: 52px; font-weight: 300; line-height: 1; min-width: .6em; }
+/* 2026-12-14 프로토타입과 같게: 짙은 큰 요약 카드 → 한 줄 요약(판 기간 · "3 / 5통 먹음") + 통 칸. 주인공은 오늘의 통 카드 */
+.lp-tally { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-s); color: var(--ink); }
+.lp-tally__label { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--text-sub); }
+.lp-tally__row { display: flex; align-items: baseline; gap: 3px; margin-left: auto; }
+.lp-tally__num { display: inline-block; font-size: 22px; font-weight: 800; line-height: 1; min-width: .6em; text-align: right; }
 .lp-tally__num.is-bump { animation: lp-bump .45s var(--ease-spring); }
 @keyframes lp-bump { 0% { transform: translateY(40%); opacity: 0; } 100% { transform: none; opacity: 1; } }
-.lp-tally__unit { font-size: 15px; color: var(--gray); }
-.lp-tally__pct { margin-left: auto; font-size: 13px; color: var(--gray); }
+.lp-tally__unit { font-size: 12px; color: var(--text-sub); }
+.lp-tally__pct { display: none; }
+.lp-tally .lp-cells { flex: 1 0 100%; }
+.lp-tally .lp-cell { height: 16px; }
 .lp-tally__sum { font-size: 12px; color: var(--gray); }
 .lp-cells { display: flex; gap: var(--space-xs); }
 .lp-cell { position: relative; overflow: hidden; flex: 1; height: 20px; border-radius: var(--radius-box); border: 2px dashed var(--gray); display: flex; align-items: center; justify-content: center; color: var(--ink); }
@@ -209,6 +211,10 @@
 .lp-today > * + * { margin-top: 6px; }
 .lp-today__name { font-size: 17px; font-weight: 700; }
 .lp-today__name.is-swap { animation: lp-bump .45s var(--ease-out); }
+/* 오늘 화면 아래 보관 안내 줄 (프로토타입 10과 같은 자리) */
+.lp-keeprow { display: flex; align-items: center; gap: var(--space-s); margin-top: var(--space-l); padding: 0 2px; font-size: 13px; color: var(--ink); }
+.lp-keeprow svg { width: 16px; height: 16px; flex: none; }
+.lp-keeprow .lp-keeprow__go { margin-left: auto; width: 14px; height: 14px; color: var(--text-sub); }
 .lp-eatrow { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-s); margin-top: var(--space-m) !important; }
 .lp-eat { height: 52px; border-radius: var(--radius-eat); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 17px; font-weight: 700; color: var(--ink); transition: transform .12s; }
 .lp-eat svg { width: 19px; height: 19px; }
