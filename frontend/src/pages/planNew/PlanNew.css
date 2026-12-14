@@ -1,7 +1,7 @@
 /* 01 첫 화면 · 02 먹을 날 고르기 · 03 통 수 정하기 · 04 가입 안내 (프로토타입 각 화면 style 그대로) */
 
 /* 01 */
-.start-brand { font-size: var(--font-size-h3); font-weight: var(--fw-black); }
+.start-brand { display: flex; align-items: center; gap: var(--spacing-s); font-size: var(--font-size-h3); font-weight: var(--fw-black); }
 .hero-sub { margin-top: var(--spacing-m); color: var(--color-text-secondary); }
 .steps.card-hero { padding-top: var(--spacing-s); padding-bottom: var(--spacing-s); }
 .steps li { display: flex; align-items: center; gap: var(--spacing-m); padding: var(--spacing-m) 0; }

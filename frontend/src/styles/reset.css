@@ -36,7 +36,7 @@ ul, ol { list-style: none; }
   background: var(--c-dark); color: var(--c-white);
 }
 .skip-link:focus { top: 8px; }
-/* 초점 표시: 2px #2A2A2A + 2px 흰 틈. 짙은 면 위는 라임 (uiux 7-1) */
+/* 초점 표시: 2px #1F4D3A + 2px 흰 틈. 짙은 면 위는 라임 (uiux 7-1) */
 :focus { outline: none; }
 :focus-visible {
   outline: 2px solid var(--c-dark);

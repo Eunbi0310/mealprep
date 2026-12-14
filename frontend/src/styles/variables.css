@@ -3,8 +3,8 @@
 :root {
   /* 기본 4색 + 흰 바탕 */
   --c-lime: #B4E33F;
-  --c-dark: #2A2A2A;
-  --c-dark-2: #343434;
+  --c-dark: #1F4D3A;
+  --c-dark-2: #2B5E48;
   --c-gray: #B9B9B9;
   --c-white: #FFFFFF;
   /* 더한 색 (style-guide 1-4) */
@@ -30,7 +30,7 @@
   --color-bg-card: var(--c-card);
   --color-bg-dark: var(--c-dark);
   --color-line: var(--c-line);
-  --color-backdrop: rgba(42, 42, 42, 0.6);
+  --color-backdrop: rgba(31, 77, 58, 0.6);
 
   /* 글꼴 (CDN 없이 fonts/ 폴더의 Pretendard. 못 읽으면 시스템 글꼴) */
   --font-family: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont,

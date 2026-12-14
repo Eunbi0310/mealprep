@@ -16,13 +16,18 @@ export default defineConfig({
       // 등록은 보낼 목록 규칙과 함께 Phase 2에서 virtual:pwa-register로 함
       injectRegister: false,
       manifest: {
-        name: '밀프렙 트레이너',
-        short_name: '밀프렙',
+        name: 'MealRoutine',
+        short_name: 'MealRoutine',
         lang: 'ko',
         start_url: '/today',
         display: 'standalone',
         background_color: '#FFFFFF',
-        theme_color: '#2A2A2A',
+        theme_color: '#1F4D3A',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       injectManifest: {
         // 글꼴은 화면 코드 글자 묶음(core)만 미리 받음. 나머지 한글 묶음(ext)은 나올 때 받아 sw.ts가 기기에 둠 (HL 6.1.3 6번)

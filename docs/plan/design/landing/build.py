@@ -52,7 +52,7 @@ DIST_LINKS = {
     'href="#proto-flow" data-preview': 'href="https://mealprep-prototype.netlify.app/flow-script.html?from=landing" data-preview',
 }
 
-TITLE = "밀프렙 트레이너 (가칭) - 만든 도시락, 마지막 통까지"
+TITLE = "MealRoutine - 만든 도시락, 마지막 통까지"
 DESC = "먹을 날을 고르면 몇 통 만들지 알려 드려요. 끼니마다 한 번, 먹은 통만 누르면 되는 밀프렙 완주 챌린지."
 SEARCH = ("도시락을 싸는 자취생·교육생을 위한 밀프렙 완주 챌린지 서비스의 홍보 랜딩페이지. "
           "흰 바탕에 라임 강조색, 떠다니는 도시락 그림과 저절로 움직이는 앱 화면 예시로 사용법을 보여 줌. "

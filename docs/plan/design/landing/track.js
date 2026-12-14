@@ -1,4 +1,4 @@
-/* 밀프렙 트레이너 랜딩 — 버튼 누른 수 기록 (공유용 dist/index.html에만 들어감)
+/* MealRoutine 랜딩 — 버튼 누른 수 기록 (공유용 dist/index.html에만 들어감)
    - 누가 눌렀는지는 남기지 않음: 버튼 이름·자리·페이지·시각만 Supabase button_clicks 표에 쌓음
    - 기록에 실패해도 화면 움직임과 버튼 이동은 막지 않음
    - __SUPABASE_URL__·__SUPABASE_KEY__는 build.py가 supabase.json 값으로 바꿈 */

@@ -14,6 +14,7 @@ import { IconMark, Icon } from '@/components/common/Icon'
 import { SignupSheet } from '@/components/plan/SignupSheet'
 import { useAccountKind, useLogin, useLoginState, usePendingOutboxCount } from '@/hooks/usePlanCreation'
 import type { StartPageState } from '@/hooks/useRelogin'
+import markUrl from '@/assets/mealroutine-mark.svg'
 import { SERVICE_NAME } from '@/config/service'
 import { PATHS } from '@/router/screens'
 import { loginErrorText, type LoginProvider } from '@/services/auth/login'
@@ -68,7 +69,10 @@ export default function StartPage() {
             <span>로그인하면 보내지 못한 체크 {pending.data}개를 이어서 보내요</span>
           </p>
         )}
-        <p className="start-brand">{SERVICE_NAME}</p>
+        <p className="start-brand">
+          <img src={markUrl} alt="" width={34} height={16} />
+          {SERVICE_NAME}
+        </p>
         <img className="illust illust--wide" src={firstImage} alt="" width={350} height={200} />
         <section aria-labelledby="hero-title">
           <h1 id="hero-title" className="t-hero">

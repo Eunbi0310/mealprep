@@ -1,0 +1,30 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>이름 후보 로고 비교</title>
+<style>
+@font-face{font-family:Pre;src:url(../../uiux/prototype/fonts/Pretendard-Medium.ttf);font-weight:500}
+@font-face{font-family:Pre;src:url(../../uiux/prototype/fonts/Pretendard-Black.ttf);font-weight:900}
+body{margin:0;background:#F4F4F1;font-family:Pre,sans-serif;color:#1F4D3A}.page{width:1320px;margin:0 auto;padding:40px}
+h1{font-weight:900;font-size:30px;margin:0 0 6px}.sub{margin:0 0 22px;color:#4D5F56;line-height:1.6}
+.row{background:#fff;border-radius:22px;padding:16px;margin-bottom:12px;display:grid;grid-template-columns:170px repeat(3,minmax(0,1fr)) 190px;gap:12px;align-items:center}
+.row b{font-weight:900;font-size:19px;display:block;margin-bottom:4px}.row p{margin:0;font-size:13px;color:#4D5F56;line-height:1.5}
+.box{height:112px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:12px}.w{background:#FAFAF8;border:1px solid #EEE}.d{background:#1F4D3A}
+.cap{font-size:11px;color:#8A9A91;text-align:center;margin-top:4px}
+.sm{height:112px;border-radius:14px;background:#F2FADC;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:0 14px}.sm div{display:flex;align-items:center;gap:7px}
+</style></head><body><div class="page"><h1>이름 후보 4개 · 로고 비교</h1>
+<p class="sub">아이콘은 확정한 A2 그대로. 영문은 Sniglet ExtraBold, 한글 '싹싹'·'밀루틴'은 둥근 한글 글꼴 2가지(배민 주아체·한나체 Pro)로 통통 튀게 기울임.<br>
+가운데 두 칸은 '통통 튀는 판', 맨 오른쪽은 랜딩 머리(30px)·아주 작은 크기(18px)</p><div id="r"></div></div>
+<script>
+const O=[['ssak-jua','싹싹','배민 주아체. 가장 말랑하고 동글동글'],
+['ssak-hanna','싹싹','배민 한나체 Pro. 더 굵고 또렷함'],
+['kkini-sniglet','kkini','Sniglet. 끼니에서 따옴'],
+['mealdo-sniglet','mealdo','Sniglet. meal + 도(시락)',.78],
+['milroutine-jua','밀루틴','배민 주아체. 밀(meal) + 루틴'],
+['milroutine-hanna','밀루틴','배민 한나체 Pro'],
+['mealroutine-sniglet','MealRoutine','Sniglet. 영문 표기(대문자 M·R)',.5]];
+const ic=(d,h)=>`<img src="../final/${d?'prepper-mark':'prepper-icon'}.svg" style="height:${h}px">`;
+const lk=(f,d,h)=>`${ic(d,h*1.25)}<img src="svg/${f}${d?'-dark':''}.svg" style="height:${h}px">`;
+document.getElementById('r').innerHTML=O.map(([f,t,p,k=1])=>`<div class="row"><div><b>${t}</b><p>${p}</p></div>
+<div><div class="box w">${lk(f,0,50*k)}</div><div class="cap">반듯한 판</div></div>
+<div><div class="box w">${lk(f+'-bounce',0,54*k)}</div><div class="cap">통통 튀는 판</div></div>
+<div><div class="box d">${lk(f+'-bounce',1,54*k)}</div><div class="cap">통통 튀는 판 · 어두운 바탕</div></div>
+<div><div class="sm"><div>${lk(f+'-bounce',0,26*k)}</div><div>${lk(f,0,16*k)}</div></div><div class="cap">작은 크기</div></div></div>`).join('');
+</script></body></html>

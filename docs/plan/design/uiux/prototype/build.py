@@ -1,4 +1,4 @@
-"""밀프렙 트레이너 프로토타입 — 올리는 폴더(dist/) 만들기
+"""MealRoutine 프로토타입 — 올리는 폴더(dist/) 만들기
 
 - 화면 24개 + 흐름 발표 화면 + 공통 파일 + 글꼴 · 그림 · 캡처만 dist/에 복사
 - 개발 기록(_*.md) · 테스트결과.md · README.md · 공통 부품 확인 화면(00)은 뺌
@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DIST = HERE / "dist"
 START = "01-첫화면.html"
-FILES = ["common.css", "common.js", "flow-script.html", "favicon.svg", "back-to-landing.js"]
+FILES = ["common.css", "common.js", "flow-script.html", "favicon.svg", "mealroutine-mark.svg", "back-to-landing.js"]
 ICON_OLD = '<link rel="icon" href="data:,">'
 ICON_NEW = ('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n'
             '  <script src="back-to-landing.js"></script>')
@@ -35,7 +35,7 @@ INDEX = f"""<!doctype html>
   <!-- End Google Tag Manager -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>밀프렙 트레이너 (가칭) 프로토타입</title>
+  <title>MealRoutine 프로토타입</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <meta http-equiv="refresh" content="0; url={START}">
   <script>location.replace(encodeURI("{START}") + location.search + location.hash);</script>
@@ -45,7 +45,7 @@ INDEX = f"""<!doctype html>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KJ9C27CZ"
   height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- End Google Tag Manager (noscript) -->
-  <p><a href="{START}">밀프렙 트레이너 프로토타입 열기</a> · <a href="flow-script.html">흐름 발표 화면</a></p>
+  <p><a href="{START}">MealRoutine 프로토타입 열기</a> · <a href="flow-script.html">흐름 발표 화면</a></p>
 </body>
 </html>
 """
