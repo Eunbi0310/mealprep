@@ -549,7 +549,7 @@ status
   Phase 4/Step 3 최종 보고서 docs/develop/test/final-report.md (조건부 PASS, 남은 이슈 5·개선 4)
 - 2026-12-14: Phase 5 (클로니). tools/run-frontend.py 복사(실행 확인 3000 200), run-backend.py는 Java용이라 안 씀 → tools/run-local.py.  
   README.md 기존 기획 내용 아래 "개발·실행" 장 덧붙임(사용자 결정). 서비스 모두 멈춤, docker compose down(볼륨 보존). 커밋 안 함
-### deploy-compose
+### deploy-compose: Done (2026-12-14)
 - 진행 모드: 자동 진행 (2026-12-14 Phase 0)
 - BACKEND_STACK: PYTHON (develop 지원 변수에서 가져옴)
 - CLOUD: AWS (VM 생성은 사용자 팀이 직접 함)
@@ -573,4 +573,8 @@ status
   서비스 healthy, 마이그레이션 Exited(0), 공개 포트 80·443만. Let's Encrypt 1회 발급(만료 2027-03-14), 갱신 cron(월 03:00 UTC)·  
   아침 작업 cron(23:00 UTC = 08:00 KST, 수동 1회 성공). 클로니가 이 PC에서 다시 확인: https 200, http 301, 토큰 없음 401,  
   레시피 200. 남은 확인: /api/recipes/storage-guides·sauce-guides 404(앱 응답)
-- 마지막 완료 Phase/Step: Phase 3 / Step 3 (2026-12-14)
+- 2026-12-14: Phase 4 외부 접속 검증 (파이프). docs/deploy-compose/compose-result.md(b0077bd, VM도 같은 커밋). 화면이 쓰는 레시피 경로  
+  storage-guides/common 200, 쓰지 않는 레시피 목록 4개는 앱 404(원인 미확인). 이 PC TLS 가로채기는 백신(Avast) 인증서 때문  
+- 2026-12-14: Phase 5 완료 보고 (클로니). 중간 보고 수신 2회. Advisor 도구 없음. 남은 것: 실제 로그인 전환(지금은 누구나 임의 사용자),  
+  FCM 실제 알림, 레시피 404 원인, 아침 작업·인증서 갱신 정시 실행 첫 로그, 브라우저 화면 확인, 브랜치를 main에 합칠지 결정
+- 마지막 완료 Phase/Step: Phase 5 (2026-12-14, deploy-compose: Done. 다음은 /npd:cicd-compose)
