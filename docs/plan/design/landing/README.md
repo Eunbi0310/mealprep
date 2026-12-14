@@ -1,15 +1,17 @@
-# 밀프렙 트레이너 (가칭) 랜딩페이지
+# MealRoutine 랜딩페이지
 
 ## 1. 주소
 | 항목 | 주소 |
 |------|------|
-| 공개 주소 | https://mealprep-trainer.netlify.app |
-| Netlify 관리 화면 | https://app.netlify.com/projects/mealprep-trainer |
-| Supabase 관리 화면 (버튼 누른 수) | https://supabase.com/dashboard/project/ayxrlnbeepuwownljgbe |
-| 프로토타입 ('첫 판 둘러보기' 버튼이 가는 곳) | https://mealprep-prototype.netlify.app/?scenario=first |
+| 공개 주소 | https://mealroutine.16.176.230.108.nip.io |
+| 옛 주소 (새 주소로 넘어감) | https://mealprep-trainer.netlify.app |
+| Supabase 관리 화면 (출시 알림 신청) | https://supabase.com/dashboard/project/ayxrlnbeepuwownljgbe |
+| 프로토타입 ('첫 판 둘러보기' 버튼이 가는 곳) | https://prototype.16.176.230.108.nip.io/?scenario=first |
 
 - 출시 알림 신청 수 보는 곳: Supabase 관리 화면 → Table Editor → `prelaunch_signups_daily` (명단은 `prelaunch_signups`)
-- 누구나 링크로 볼 수 있음 (이 사이트만 Netlify 팀 로그인 보호를 끔)
+- 누구나 링크로 볼 수 있음
+- 2026-12-14 Netlify(무료 크레딧 한도)에서 AWS VM으로 옮김. 앱과 같은 진입점 nginx가 정적 파일을 내보냄  
+- 옛 Netlify 주소는 새 주소로 넘겨 주기만 함(301). 그 사이트에는 더 올리지 않음
 
 ## 2. 폴더 구성
 | 파일 · 폴더 | 하는 일 |
@@ -32,18 +34,14 @@
 ```powershell
 python docs/plan/design/landing/build.py
 ```
-3. 올리기
+3. 올리기 (빌드도 함께 함, VM ssh 별칭 `aws` 필요)
 ```powershell
-npx -y netlify-cli@latest deploy --dir docs/plan/design/landing/dist --no-build --prod --site mealprep-trainer
+python tools/deploy-sites.py landing
 ```
 4. 확인: 공개 주소를 새로 고쳐 바뀐 내용이 보이는지 확인
 
-- `--site mealprep-trainer`는 꼭 붙임. 빌드가 `dist/`를 지웠다 다시 만들어 Netlify 연결 정보가 남지 않기 때문임
 - `index.html`을 직접 고치면 다음 빌드 때 덮어써짐 → 늘 원본을 고침
-- 처음 쓰는 컴퓨터는 먼저 로그인 필요
-```powershell
-npx -y netlify-cli@latest login
-```
+- 올리기는 요금·크레딧이 들지 않음. 자세한 것은 `배포.md`
 
 ## 4. 프로토타입과 연결
 - '첫 판 둘러보기' 버튼 3개는 공유용(`dist/`)에서 프로토타입 주소로 감 (`build.py`의 `PROTOTYPE_URL`)

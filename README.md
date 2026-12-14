@@ -9,9 +9,9 @@
 | 바로 보기 | 주소 |
 |---------|-----|
 | **서비스 (첫 버전, 체험 계정)** | https://mealprep.16.176.230.108.nip.io |
-| 랜딩페이지 (홍보 첫 화면) | https://mealprep-trainer.netlify.app |
-| 프로토타입 (처음 상태부터) | https://mealprep-prototype.netlify.app/?scenario=first |
-| 흐름 발표 화면 | https://mealprep-prototype.netlify.app/flow-script.html |
+| 랜딩페이지 (홍보 첫 화면) | https://mealroutine.16.176.230.108.nip.io |
+| 프로토타입 (처음 상태부터) | https://prototype.16.176.230.108.nip.io/?scenario=first |
+| 흐름 발표 화면 | https://prototype.16.176.230.108.nip.io/flow-script.html |
 
 - 서비스는 아직 실제 로그인이 없고, 브라우저마다 만들어지는 **체험 계정**으로 씀 (개인정보 받지 않음)
 - 프로토타입 기록은 보는 사람의 브라우저 안에만 저장되고 서버로 보내지 않음

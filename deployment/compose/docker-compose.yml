@@ -164,6 +164,8 @@ services:
       - ./runtime:/usr/share/nginx/runtime:ro
       - ./certbot/www:/var/www/certbot:ro
       - ./certbot/conf:/etc/letsencrypt:ro
+      # 홍보 사이트 2개(랜딩·프로토타입) 정적 파일. tools/deploy-sites.py가 채움 (git 미추적)
+      - ./sites:/usr/share/nginx/sites:ro
     mem_limit: 64m
     depends_on:
       mealprep-web:

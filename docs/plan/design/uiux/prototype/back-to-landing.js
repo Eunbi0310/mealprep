@@ -2,7 +2,7 @@
    - 랜딩 단추 주소에 from=landing이 붙어 오면 이 탭이 열려 있는 동안 기억하고, 화면을 옮겨도 띠를 계속 보임
    - 프로토타입을 바로 연 사람에게는 보이지 않음. 화면 파일은 고치지 않음 */
 (function () {
-  var LANDING = "https://mealprep-trainer.netlify.app/#try";
+  var LANDING = "https://mealroutine.16.176.230.108.nip.io/#try";
   var KEY = "mp.fromLanding";
   var on = false;
   try {

@@ -1,15 +1,17 @@
-# 밀프렙 트레이너 (가칭) 프로토타입
+# MealRoutine 프로토타입
 
 ## 1. 주소
 | 항목 | 주소 |
 |------|------|
-| 공개 주소 | https://mealprep-prototype.netlify.app |
-| 처음 상태로 시작 (가입 전) | https://mealprep-prototype.netlify.app/?scenario=first |
-| 흐름 발표 화면 | https://mealprep-prototype.netlify.app/flow-script.html |
-| Netlify 관리 화면 | https://app.netlify.com/projects/mealprep-prototype |
-| 랜딩페이지 | https://mealprep-trainer.netlify.app (`../../landing/README.md`) |
+| 공개 주소 | https://prototype.16.176.230.108.nip.io |
+| 처음 상태로 시작 (가입 전) | https://prototype.16.176.230.108.nip.io/?scenario=first |
+| 흐름 발표 화면 | https://prototype.16.176.230.108.nip.io/flow-script.html |
+| 옛 주소 (새 주소로 넘어감) | https://mealprep-prototype.netlify.app |
+| 랜딩페이지 | https://mealroutine.16.176.230.108.nip.io (`../../landing/README.md`) |
 
-- 누구나 링크로 볼 수 있음 (이 사이트만 Netlify 팀 로그인 보호를 끔)
+- 누구나 링크로 볼 수 있음
+- 2026-12-14 Netlify(무료 크레딧 한도)에서 AWS VM으로 옮김. 앱과 같은 진입점 nginx가 정적 파일을 내보냄  
+- 옛 Netlify 주소는 새 주소로 넘겨 주기만 함(301). 그 사이트에는 더 올리지 않음
 - 맨 앞 주소를 열면 `01-첫화면.html`로 넘어감. 기본 예시 기록은 "가입한 사람이 한 판 중간"이라  
   01에서 바로 10 오늘로 넘어감 → 처음부터 보려면 `?scenario=first`를 붙임
 - 랜딩 '첫 판 둘러보기' · '체험해 보기'는 `?scenario=first&from=landing`, '시연 보기'는 `flow-script.html?from=landing`으로 연결됨
@@ -39,16 +41,12 @@
 ```powershell
 python docs/plan/design/uiux/prototype/build.py
 ```
-3. 올리기
+3. 올리기 (빌드도 함께 함, VM ssh 별칭 `aws` 필요)
 ```powershell
-npx -y netlify-cli@latest deploy --dir docs/plan/design/uiux/prototype/dist --no-build --prod --site mealprep-prototype
+python tools/deploy-sites.py prototype
 ```
 4. 확인: 공개 주소를 새로 고쳐 바뀐 내용이 보이는지 확인
 
-- `--site mealprep-prototype`는 꼭 붙임. 빌드가 `dist/`를 지웠다 다시 만들어 Netlify 연결 정보가 남지 않기 때문임
 - 빌드는 화면 파일이 24개가 아니거나, 화면이 부르는 그림 · 글꼴 · 캡처가 빠져 있으면 멈춤
 - 새 화면을 더하면 `build.py`의 화면 번호 범위(01 ~ 24)도 함께 고침
-- 처음 쓰는 컴퓨터는 먼저 로그인 필요
-```powershell
-npx -y netlify-cli@latest login
-```
+- 올리기는 요금·크레딧이 들지 않음

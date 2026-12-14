@@ -53,3 +53,4 @@ deployment/compose/.env
 deployment/compose/env/
 deployment/compose/certbot/
 deployment/compose/runtime/runtime-env.js
+deployment/compose/sites/
