@@ -393,11 +393,39 @@
 /* 15. 마지막 권유 */
 .lp-final { padding: var(--space-5xl) 0 var(--space-6xl); }
 .lp-final__box { position: relative; overflow: hidden; background: var(--lime); color: var(--ink); border-radius: 40px; display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: var(--space-3xl); padding: var(--space-5xl); min-height: 460px; }
-.lp-final__box > div:first-child { position: relative; z-index: 1; }
-.lp-final__box > div:first-child > * + * { margin-top: var(--space-l); }
-.lp-final__box .lp-btns { margin-top: var(--space-3xl); }
+.lp-final__box > div:first-of-type { position: relative; z-index: 1; }
+.lp-final__box > div:first-of-type > * + * { margin-top: var(--space-l); }
+.lp-final__box > div:first-of-type > .lp-btns { margin-top: var(--space-3xl); }
+.lp-final__box > div:first-of-type > .lp-final__note { margin-top: var(--space-xl); }
 .lp-final__sub { font-size: 18px; color: var(--ink-2); }
+/* 출시 알림 신청 창 (마지막 구역 '출시 알림 받기' 단추로 엶, 같은 탭) */
 .lp-final__note { font-size: 14px; color: var(--ink-2); }
+.lp-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.lp-dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100% - 32px); margin: auto; padding: 0; border: 0; border-radius: var(--radius-sheet); background: var(--white); color: var(--ink); box-shadow: 0 8px 20px rgba(31, 77, 58, .10); }
+.lp-dialog::backdrop { background: rgba(31, 77, 58, .55); }
+.lp-dialog[open] { animation: lp-dialog-in .22s var(--ease-out); }
+@keyframes lp-dialog-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+.lp-notify { position: relative; padding: var(--space-3xl) var(--space-xxl) var(--space-xxl); }
+.lp-notify > * + * { margin-top: var(--space-m); }
+.lp-dialog__close { position: absolute; right: 12px; top: 12px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; }
+.lp-dialog__close:hover { background: var(--surface-card); }
+.lp-dialog__close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.lp-notify__title { font-size: 22px; font-weight: 800; padding-right: 40px; }
+.lp-notify .lp-notify__desc { margin-top: var(--space-xs, 6px); font-size: 15px; color: var(--ink-2); }
+.lp-notify .lp-notify__label { display: block; margin-top: var(--space-xl); font-size: 14px; font-weight: 700; }
+.lp-notify .lp-notify__input { display: block; margin-top: var(--space-s); }
+.lp-notify__input { width: 100%; height: 56px; padding: 0 var(--space-xl); border: 2px solid var(--line); border-radius: var(--radius-pill); background: var(--white); color: var(--ink); font: inherit; font-size: 16px; }
+.lp-notify__input::placeholder { color: #6B7A72; }
+.lp-notify__input:focus-visible { outline: none; border-color: var(--ink); }
+.lp-notify__input[aria-invalid="true"] { border-color: #B3261E; }
+.lp-notify__agree { display: flex; align-items: flex-start; gap: var(--space-s); font-size: 14px; font-weight: 500; cursor: pointer; }
+.lp-notify__agree input { flex: none; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--ink); }
+.lp-notify__law { padding: var(--space-m); border-radius: var(--radius-card); background: var(--surface-card); font-size: 12px; line-height: 1.55; color: var(--ink-2); }
+.lp-notify .lp-notify__btn { width: 100%; margin-top: var(--space-xl); cursor: pointer; border: 0; font: inherit; font-weight: 700; }
+.lp-notify__btn[disabled] { opacity: .6; cursor: default; }
+.lp-notify__msg { font-size: 14px; font-weight: 700; min-height: 1.4em; text-align: center; }
+.lp-notify__msg:empty { display: none; }
+.lp-notify__msg.is-error { color: #8A1C15; }
 .lp-final__art { position: relative; height: 380px; }
 .lp-final__art { display: flex; align-items: center; }
 .lp-final__art .lp-obj--week { position: relative; width: 118%; max-width: none; height: auto; margin-left: -6%; animation: lp-float 6s ease-in-out infinite; }
@@ -516,3 +544,7 @@
 @media (prefers-reduced-motion: reduce) {
   .lp-try__art img { transition: none; }
 }
+
+
+/* 출시 알림 창: 움직임 줄이기 설정이면 등장 움직임 없음 */
+@media (prefers-reduced-motion: reduce) { .lp-dialog[open] { animation: none; } }

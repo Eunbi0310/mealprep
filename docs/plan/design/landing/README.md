@@ -8,7 +8,7 @@
 | Supabase 관리 화면 (버튼 누른 수) | https://supabase.com/dashboard/project/ayxrlnbeepuwownljgbe |
 | 프로토타입 ('첫 판 둘러보기' 버튼이 가는 곳) | https://mealprep-prototype.netlify.app/?scenario=first |
 
-- 버튼 누른 수 보는 곳: Supabase 관리 화면 → Table Editor → `button_clicks_daily`
+- 출시 알림 신청 수 보는 곳: Supabase 관리 화면 → Table Editor → `prelaunch_signups_daily` (명단은 `prelaunch_signups`)
 - 누구나 링크로 볼 수 있음 (이 사이트만 Netlify 팀 로그인 보호를 끔)
 
 ## 2. 폴더 구성
@@ -19,7 +19,7 @@
 | `images/` | 바탕을 뺀 그림 (`cutout.py`로 만듦) |
 | `favicon.svg` | 탭 아이콘. 위 메뉴의 임시 로고 그림 (정식 로고가 정해지면 바꿈) |
 | `build.py` | 원본으로 `index.html`(저장소 안에서 여는 판)과 `dist/`(올리는 판)를 만듦 |
-| `track.js` | 버튼 누른 수 기록 코드. `dist/`에만 들어감 |
+| `signup.js` | 출시 알림 신청 코드. `dist/`에만 들어감 |
 | `supabase.json` | 기록을 보낼 Supabase 주소와 공개 키 (비밀 키 아님) |
 | `dist/` | 실제로 올리는 폴더. 빌드할 때마다 새로 만들어지며 git에는 안 올라감 |
 | `배포.md` | 배포 설정 자세한 내용 (기록 표 규칙, 표 고치는 법, 알아 둘 점) |

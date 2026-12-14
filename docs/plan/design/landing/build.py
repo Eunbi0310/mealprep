@@ -54,8 +54,8 @@ DIST_LINKS = {
 }
 
 TITLE = "MealRoutine - 만든 도시락, 마지막 통까지"
-DESC = "먹을 날을 고르면 몇 통 만들지 알려 드려요. 끼니마다 한 번, 먹은 통만 누르면 되는 밀프렙 완주 챌린지."
-SEARCH = ("도시락을 싸는 자취생·교육생을 위한 밀프렙 완주 챌린지 서비스의 홍보 랜딩페이지. "
+DESC = "먹을 날을 고르면 몇 통 만들지 알려 드려요. 끼니마다 한 번, 먹은 통만 누르며 끝까지 이어 가는 도시락 완주 챌린지."
+SEARCH = ("도시락을 싸는 자취생·교육생을 위한 도시락 완주 챌린지 MealRoutine(밀루틴)의 홍보 랜딩페이지. "
           "흰 바탕에 라임 강조색, 떠다니는 도시락 그림과 저절로 움직이는 앱 화면 예시로 사용법을 보여 줌. "
           "서비스 소개 페이지, 원페이지 웹사이트.")
 FONT_CDN = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
@@ -99,17 +99,17 @@ def head(extra: str) -> str:
 """
 
 
-def track() -> str:
-    """버튼 누른 수 기록 코드 (공유용만). supabase.json이 없으면 넣지 않음.
+def signup() -> str:
+    """출시 알림 신청 코드 (공유용만). supabase.json이 없으면 넣지 않음.
     supabase.json의 key는 공개용(publishable) 키만 씀. 비밀(secret) 키는 절대 넣지 않음."""
     cfg_path = HERE / "supabase.json"
     if not cfg_path.exists():
-        print("supabase.json 없음 → 버튼 기록 코드 넣지 않음")
+        print("supabase.json 없음 → 알림 신청 코드 넣지 않음")
         return ""
     cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
     if cfg["key"].startswith("sb_secret_"):
         raise SystemExit("supabase.json에 비밀 키가 들어 있음 → 공개용 키로 바꿈")
-    js = (HERE / "track.js").read_text(encoding="utf-8")
+    js = (HERE / "signup.js").read_text(encoding="utf-8")
     js = js.replace("__SUPABASE_URL__", cfg["url"].rstrip("/")).replace("__SUPABASE_KEY__", cfg["key"])
     return f"<script>\n{js}</script>\n"
 
@@ -144,7 +144,7 @@ def build_dist() -> None:
     css = tokens + (HERE / "project" / "components" / "bundle.css").read_text(encoding="utf-8")
     css = css.replace('url("../../fonts/', 'url("fonts/')  # 공유용은 css가 index.html 안에 들어감
     extra = f'  <link rel="stylesheet" href="{FONT_CDN}">\n  <style>\n{css}\n  </style>\n'
-    (DIST / "index.html").write_text(head(extra) + html + track() + "</body>\n</html>\n", encoding="utf-8")
+    (DIST / "index.html").write_text(head(extra) + html + signup() + "</body>\n</html>\n", encoding="utf-8")
     used = set(re.findall(r'src="(images/[^"]+)"', html))
     missing = [u for u in used if not (DIST / u).exists()]
     if missing:
