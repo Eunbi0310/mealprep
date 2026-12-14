@@ -907,3 +907,37 @@ mp-box-icons { display: block; }
   [data-appear] > *, .is-tok > .icon, .streak__num.is-roll, .next-box.is-swap > *, .box-icons .is-in, .box-icons .is-out { animation: none !important; }
   .ring__arc { transition: none !important; }
 }
+
+/* 2026-12-14 카드 반복 정리: 요약 카드 세 모양 (짙은 초록 큰 카드 + 원 그래프 대신) ---------- */
+/* 공통 머리: 왼쪽 판 기간, 오른쪽 먹은 통 수 */
+.summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--spacing-m); margin-bottom: var(--spacing-m); }
+.summary-host .summary__title { color: var(--c-gray-text); }
+.summary-head__count { flex: none; font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.summary-host .summary__big { font-weight: var(--fw-black); color: var(--c-dark); line-height: 1; }
+.summary-head__count .summary__big { font-size: var(--font-size-h1); margin-right: 2px; }
+.summary-host .summary__counts { color: var(--c-gray-text); }
+/* line: 오늘 화면 위 한 줄 요약. 카드 바탕 없이 통 칸만 (주인공은 오늘의 통 카드) */
+.summary--line .box { height: 16px; }
+/* row: 지난 판 · 판 결과 다시 보기용 흰 목록 카드 */
+.summary--row { border-radius: var(--radius-list); padding: var(--spacing-l); background: var(--c-white); border: 1px solid var(--c-line); }
+/* boxes: 17 판 결과 주인공. 위에서 본 통을 판 차례대로 줄 세움 (먹은 통은 비어 있고 라임 표시) */
+.rboxes { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: var(--spacing-s); }
+.rbox { position: relative; aspect-ratio: 4 / 5; border: 4px solid var(--c-dark); border-radius: 14px; background: var(--c-white);
+  display: flex; align-items: center; justify-content: center; }
+.rbox--eaten, .rbox--swapped { background: #DCE8DF; }
+.rbox--missed { border-color: var(--c-gray); }
+.rbox--spoiled { border-color: var(--c-gray); background: var(--c-card); }
+.rbox--none { border: 3px dashed var(--c-gray); }
+.rbox__mark { width: 28px; height: 28px; border-radius: 50%; background: var(--c-lime); color: var(--c-dark);
+  display: inline-flex; align-items: center; justify-content: center; }
+.rbox__mark .icon { width: 16px; height: 16px; stroke-width: 3; }
+.rbox__mark.is-miss { background: transparent; color: var(--c-gray-text); }
+.summary-boxes__nums { display: flex; align-items: baseline; gap: var(--spacing-s); margin-top: var(--spacing-xl); }
+.summary-boxes__nums .summary__big { font-size: var(--font-size-num-xl); }
+.summary-boxes__unit { font-size: var(--font-size-h2); font-weight: var(--fw-bold); color: var(--c-dark); }
+.summary-boxes__of { margin-left: auto; font-size: var(--font-size-body1); color: var(--c-gray-text); }
+.summary--boxes .summary__counts { margin-top: var(--spacing-s); }
+.summary--boxes .menu-row, .summary--row .menu-row { margin-top: var(--spacing-l); }
+/* 글꼴을 크게 키운 기기에서도 먹음 단추가 첫 화면 600px 안에 들도록 한 줄 요약을 촘촘하게 (NFR-PREP-070) */
+.summary--line .summary-head { margin-bottom: var(--spacing-s); }
+.summary--line .summary__title { line-height: 1.3; }

@@ -25,6 +25,8 @@
 | `01-*.html` ~ `24-*.html` | 화면 24개 |
 | `flow-script.html` | 흐름 발표 화면 (`screenshots/` 캡처를 씀) |
 | `common.css`, `common.js`, `fonts/`, `images/`, `screenshots/` | 공통 모양 · 동작, 글꼴, 그림, 캡처 |
+| `images/flat/` | 평면 단색 그림 (화면 그림 G1 ~ G5, 메뉴 그림 6개). `flat_art.py`가 만듦. 옛 AI 그림(`images/*.jpg`, `images/menu/`)은 `dist/`에 안 넣음 |
+| `flat_art.py` | 평면 그림 만들기: `python flat_art.py` → `images/flat/`과 랜딩 `images/flat/`을 함께 다시 그림 |
 | `favicon.svg` | 탭 아이콘 (랜딩 위 메뉴의 임시 로고와 같은 그림) |
 | `back-to-landing.js` | '소개 페이지로' 띠. `dist/` 화면에만 들어감 |
 | `build.py` | 위 파일만 골라 `dist/`에 담고, 맨 앞 주소용 `index.html`을 만듦.  

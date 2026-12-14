@@ -68,23 +68,24 @@
   ];
 
   // 그림 자리 (uiux 10장). 모두 꾸밈 그림 → alt="" 로 넣음
+  // 2026-12-14: AI 3D 그림 → 평면 단색 그림(flat_art.py가 만듦, 그림자 · 광택 없음)
   var IMAGES = {
-    G1: 'images/g1-first.jpg',   // 01 첫 화면 (350 × 200)
-    G2: 'images/g2-rest.jpg',    // 10 상태 C · 13 판 없음 (200 × 160)
-    G3: 'images/g3-empty.jpg',   // 20 돌아보기 빈 화면 (200 × 160)
-    G4: 'images/g4-result.jpg',  // 17 판 결과 (350 × 120)
-    G5: 'images/g5-class.jpg'    // 24 반 챌린지 (350 × 160)
+    G1: 'images/flat/g1-first.svg',   // 01 첫 화면 (350 × 200)
+    G2: 'images/flat/g2-rest.svg',    // 10 상태 C · 13 판 없음 (200 × 160)
+    G3: 'images/flat/g3-empty.svg',   // 20 돌아보기 빈 화면 (200 × 160)
+    G4: 'images/flat/g4-result.svg',  // 17 판 결과 (350 × 120)
+    G5: 'images/flat/g5-class.svg'    // 24 반 챌린지 (350 × 160)
   };
 
   // 메뉴 작은 그림 M1 ~ M6 (uiux 10장, 2026-12-09). 레시피 목록 이름 그대로를 열쇠로 씀 (06 RECIPES 이름과 같음)
   // - 레시피에서 고른 메뉴(내메뉴 아님)에만 붙임. 내 메뉴는 이름이 같아도 그림 없이 첫 글자 (12장 31번)
   var MENU_IMAGES = {
-    '제육볶음': 'images/menu/m-jeyuk.webp',               // M1
-    '데리야끼 닭다리살': 'images/menu/m-teriyaki.webp',    // M2 (협찬 레시피, 그림에 상표 없음)
-    '두부조림': 'images/menu/m-dubu.webp',                // M3
-    '닭가슴살 브로콜리볶음': 'images/menu/m-broccoli.webp', // M4
-    '감자조림': 'images/menu/m-gamja.webp',               // M5
-    '양배추 달걀볶음': 'images/menu/m-cabbage.webp'        // M6
+    '제육볶음': 'images/flat/m-jeyuk.svg',               // M1
+    '데리야끼 닭다리살': 'images/flat/m-teriyaki.svg',    // M2 (협찬 레시피, 그림에 상표 없음)
+    '두부조림': 'images/flat/m-dubu.svg',                // M3
+    '닭가슴살 브로콜리볶음': 'images/flat/m-broccoli.svg', // M4
+    '감자조림': 'images/flat/m-gamja.svg',               // M5
+    '양배추 달걀볶음': 'images/flat/m-cabbage.svg'        // M6
   };
 
   var STATUS = { NONE: '안 정함', EATEN: '먹음', MISSED: '못 먹음', SPOILED: '상해서 버림' };
@@ -1145,48 +1146,42 @@
     render(changed) {
       var d = this.data();
       if (!d) { this.innerHTML = ''; return; }
-      var size = this.getAttribute('size') || (d.result ? 'xl' : 'l');
       var isResult = !!d.result;
-      var heading = this.getAttribute('heading') || (isResult ? d.통수 + '통 중' : '이번 판 · ' + rangeText(d.먹을날));
+      // 2026-12-14 카드 반복 정리: 짙은 초록 큰 카드 + 원 그래프를 없애고 화면마다 주인공을 다르게 둠
+      // look="line"(계획 기본: 오늘 · 11 · 12, 한 줄 요약 + 통 칸) · "row"(결과 기본: 20 · 18 · 19, 흰 목록 카드)
+      // · "boxes"(17 판 결과, 통 그림을 줄 세운 주인공). ring · size 속성은 더 쓰지 않음 (옛 화면 호환으로 남김)
+      var look = this.getAttribute('look') || (isResult ? 'row' : 'line');
+      var heading = this.getAttribute('heading') || '이번 판 · ' + rangeText(d.먹을날);
       var counts = isResult
         ? '먹음 ' + d.먹음 + ' · 못 먹음 ' + d.못먹음 + (d.안정함 ? ' · 안 정함 ' + d.안정함 : '')
         : '먹음 ' + d.먹음 + ' · 못 먹음 ' + d.못먹음 + ' · 남은 통 ' + d.남은통 + '개';
       var speak = (isResult ? '이번 판 결과, ' : '이번 판, ') + speakStats(d) + (d.버림 ? ', 상해서 버림 ' + d.버림 + '통' : '');
       var startNum = this.hasAttribute('count-up') && !this._counted && !reducedMotion() ? 0 : d.먹음;
-      var ringSize = this.getAttribute('ring');
-      // 원 그래프는 같은 요소를 옮겨 다시 씀 (새로 만들면 차오름이 처음부터 다시 시작함)
-      var oldRing = ringSize ? this.querySelector('mp-progress-ring') : null;
-      if (oldRing) oldRing.remove();
-      var pctHTML = ringSize
-        ? '<span class="summary__ring"></span>'
-        : '<span class="summary__pct">' + (d.완료율 === null ? '' : d.완료율 + '%') + '</span>';
-      var html ='<section class="card-dark on-dark" aria-label="' + esc(isResult ? '이번 판 결과' : '이번 판 요약') + '">' +
-        '<p class="sr-only">' + esc(speak) + '</p>' +
-        '<div aria-hidden="true">' +
-        '<p class="summary__title">' + esc(heading) + '</p>' +
-        '<div class="summary__nums"><span class="summary__big is-' + size + '">' + startNum + '</span>' +
-        // 결과 모드 기본은 "4 통 먹음"(17, 위 줄 "5통 중"). unit="total"이면 "4 / 5통 먹음"(20 지난 판 카드)
-        '<span class="summary__unit">' + (isResult && this.getAttribute('unit') !== 'total' ? '통 먹음' : '/ ' + d.통수 + '통 먹음') + '</span>' +
-        pctHTML + '</div>' +
-        '<mp-box-strip states="' + esc(isResult ? (getResult().통상태 || []).join(',') : states().join(',')) + '"></mp-box-strip>' +
-        '<p class="summary__counts">' + esc(counts) + '</p>' +
-        (d.버림 ? '<p class="summary__counts">안전한 버림 ' + d.버림 + '통</p>' : '') +
-        '</div></section>';
-      this.innerHTML = html;
-      if (ringSize) {
-        var slot = this.querySelector('.summary__ring');
-        var ring = oldRing;
-        if (!ring || ring.getAttribute('size') !== ringSize) {
-          ring = document.createElement('mp-progress-ring');
-          ring.setAttribute('size', ringSize); ring.setAttribute('tone', 'dark'); ring.setAttribute('silent', '');
-          ring.setAttribute('eaten', d.먹음); ring.setAttribute('total', d.통수);
-          slot.appendChild(ring);
-        } else {
-          slot.appendChild(ring);
-          if (typeof ring.setValues === 'function') ring.setValues(d.먹음, d.통수);
-          else { ring.setAttribute('eaten', d.먹음); ring.setAttribute('total', d.통수); }
-        }
+      var sts = isResult ? (getResult().통상태 || []) : states();
+      var strip = '<mp-box-strip states="' + esc(sts.join(',')) + '"></mp-box-strip>';
+      var pct = d.완료율 === null || d.완료율 === undefined ? '' : ' · ' + d.완료율 + '%';
+      var inner;
+      if (look === 'boxes') {
+        var cols = Math.min(Math.max(sts.length, 1), 7);
+        var boxes = sts.map(function (st) {
+          var k = STATUS_CLASS[st] || 'none';
+          var mark = st === STATUS.EATEN || k === 'swapped' ? '<span class="rbox__mark">' + icon('check') + '</span>'
+            : st === STATUS.MISSED ? '<span class="rbox__mark is-miss">' + icon('minus') + '</span>' : '';
+          return '<span class="rbox rbox--' + k + '">' + mark + '</span>';
+        }).join('');
+        inner = '<div class="rboxes" style="--cols:' + cols + '">' + boxes + '</div>' +
+          '<p class="summary-boxes__nums"><span class="summary__big">' + startNum + '</span>' +
+          '<span class="summary-boxes__unit">통 먹음</span><span class="summary-boxes__of">' + d.통수 + '통 중' + pct + '</span></p>' +
+          '<p class="summary__counts">' + esc(counts) + '</p>';
+      } else {
+        inner = '<div class="summary-head"><p class="summary__title">' + esc(heading) + '</p>' +
+          '<p class="summary-head__count"><span class="summary__big">' + startNum + '</span> / ' + d.통수 + '통' +
+          (isResult ? pct : ' 먹음') + '</p></div>' + strip +
+          (look === 'line' ? '' : '<p class="summary__counts">' + esc(counts) + '</p>');
       }
+      this.innerHTML = '<section class="summary-host summary--' + look + '" aria-label="' + esc(isResult ? '이번 판 결과' : '이번 판 요약') + '">' +
+        '<p class="sr-only">' + esc(speak) + '</p><div aria-hidden="true">' + inner +
+        (d.버림 ? '<p class="summary__counts">안전한 버림 ' + d.버림 + '통</p>' : '') + '</div></section>';
       // 바뀐 칸 움직임과 숫자 바뀜
       if (changed && changed.번호) {
         var strip = this.querySelector('mp-box-strip'); if (strip) strip.render(changed);

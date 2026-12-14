@@ -28,11 +28,7 @@
     .rest .t-h2 { margin-top: var(--spacing-xl); }
     .rest .btn-primary { margin-top: var(--spacing-xxl); }
     .rest { padding-top: var(--spacing-xxl); padding-bottom: 0; }
-    /* 글꼴을 크게 키운 기기: 먹음 버튼이 첫 화면에 남도록 요약 카드를 먼저 줄임 (NFR-PREP-070) */
-    @media (max-height: 700px) {
-      mp-summary-card .summary__big.is-l { font-size: var(--font-size-num-m); }
-      mp-summary-card .summary__nums { margin: var(--spacing-s) 0 var(--spacing-m); }
-    }
+    /* 2026-12-14: 요약은 한 줄(look line)이 되어 먹음 버튼이 늘 첫 화면 안에 들어옴 → 작은 화면용 줄임 규칙 뺌 (NFR-PREP-070) */
   </style>
 </head>
 <body>
@@ -48,7 +44,7 @@
     <!-- 화면 전체 개선 (2026-12-09): 이어 간 날 수 알약 → 요약 카드(원 그래프) → 오늘의 통(주인공 카드) → 다음 통 미리 보기 차례로 나타남 -->
     <div id="stateA" class="stack-xxl" data-appear hidden>
       <mp-streak-pill></mp-streak-pill>
-      <mp-summary-card source="plan" ring="64"></mp-summary-card>
+      <mp-summary-card source="plan"></mp-summary-card>
       <div class="today-group stack-s">
         <section class="card card-hero is-gray today-card" id="todayCard" aria-labelledby="todayHead">
           <div class="today-card__top">
@@ -77,7 +73,7 @@
     <!-- 상태 E: 마지막 통까지 정함 · 판 기간이 끝남 → 판 돌아보기로 (2026-12-09 사용자 팀 피드백) -->
     <!-- 상태 G(명세 이름): 판 끝 입구 카드 = 진한 라임 강조 카드 + 그림자(이 상태의 주인공) + 깃발 -->
     <div id="stateE" class="stack-xxl" data-appear hidden>
-      <mp-summary-card source="plan" ring="64"></mp-summary-card>
+      <mp-summary-card source="plan"></mp-summary-card>
       <div class="stack-s">
         <section class="card-finish review-entry" aria-labelledby="doneTitle">
           <p class="done-title"><mp-icon name="flag" size="20"></mp-icon><span id="doneTitle"></span></p>

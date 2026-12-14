@@ -138,7 +138,7 @@
 .lp-orbit { position: absolute; right: 30px; top: 30px; width: 520px; height: 520px; border-radius: 50%; border: 1.5px dashed rgba(31, 77, 58, .18); animation: lp-spin 60s linear infinite; }
 .lp-orbit::before { content: ""; position: absolute; top: -7px; left: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); }
 @keyframes lp-spin { to { transform: rotate(360deg); } }
-.lp-obj { position: absolute; filter: drop-shadow(0 24px 24px rgba(31, 77, 58, .16)); will-change: transform; }
+.lp-obj { position: absolute; will-change: transform; } /* 평면 그림이라 그림자 뺌 (2026-12-14) */
 .lp-obj--g1 { width: 380px; right: -30px; top: 8px; animation: lp-float 6s ease-in-out infinite; }
 .lp-obj--g4 { width: 200px; right: -10px; bottom: 20px; animation: lp-float 7s ease-in-out infinite -2s; }
 @keyframes lp-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-14px) rotate(-1.5deg); } }

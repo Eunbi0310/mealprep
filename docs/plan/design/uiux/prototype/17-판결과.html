@@ -17,9 +17,9 @@
     .cheer { font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
     /* 2026-12-09 화면 전체 개선: 응원 한 줄 = 좋은 쪽 안내 카드(연한 라임) + 체크 원 32px(진한 라임 원) */
     .cheer-card { align-items: center; }
-    /* 요약 카드 맨 아래 "이번 판 메뉴" 그림 겹쳐 놓기 (짙은 카드 위 보조 글자 #B9B9B9 7.32) */
+    /* 요약 맨 아래 "이번 판 메뉴" 그림 겹쳐 놓기 (흰 바탕 위 보조 글자 #6E6E6E) */
     .menu-row { display: flex; align-items: center; gap: var(--spacing-m); margin-top: var(--spacing-l); }
-    .menu-row__label { font-size: var(--font-size-caption); color: var(--c-gray); }
+    .menu-row__label { font-size: var(--font-size-caption); color: var(--c-gray-text); }
     .card-lime .std-head { gap: var(--spacing-s); }
     /* 기준 카드: 라임 바탕 위 글자는 모두 #1F4D3A */
     .card-lime p { color: var(--c-dark); }
@@ -40,7 +40,6 @@
 
   <main id="main" role="main" class="page stack-xxl">
     <div id="resultView" class="stack-xxl" data-appear>
-      <img class="illust illust--banner" id="g4" alt="">
       <section aria-labelledby="result-title" class="stack">
         <h2 class="t-h1" id="result-title">이번 판 결과</h2>
         <div id="summarySlot"></div>
@@ -108,7 +107,6 @@
         document.getElementById('changeBtn').hidden = true;
       }
 
-      document.getElementById('g4').src = MP.IMAGES.G4;
 
       // 이 판의 메뉴 목록 ("메뉴|my" 쉼표 묶음). 판이 아직 남아 있으면 통마다, 새 판을 시작했으면 결과의 대표 메뉴 하나
       function resultMenus(res) {
@@ -130,14 +128,13 @@
       } else {
         var card = document.createElement('mp-summary-card');
         card.setAttribute('source', 'result');
-        card.setAttribute('size', 'xl');
-        card.setAttribute('ring', '88');   // 원 그래프 큰 것 88px: % 글자 자리, 큰 숫자와 함께 600ms 차오름
+        card.setAttribute('look', 'boxes');   // 2026-12-14: 판 차례대로 통 그림을 줄 세운 주인공 (원 그래프 · G4 그림 대신)
         // 숫자 올라감은 한 번만 (18에서 돌아와도 다시 올라가지 않음)
         if (flow && ss('mp.countedResult') !== String(r.판번호)) { card.setAttribute('count-up', ''); ss('mp.countedResult', String(r.판번호)); }
         document.getElementById('summarySlot').appendChild(card);
         // 요약 카드 맨 아래 "이번 판 메뉴" 그림 겹쳐 놓기 (메뉴를 하나도 안 붙인 판은 줄을 숨김, 12장 33번)
         var menus = resultMenus(r);
-        var dark = card.querySelector('.card-dark');
+        var dark = card.querySelector('.summary-host');
         if (dark && menus) {
           var row = document.createElement('div');
           row.className = 'menu-row'; row.setAttribute('aria-hidden', 'true');

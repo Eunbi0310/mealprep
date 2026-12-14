@@ -17,9 +17,8 @@
     /* 누름 98%는 공통 .card-press 가 맡음 (2026-12-09, 화면 파일에 :active 를 쓰지 않음) */
     .result-link { display: block; border-radius: var(--radius-card); }
     .result-link .more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: var(--spacing-m);
-      font-size: var(--font-size-body2); color: var(--c-gray); }
+      font-size: var(--font-size-body2); color: var(--c-gray-text); }
     .result-link .more .icon { width: 18px; height: 18px; }
-    .result-link .card-dark { position: relative; }
     .card-lime p { color: var(--c-dark); }
     .next-line { font-size: var(--font-size-body1); }
     /* 2026-12-09 화면 전체 개선 */
@@ -45,11 +44,15 @@
     <!-- 가장 최근에 마친 판 -->
     <!-- 화면 전체 개선 (2026-12-09): 요약 → 기준 → 예정일 → 지금까지 차례로 나타남 (60ms씩) -->
     <div id="resultView" class="stack" data-appear hidden>
-      <a class="result-link card-press" href="17-판결과.html" id="resultLink">
-        <mp-summary-card source="result" size="m" unit="total" ring="64" id="lastCard"></mp-summary-card>
-      </a>
       <section class="card-lime" aria-label="나만의 기준">
         <p class="t-h3 std-line with-icon"><mp-icon name="target" size="20"></mp-icon><span id="stdLine"></span></p>
+      </section>
+      <!-- 2026-12-14 카드 반복 정리: 지난 판은 흰 목록 카드로 (짙은 초록 큰 카드 + 원 그래프 대신) -->
+      <section class="stack-s" aria-labelledby="past-title">
+        <h2 class="t-h3" id="past-title">지난 판</h2>
+        <a class="result-link card-press" href="17-판결과.html" id="resultLink">
+          <mp-summary-card source="result" look="row" id="lastCard"></mp-summary-card>
+        </a>
       </section>
       <div class="card-guide is-good next-card" id="nextCard" hidden>
         <mp-icon name="calendarClock" size="20"></mp-icon>
@@ -105,9 +108,9 @@
 
       // 요약 카드: "지난 판 · 12월 9일 ~ 12월 13일"
       var card = document.getElementById('lastCard');
-      card.setAttribute('heading', '지난 판 · ' + MP.rangeText(r.먹을날));
+      card.setAttribute('heading', r.판번호 + '번째 판 · ' + MP.rangeText(r.먹을날));   // 위 제목이 '지난 판'이라 앞말은 판 번호로
       // 카드 아래에 "결과 보기" 표시 (카드 전체가 17로 가는 링크)
-      var dark = card.querySelector('.card-dark');
+      var dark = card.querySelector('.summary-host');
       if (dark) {
         var more = document.createElement('p');
         more.className = 'more'; more.setAttribute('aria-hidden', 'true');

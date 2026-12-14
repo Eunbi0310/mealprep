@@ -34,6 +34,11 @@ IMAGES = {
     "images/try-plan.webp": "images/try-plan.webp",
     "images/try-result.webp": "images/try-result.webp",
     "images/final-week.webp": "images/final-week.webp",
+    # 평면 단색 그림 (2026-12-14, AI 3D 그림 대신. prototype/flat_art.py가 만듦)
+    "images/flat/hero-boxes.svg": "images/flat/hero-boxes.svg",
+    "images/flat/hero-stack.svg": "images/flat/hero-stack.svg",
+    "images/flat/together.svg": "images/flat/together.svg",
+    "images/flat/final-week.svg": "images/flat/final-week.svg",
 }
 LINKS = {
     'href="#start" data-cta': 'href="../uiux/prototype/01-첫화면.html" data-cta',
@@ -145,13 +150,17 @@ def build_dist() -> None:
     shutil.copy2(HERE / "og-image.png", DIST / "og-image.png")  # 링크 공유 미리보기
     shutil.copytree(HERE / "fonts", DIST / "fonts")  # 포인트 글꼴 (point_font.py가 만듦)
     table = dict(IMAGES)
+    sources = {}
     for blob, path in IMAGES.items():
         name = Path(path).name
-        src = (HERE / path).resolve()
-        if src.exists() and (path.startswith("images/") or name == "g5-class.jpg"):
-            shutil.copy2(src, DIST / "images" / name)
+        sources[f"images/{name}"] = (HERE / path).resolve()
         table[blob] = f"images/{name}"
     html = swap(body(), {**table, **DIST_LINKS})
+    # 본문에서 실제로 쓰는 그림만 담음 (안 쓰는 옛 그림은 올리지 않음)
+    for used_path in set(re.findall(r'src="(images/[^"]+)"', html)):
+        src = sources.get(used_path)
+        if src and src.exists():
+            shutil.copy2(src, DIST / used_path)
     tokens = (HERE / "tokens.local.css").read_text(encoding="utf-8")
     tokens = re.sub(r"@font-face[^}]*}\s*", "", tokens)
     tokens = tokens.replace("--font-sans: Pretendard,", '--font-sans: "Pretendard Variable", Pretendard,')

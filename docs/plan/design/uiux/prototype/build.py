@@ -65,6 +65,13 @@ INDEX = f"""<!doctype html>
 """
 
 
+def old_images(folder: str, names: list) -> list:
+    """옛 AI 그림(images/*.jpg, images/menu/)은 올리지 않음. 2026-12-14부터 images/flat/ 평면 그림만 씀"""
+    if Path(folder).resolve() != (HERE / "images").resolve():
+        return []
+    return [n for n in names if n.endswith(".jpg") or n == "menu"]
+
+
 def main() -> None:
     screens = sorted(p for p in HERE.glob("*.html") if re.match(r"(0[1-9]|1\d|2[0-4])-", p.name))
     if len(screens) != 24:
@@ -77,7 +84,7 @@ def main() -> None:
     for name in FILES:
         shutil.copy2(HERE / name, DIST / name)
     for name in FOLDERS:
-        shutil.copytree(HERE / name, DIST / name)
+        shutil.copytree(HERE / name, DIST / name, ignore=old_images if name == "images" else None)
     (DIST / "index.html").write_text(INDEX, encoding="utf-8")
 
     # 화면 · 발표 화면에 탭 아이콘과 '소개 페이지로' 띠 코드를 넣음
