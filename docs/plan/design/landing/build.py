@@ -33,6 +33,7 @@ IMAGES = {
     "images/try-today.webp": "images/try-today.webp",
     "images/try-plan.webp": "images/try-plan.webp",
     "images/try-result.webp": "images/try-result.webp",
+    "images/final-week.webp": "images/final-week.webp",
 }
 LINKS = {
     'href="#start" data-cta': 'href="../uiux/prototype/01-첫화면.html" data-cta',
@@ -128,6 +129,7 @@ def build_dist() -> None:
         shutil.rmtree(DIST)
     (DIST / "images").mkdir(parents=True)
     shutil.copy2(HERE / "favicon.svg", DIST / "favicon.svg")
+    shutil.copytree(HERE / "fonts", DIST / "fonts")  # 포인트 글꼴 (point_font.py가 만듦)
     table = dict(IMAGES)
     for blob, path in IMAGES.items():
         name = Path(path).name
@@ -140,6 +142,7 @@ def build_dist() -> None:
     tokens = re.sub(r"@font-face[^}]*}\s*", "", tokens)
     tokens = tokens.replace("--font-sans: Pretendard,", '--font-sans: "Pretendard Variable", Pretendard,')
     css = tokens + (HERE / "project" / "components" / "bundle.css").read_text(encoding="utf-8")
+    css = css.replace('url("../../fonts/', 'url("fonts/')  # 공유용은 css가 index.html 안에 들어감
     extra = f'  <link rel="stylesheet" href="{FONT_CDN}">\n  <style>\n{css}\n  </style>\n'
     (DIST / "index.html").write_text(head(extra) + html + track() + "</body>\n</html>\n", encoding="utf-8")
     used = set(re.findall(r'src="(images/[^"]+)"', html))

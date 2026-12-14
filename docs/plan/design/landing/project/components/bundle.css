@@ -2,6 +2,9 @@
    값은 tokens.json 변수(--lime, --ink, --space-*, --radius-*)에서 가져옴.
    색 규칙: 라임 위 글자는 늘 --ink, 흰 바탕 위 라임 글자 금지 (style-guide.md 1-2)
    움직임 규칙: 저절로 뜨는 창·색종이 없음, 움직임 줄이기 설정이면 모두 멈춤 (style-guide.md 7장) */
+/* 포인트 글꼴: 에이투지체 (큰 제목에만, 쓰인 글자만 남긴 파일. 만들기: ../../point_font.py) */
+@font-face { font-family: "A2Z Point"; font-weight: 400; font-display: swap; src: url("../../fonts/a2z-400.woff") format("woff"); }
+@font-face { font-family: "A2Z Point"; font-weight: 800; font-display: swap; src: url("../../fonts/a2z-800.woff") format("woff"); }
 
 /* 0. 초기화 (우선순위 0) */
 :where(.lp, .lp *, .lp *::before, .lp *::after) { box-sizing: border-box; }
@@ -39,10 +42,11 @@
 .lp-eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
 .lp-dark .lp-eyebrow { color: var(--gray); }
 .lp-dark .lp-eyebrow::before { background: var(--lime); }
-.lp-display { font-size: 76px; font-weight: 300; line-height: 1.1; letter-spacing: -0.035em; }
+.lp-display, .lp-title, .lp-say { font-family: "A2Z Point", var(--font-sans); }
+.lp-display { font-size: 76px; font-weight: 400; line-height: 1.1; letter-spacing: -0.035em; }
 .lp-display strong { font-weight: 800; }
 .lp-title { font-size: 48px; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; }
-.lp-title em { font-style: normal; font-weight: 300; }
+.lp-title em { font-style: normal; font-weight: 400; }
 .lp-lead { font-size: 19px; line-height: 1.65; color: var(--text-sub); }
 .lp-dark .lp-lead { color: var(--gray); }
 .lp-h3 { font-size: 21px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; }
@@ -395,8 +399,8 @@
 .lp-final__sub { font-size: 18px; color: var(--ink-2); }
 .lp-final__note { font-size: 14px; color: var(--ink-2); }
 .lp-final__art { position: relative; height: 380px; }
-.lp-final__art .lp-obj--g3 { width: 300px; right: 30px; top: 0; animation: lp-float 6s ease-in-out infinite; }
-.lp-final__art .lp-obj--g1s { width: 260px; left: -10px; bottom: 0; animation: lp-float 7s ease-in-out infinite -3s; }
+.lp-final__art { display: flex; align-items: center; }
+.lp-final__art .lp-obj--week { position: relative; width: 118%; max-width: none; height: auto; margin-left: -6%; animation: lp-float 6s ease-in-out infinite; }
 .lp-final__ring { position: absolute; right: -120px; top: -120px; width: 420px; height: 420px; border-radius: 50%; border: 60px solid rgba(255, 255, 255, .35); animation: lp-spin 40s linear infinite; }
 .lp-final__ring::before { content: ""; position: absolute; left: 30px; top: 30px; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); }
 
@@ -463,8 +467,7 @@
   .lp-dots { grid-template-columns: repeat(6, 1fr); }
   .lp-final__box { padding: var(--space-3xl) var(--space-xxl); border-radius: 32px; }
   .lp-final__art { height: 240px; }
-  .lp-final__art .lp-obj--g3 { width: 190px; }
-  .lp-final__art .lp-obj--g1s { width: 180px; }
+  .lp-final__art .lp-obj--week { width: 100%; margin-left: 0; }
   .lp-btns .lp-btn { flex: 1 1 100%; }
   .lp-brand .lp-tag { display: none; }
   .lp-pill { height: 44px; font-size: 15px; }
