@@ -20,8 +20,6 @@ dist
 **/dist
 **/target
 **/build
-!**/build/libs/
-!**/target/*.jar
 **/__pycache__
 *.pyc
 .dart_tool/
