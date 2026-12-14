@@ -618,6 +618,7 @@ main().catch((e) => { console.error("❌ PPT 생성 실패:", e); process.exit(1
 # python check_paste.py {덱}.pptx — 본 덱에 붙여 넣기 전 점검
 import sys
 from pptx import Presentation
+
 p = Presentation(sys.argv[1])
 err = []
 if (p.slide_width, p.slide_height) != (14630400, 8229600):
@@ -656,6 +657,7 @@ pptxgenjs는 제목 개체 틀을 `idx="102"`, 쪽 번호를 `idx="4294967295"`�
 ```python
 # python fix_ph.py {덱}.pptx — pptxgenjs가 쓴 개체 틀 번호를 본 덱 `내용_단쪽`과 같게 맞춤
 import re, shutil, sys, zipfile
+
 src = sys.argv[1]
 tmp = src + ".tmp"
 with zipfile.ZipFile(src) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:

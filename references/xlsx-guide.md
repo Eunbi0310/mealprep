@@ -135,7 +135,7 @@ ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
 
 # ❌ 금지: 병합 후 다른 셀에 값 할당 → 무시됨
 ws.merge_cells("A1:D1")
-ws["B1"] = "x"   # 무시됨
+ws["B1"] = "x"  # 무시됨
 ```
 
 ### 4-3. 스타일 객체 재사용
@@ -172,8 +172,8 @@ ws["E10"] = "=SUM(E2:E9)"
 ws["F2"] = "=B2*C2"
 
 # ❌ 금지
-ws["E10"] = "SUM(E2:E9)"   # = 누락 → 텍스트로 저장됨
-ws["F2"] = "=b2*c2"        # 소문자 셀 참조 → 일부 환경에서 오작동
+ws["E10"] = "SUM(E2:E9)"  # = 누락 → 텍스트로 저장됨
+ws["F2"] = "=b2*c2"  # 소문자 셀 참조 → 일부 환경에서 오작동
 ```
 
 ### 4-5. 인쇄 설정
@@ -212,7 +212,7 @@ for row in ws.iter_rows(min_row=2, max_row=ws.max_row):
 # ✅ 권장
 ws.column_dimensions["A"].width = 30
 ws.column_dimensions["B"].width = 15
-ws.row_dimensions[1].height = 30   # 헤더 행
+ws.row_dimensions[1].height = 30  # 헤더 행
 ```
 
 ### 4-8. 빌드 스크립트 진입점
@@ -224,6 +224,7 @@ import sys
 from pathlib import Path
 from openpyxl import Workbook
 
+
 def build():
     wb = Workbook()
     # ... 빌드 로직 ...
@@ -231,6 +232,7 @@ def build():
     wb.save(str(output))
     print(f"[OK] saved: {output} ({output.stat().st_size:,} bytes)")
     return 0
+
 
 if __name__ == "__main__":
     try:
@@ -287,10 +289,16 @@ if __name__ == "__main__":
 
 ```python
 # 1행: 대분류 (병합), 2행: 소분류
-ws.merge_cells("B1:D1"); ws["B1"] = "매출"
-ws.merge_cells("E1:G1"); ws["E1"] = "비용"
-ws["B2"] = "1Q"; ws["C2"] = "2Q"; ws["D2"] = "3Q"
-ws["E2"] = "1Q"; ws["F2"] = "2Q"; ws["G2"] = "3Q"
+ws.merge_cells("B1:D1")
+ws["B1"] = "매출"
+ws.merge_cells("E1:G1")
+ws["E1"] = "비용"
+ws["B2"] = "1Q"
+ws["C2"] = "2Q"
+ws["D2"] = "3Q"
+ws["E2"] = "1Q"
+ws["F2"] = "2Q"
+ws["G2"] = "3Q"
 # 데이터는 3행부터
 ```
 
