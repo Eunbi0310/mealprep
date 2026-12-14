@@ -175,3 +175,132 @@ mealprep/
 
 팀 행동원칙: **Value-Oriented**(WHY 먼저), **Interactive**(동료를 믿고 "Yes, And"),  
 **Iterative**(빨리 실패하고 배워서 방향 전환)
+
+---
+
+## 개발·실행 (첫 버전 v1.0, 2026-12-14)
+
+> 기획 결정을 실제로 돌아가는 서비스로 만든 결과임. 로컬 컴퓨터에서 실행 확인까지 마침.  
+> 실제 카카오·구글 로그인과 휴대폰 알림은 키가 없어 로컬 대체로만 확인함 (배포 단계에서 연결)
+
+### 만든 것
+
+- 화면 20개: 판 짜기(01 ~ 05) → 통 기록(08·09) → 오늘 끼니 체크(10 ~ 13) → 보관 안내(14) →  
+  판 끝 돌아보기(15 ~ 17) → 다음 판(18·19) → 돌아보기·내 정보·탈퇴(20 ~ 22)
+- 서버 API 17개: 밀프렙 서비스(prep-service) 16개 + 레시피 안내 서비스(recipe-service) 1개
+- 아침 작업(prep-worker) 1개: 판 끝 판정 → 아침 알림 → 탈퇴 뒷정리 → 오래된 중복 막기 기록 정리
+- AI 기능: 없음 (첫 버전 AI 0개, docs/design/ai-service-design.md에 붙일 자리만 설계)
+
+### 기술 스택
+
+| 영역 | 기술 |
+|------|------|
+| 백엔드 | Python 3.15, FastAPI 0.168, SQLAlchemy 2.1, Alembic 1.20, uv 작업공간 |
+| 프론트엔드 | React 19, Vite 8, TypeScript 5.9, TanStack Query, PWA(서비스 워커 1개), 글꼴 Pretendard |
+| 데이터베이스 | PostgreSQL 18 (로컬은 docker 컨테이너) |
+| 로컬 진입점 | nginx로 AWS 진입점(API Gateway) 흉내, 포트 8080 (`Bearer dev-{아이디}` 로그인 흉내) |
+| 가짜 서버 | Prism 2개 (화면만 따로 만들 때, 4010·4011) |
+| 시험 | pytest(백엔드), vitest(화면), Playwright(브라우저 처음부터 끝까지) |
+| 운영 설계 | AWS (ECS·RDS·Cognito+카카오·구글·FCM) — 배포 단계에서 만듦 |
+
+### 사전 준비
+
+- Python 3.15 + uv 0.13 (`python -m uv`로 실행)
+- Node.js 22
+- Docker Desktop (docker compose)
+- `.env.example`을 `.env`로 복사한 뒤 비밀 값(O 표시)을 채움. `.env`는 git에 올리지 않음
+
+### 실행
+
+```bash
+# 1. 백킹 서비스 기동 (PostgreSQL·진입점 8080)
+docker compose up -d
+docker compose ps
+
+# 2. DB 표 만들기 (처음 한 번, 표가 바뀐 뒤에도)
+python tools/run-local.py migrate
+
+# 3. 백엔드 기동 (prep-service 8001 · recipe-service 8000, /health 200까지 기다림)
+python tools/run-local.py start
+python tools/run-local.py status
+
+# 4. 프론트엔드 기동 (http://localhost:3000)
+python tools/run-frontend.py start --background
+python tools/run-frontend.py status
+
+# (필요할 때) 아침 작업 한 번 돌리기
+python tools/run-local.py worker morning
+```
+
+- 화면은 `.env`의 `MOCK_MODE`로 연결할 곳을 고름: `false` → 실제 서버(진입점 8080), `true` → Prism 가짜 서버  
+  (가짜 서버를 쓰려면 `docker compose --profile mock up -d`)
+- 백엔드 실행 도구는 `tools/run-local.py` (개발 계획 D-33). Java·Gradle용 `run-backend.py`는 이 프로젝트에 맞지 않아 쓰지 않음
+
+### 중지
+
+```bash
+python tools/run-frontend.py stop
+python tools/run-local.py stop
+docker compose down
+```
+
+### 시험 돌리기
+
+```bash
+python -m uv run pytest                 # 백엔드 전체
+cd frontend && npm test                 # 화면 단위 시험
+cd e2e && npx playwright test           # 브라우저 처음부터 끝까지 (서비스를 먼저 띄움)
+```
+
+### 주요 API (진입점 8080 기준, 전체는 docs/design/api/)
+
+| 방법 | 경로 | 하는 일 |
+|------|------|--------|
+| GET | /api/prep/today | 오늘 화면 값 (앱 열 때 판 끝 판정 포함) |
+| POST | /api/prep/plans | 판 시작 (첫 가입 포함) |
+| POST | /api/prep/plans/{planId}/containers/{containerId}/status-changes | 끼니 체크 (먹음·못 먹음·상해서 버림·되돌리기) |
+| POST | /api/prep/plans/{planId}/blank-fills | 판 끝 빈칸 메우기 |
+| GET | /api/prep/plans/{planId}/result | 판 결과 (소비 완료율·나만의 기준) |
+| GET | /api/recipes/storage-guides/common | 공통 보관 안내 3줄 (로그인 없이) |
+
+### 개발 문서
+
+- 개발 계획·결정 D-01 ~ D-47: [docs/develop/dev-plan.md](docs/develop/dev-plan.md)
+- 백엔드 결과: [docs/develop/backend-dev-result.md](docs/develop/backend-dev-result.md)
+- 화면 결과: [docs/develop/frontend-dev-result.md](docs/develop/frontend-dev-result.md),
+  [frontend-integration-result.md](docs/develop/frontend-integration-result.md)
+- API 시험: [docs/develop/api-test-result.md](docs/develop/api-test-result.md)
+
+### 시험 결과 (2026-12-14)
+
+| 항목 | 결과 |
+|------|------|
+| 최종 판정 | 조건부 PASS — 부트캠프 수강생 실사용 검증 가능 (조건은 최종 보고서 6장) |
+| 백엔드 시험 (pytest) | 741개 통과 |
+| 화면 시험 (vitest) | 222개 통과 |
+| API 시험 (진입점 경유) | 340줄 모두 PASS |
+| 브라우저 처음부터 끝까지 (Playwright) | 62개 모두 PASS |
+| 제품 검증 PO·SP | Critical 0, Major 7건(겹침 1) 고침, 고친 뒤 재검증은 안 함 |
+| 핵심 지표 | 소비 완료율 손계산 = 화면·DB 일치 |
+
+**상세 보고서**: [Final Report](docs/develop/test/final-report.md)
+
+#### Known Issues
+
+| # | 심각도 | 설명 |
+|---|--------|------|
+| 1 | Minor | 회원이 아닌 아이디로 탈퇴를 부르면 탈퇴 표시 줄이 생김 (화면·지표 영향 없음) |
+| 2 | Minor | 로컬 진입점 흉내(nginx)에서 502가 드물게 남 (59회 중 1회, 로컬 한정) |
+| 3 | Minor | 기준 통 수가 같은데 17 제목이 "고쳐졌어요"로 나올 수 있음 |
+| 4 | 확인 | 실제 카카오·구글 로그인, 토큰 만료, 휴대폰 알림은 배포 단계에서 확인 |
+
+#### Known Improvements
+
+| # | 관점 | 설명 |
+|---|------|------|
+| 1 | SP | 13 날짜 줄에 먹을 날 시작 전 체크 칸 보이기 |
+| 2 | SP | 08 통 하나만 눌렀을 때 통 6개 모두 미리 골라짐 — 의도 확인 |
+| 3 | PO | "되돌리기" 표시 시간이 짧음 |
+| 4 | PO | 다 먹은 뒤 "통을 더 만들었어요" 단추가 앱을 다시 열면 사라짐 |
+
+> 상세 시험 보고서: [docs/develop/test/](docs/develop/test/)

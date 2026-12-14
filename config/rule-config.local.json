@@ -1,0 +1,38 @@
+{
+  "rule-config": {
+    "ruleVersion": "2026.12-1",
+    "releaseNo": "v1.0",
+    "mealDays": {
+      "min": 1,
+      "max": 14
+    },
+    "containerCount": {
+      "min": 1,
+      "max": 28
+    },
+    "guideRuleNo": {
+      "min": 1,
+      "max": 5
+    },
+    "myMenuNameLength": {
+      "min": 1,
+      "max": 20
+    },
+    "calendarMaxWeeks": 26,
+    "nextScheduleDefaultDays": 7,
+    "idempotencyRetentionDays": 30,
+    "lunchPriceWon": 9500,
+    "standardIncreaseStep": 1,
+    "standardDecreaseStep": 1,
+    "nextScheduleDays": {
+      "min": 1,
+      "max": 60
+    },
+    "nextPlanReminderDaysBefore": 1,
+    "notificationMaxRetries": 3,
+    "notificationRetryWaitSeconds": 1,
+    "notificationRetryMaxWaitSeconds": 8,
+    "withdrawalCleanupStaleDays": 7,
+    "withdrawalMarkerHoldMinutes": 60
+  }
+}

@@ -48,12 +48,13 @@ readRepo --> uc : 첫 판 시작 날
 deactivate readRepo
 uc -> readRepo : 기간 안 기록 있는 날 목록 읽기 [UFR-PREP-060]
 activate readRepo
-readRepo -> db : 본인 통 상태 이력 가운데 기간 안에 체크한 날(한국 날짜)을 겹침 없이 모으기
+readRepo -> db : 본인 통 상태 이력 가운데 판 안에서 누른 줄(방법 제때·고치기)만\n기간 안에 체크한 날(한국 날짜)을 겹침 없이 모으기 (D-46)
 db --> readRepo : 날짜 목록
 readRepo --> uc : 기록 있는 날 목록
 deactivate readRepo
 note right of uc
   "기록 있는 날" = 그날 먹음·못 먹음·버림 체크가 하나라도 있는 날 (가정, P05와 같은 기준)
+  판 끝 뒤 바꿈(빈칸 메우기·상함이 보임·판 결과 고치기)은 달력에 잡지 않음 (메운 날은 먹은 날이 아님, D-46 2026-12-14)
   먹을 날 고르기·기본 7일은 화면이 함. 서버는 지난 기록만 줌
 end note
 alt 저장소 오류
@@ -84,7 +85,7 @@ memberRepo --> uc : 회원 번호 (없으면 401 MEMBER_NOT_FOUND)
 deactivate memberRepo
 uc -> readRepo : 그날 체크한 통 읽기 [UFR-PREP-060]
 activate readRepo
-readRepo -> db : 본인 통 상태 이력 가운데 그날 체크한 줄과\n그 통의 판 번호·통 번호·통에 복사된 메뉴 이름·지금 상태 읽기
+readRepo -> db : 본인 통 상태 이력 가운데 그날 판 안에서 누른 줄(방법 제때·고치기, D-46)과\n그 통의 판 번호·통 번호·통에 복사된 메뉴 이름·지금 상태 읽기
 db --> readRepo : 통 목록
 readRepo --> uc : 그날 체크한 통 목록
 deactivate readRepo

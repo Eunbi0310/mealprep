@@ -1,0 +1,8 @@
+{
+  "containerCount": 3,
+  "containers": [
+    { "containerId": 1, "mealDayOrder": 1, "menu": { "myMenuId": "@MENU1" } },
+    { "containerId": 2, "mealDayOrder": 2, "menu": { "myMenuId": "@MENU2" } },
+    { "containerId": 3, "mealDayOrder": 3, "menu": null }
+  ]
+}

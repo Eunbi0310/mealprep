@@ -1,0 +1,21 @@
+# mealprep-recipe: 레시피·보관 안내 읽기 전용 서비스 (DB 없음, 내용 파일) (package-structure 5장)
+[project]
+name = "mealprep-recipe"
+version = "0.1.0"
+description = "레시피·보관 안내 읽기 서비스"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "mealprep-common",
+    "uvicorn==0.56.0",
+    "cachetools==8.0.5",
+]
+
+[tool.uv.sources]
+mealprep-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mealprep.recipe"

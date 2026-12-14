@@ -1,26 +1,94 @@
-# 밀프렙 완주 챌린지 - 로컬 개발용 MariaDB
-# 사용: docker compose up -d   (설정 값은 .env, 예시는 .env.example)
+# 밀프렙 완주 챌린지 - 로컬 개발용 백킹서비스 (dev-plan 3장·10-2·10-3, D-01·D-06·D-22·D-32)
+# 값은 뿌리 .env 하나에서 읽음 (키 목록은 .env.example). 비밀 값은 이 파일에 적지 않음
+#
+#   docker compose up -d                    # postgres + gateway(진입점 흉내)
+#   docker compose --profile mock up -d     # + Prism 2개 (prep 4010, recipe 4011)
+#
+# MariaDB 11.4는 2026-12-12에 뺌 (D-32). 볼륨 mealprep_mariadb-data는 지우지 않고 남겨 둠
+# Redis·MQ 없음 (ADR-005·ADR-007), AI 없음 (D-28) → ai 프로파일 없음
+
+name: mealprep
+
 services:
-  mariadb:
-    image: mariadb:11.4
-    container_name: mealprep-mariadb
+
+  # -------------------------------------------------------
+  # 기본 서비스 (항상 기동)
+  # -------------------------------------------------------
+  postgres:
+    image: postgres:18
+    container_name: mealprep-postgres
     restart: unless-stopped
-    env_file: .env
     environment:
-      TZ: Asia/Seoul
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_unicode_ci
+      POSTGRES_DB: ${POSTGRES_DB:-prep}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER를 .env에 넣어 주세요}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD를 .env에 넣어 주세요}
+      # 시각은 TIMESTAMPTZ(UTC 저장), DATE 칸은 앱이 KST로 셈 (prep-service.md, HL 8장 시간대 시험)
+      TZ: UTC
+      PGTZ: UTC
+    command: ["postgres", "-c", "timezone=UTC", "-c", "log_timezone=UTC"]
     ports:
-      - "${MARIADB_PORT:-3306}:3306"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - mariadb-data:/var/lib/mysql
+      # postgres 18 이미지는 데이터 폴더가 /var/lib/postgresql/18/docker → 부모 폴더를 붙임
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
 
+  # 진입점 흉내 (D-01, dev-plan 10-3). 로컬 전용, 운영 이미지에 안 들어감
+  # /api/prep/**  → Bearer dev-{sub} 를 X-Mealprep-User-Sub 로 덮어써 host:8001 로 넘김
+  # /api/recipes/** → GET만, 토큰 없이 host:8000 으로 넘김
+  gateway:
+    image: nginx:1.29-alpine
+    container_name: mealprep-gateway
+    restart: unless-stopped
+    environment:
+      GATEWAY_ALLOWED_ORIGIN: ${GATEWAY_ALLOWED_ORIGIN:-http://localhost:3000}
+      PREP_UPSTREAM: host.docker.internal:${PREP_SERVICE_PORT:-8001}
+      RECIPE_UPSTREAM: host.docker.internal:${RECIPE_SERVICE_PORT:-8000}
+      # 템플릿에서 nginx 자체 변수($host 등)를 건드리지 않도록 바꿀 이름만 정함
+      NGINX_ENVSUBST_FILTER: "^(GATEWAY_ALLOWED_ORIGIN|PREP_UPSTREAM|RECIPE_UPSTREAM)$$"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./docker/gateway:/etc/nginx/templates:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/gateway-health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # -------------------------------------------------------
+  # mock 프로파일: Prism 2개 (D-22 MULTI)
+  # 기동: docker compose --profile mock up -d
+  # --multiprocess=false: stoplight/prism:5 (2026-04 이미지) 다중 프로세스 시작 오류(isPrimary) 피함
+  # CORS는 Prism 기본값(켜짐)으로 화면 3000에서 바로 부름 (MOCK_MODE=true)
+  # -------------------------------------------------------
+  prism-prep:
+    image: stoplight/prism:5
+    container_name: mealprep-prism-prep
+    profiles: ["mock"]
+    command: mock -h 0.0.0.0 -p 4010 --multiprocess=false /api/prep-service-api.yaml
+    volumes:
+      - ./docs/design/api:/api:ro
+    ports:
+      - "127.0.0.1:${MOCK_PORT:-4010}:4010"
+
+  prism-recipe:
+    image: stoplight/prism:5
+    container_name: mealprep-prism-recipe
+    profiles: ["mock"]
+    command: mock -h 0.0.0.0 -p 4010 --multiprocess=false /api/recipe-service-api.yaml
+    volumes:
+      - ./docs/design/api:/api:ro
+    ports:
+      - "127.0.0.1:${MOCK_RECIPE_PORT:-4011}:4010"
+
 volumes:
-  mariadb-data:
+  postgres-data:

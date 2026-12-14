@@ -1,0 +1,25 @@
+# mealprep-prep: prep-service(API) + prep-worker(아침 작업). 코드 하나, 시작 명령 둘 (package-structure 4장)
+[project]
+name = "mealprep-prep"
+version = "0.1.0"
+description = "밀프렙 기록 서비스 (회원·판·통·끼니 체크·판 끝·알림)"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "mealprep-common",
+    "uvicorn==0.56.0",
+    "sqlalchemy==2.1.10",
+    "alembic==1.20.1",
+    "psycopg[binary]==3.3.10",
+    "firebase-admin==7.8.0",
+    "tenacity==9.2.1",
+]
+
+[tool.uv.sources]
+mealprep-common = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mealprep.prep"

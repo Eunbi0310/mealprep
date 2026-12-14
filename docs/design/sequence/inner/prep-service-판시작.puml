@@ -17,6 +17,7 @@ participant "ConfigProvider" as cfg
 participant "IdempotencyRepository" as idem
 participant "MemberRepository" as memberRepo
 participant "Member" as member
+participant "PendingCleanupRepository\n(member 칸, 탈퇴 표시)" as cleanupRepo
 participant "PlanRepository" as planRepo
 participant "NextScheduleRepository" as schRepo
 participant "NextSchedule\n(다음 판 일정, 2조 정의)" as sch
@@ -95,6 +96,17 @@ group 한 트랜잭션 (UseCase가 저장소 세션 하나를 열고 닫음, T6)
   deactivate memberRepo
 
   alt 처음 보는 sub (첫 가입)
+    uc -> cleanupRepo : 이 sub의 탈퇴 표시(뒷정리 대기) 있는지 (D-43, 2026-12-14)
+    activate cleanupRepo
+    cleanupRepo -> db : 고유 번호(sub)가 같은 뒷정리 대기 줄 읽기
+    db --> cleanupRepo : 있음 또는 없음
+    cleanupRepo --> uc : 있음 또는 없음
+    deactivate cleanupRepo
+    alt 탈퇴 표시 있음 (탈퇴 뒤 남은 토큰, 동의 검사보다 먼저)
+      uc -> uc : 트랜잭션 되돌림 (회원을 만들지 않음)
+      uc --> router : 회원 없음
+      <-- router : 401 MEMBER_NOT_FOUND (다시 로그인하면 새 sub라 새 회원, UFR-PREP-040)
+    end
     alt 동의 값 없음 또는 만 14세 확인 안 됨 (SC3)
       uc -> uc : 트랜잭션 되돌림
       uc --> router : 사용자 만들기 거절

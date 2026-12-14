@@ -1,0 +1,100 @@
+/* 디자인 토큰 - 프로토타입 common.css 1장 값 그대로 (출처: docs/plan/design/uiux/style-guide.md)
+   색 HEX는 이 파일에서만 정의함. 화면·부품은 var(--...)만 씀 */
+:root {
+  /* 기본 4색 + 흰 바탕 */
+  --c-lime: #B4E33F;
+  --c-dark: #2A2A2A;
+  --c-dark-2: #343434;
+  --c-gray: #B9B9B9;
+  --c-white: #FFFFFF;
+  /* 더한 색 (style-guide 1-4) */
+  --c-gray-text: #6E6E6E;
+  --c-card: #F5F5F5;
+  --c-line: #EDEDED;
+  --c-error: #C62828;
+
+  /* 가이드 표준 이름 */
+  --color-primary: var(--c-lime);
+  --color-secondary: var(--c-dark);
+  --color-accent: var(--c-dark-2);
+  --color-success: var(--c-lime);
+  --color-warning: var(--c-gray);
+  --color-error: var(--c-error);
+  --color-info: var(--c-dark-2);
+  --color-text-primary: var(--c-dark);
+  --color-text-secondary: var(--c-gray-text);
+  --color-text-disabled: var(--c-gray);
+  --color-text-on-dark: var(--c-white);
+  --color-text-on-dark-sub: var(--c-gray);
+  --color-bg-light: var(--c-white);
+  --color-bg-card: var(--c-card);
+  --color-bg-dark: var(--c-dark);
+  --color-line: var(--c-line);
+  --color-backdrop: rgba(42, 42, 42, 0.6);
+
+  /* 글꼴 (CDN 없이 fonts/ 폴더의 Pretendard. 못 읽으면 시스템 글꼴) */
+  --font-family: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+  --font-size-num-xl: 4rem;      /* 64px 판 결과 */
+  --font-size-num-l: 3.5rem;     /* 56px 오늘 요약 · 수 맞추기 */
+  --font-size-num-m: 2.5rem;     /* 40px 돌아보기 */
+  --font-size-hero: 2rem;        /* 32px 01 첫 화면 제목 */
+  --font-size-h1: 1.5rem;        /* 24px */
+  --font-size-h2: 1.25rem;       /* 20px */
+  --font-size-h3: 1.0625rem;     /* 17px */
+  --font-size-body1: 1rem;       /* 16px */
+  --font-size-body2: 0.875rem;   /* 14px */
+  --font-size-caption: 0.75rem;  /* 12px (가장 작은 글자) */
+  --fw-light: 300;
+  --fw-regular: 400;
+  --fw-bold: 700;
+  --fw-black: 800;
+
+  /* 간격 (4px 단위) */
+  --spacing-xs: 4px;
+  --spacing-s: 8px;
+  --spacing-m: 12px;
+  --spacing-l: 16px;
+  --spacing-xl: 20px;
+  --spacing-xxl: 24px;
+  --spacing-3xl: 32px;
+  --spacing-4xl: 48px;
+
+  /* 화면 틀 */
+  --page-side: 20px;
+  --header-h: 56px;
+  --tabbar-h: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --content-max: 480px;
+  --side-nav-w: 200px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-desktop: 1025px;
+
+  /* 둥글기 */
+  --radius-pill: 999px;
+  --radius-sheet: 24px;
+  --radius-card: 20px;
+  --radius-eat: 16px;          /* 먹음 · 못 먹음 짝 버튼 (2026-12-09 18 → 16) */
+  --radius-toast: 14px;
+  --radius-input: 12px;
+  --radius-box: 4px;
+
+  /* 움직임 */
+  --dur-press: 100ms;
+  --dur-hover: 150ms;
+  --dur-small: 200ms;
+  --dur-fill: 250ms;
+  --dur-sheet: 300ms;
+  --ease: ease-in-out;
+  --ease-out: ease-out;
+
+  /* 로그인 버튼 (두 회사 지침 색, style-guide 1-4 4색 예외. 04 가입 안내에서만 씀) */
+  --c-kakao-bg: #FEE500;
+  --c-kakao-symbol: #000000;
+  --c-kakao-text: rgba(0, 0, 0, 0.85);
+  --c-google-border: #747775;
+  --c-google-text: #1F1F1F;
+
+  /* 누르는 곳 최소 크기 (서비스 기준 48px) */
+  --hit: 48px;
+}

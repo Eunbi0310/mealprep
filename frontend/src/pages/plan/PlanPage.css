@@ -1,0 +1,35 @@
+/* 13 이번 판 (프로토타입 13-이번판.html style 그대로) */
+.plan-range { font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
+/* 먹을 날 줄: 날마다 한 칸, 14일이면 옆으로 밀어 봄 */
+.day-row { display: flex; gap: var(--spacing-s); overflow-x: auto; padding: var(--spacing-xs) 2px var(--spacing-s); }
+.day-col { flex: 1 0 48px; display: flex; flex-direction: column; align-items: center; gap: var(--spacing-xs); }
+.day-col .cal-day:not(.has-record):not(.is-empty-past) { border-color: var(--c-line); }
+.day-marks { display: flex; gap: 2px; min-height: 20px; align-items: center; color: var(--c-dark); }
+.day-marks .icon { width: 16px; height: 16px; stroke-width: 2.5; }
+.day-marks .dot { width: 16px; text-align: center; color: var(--c-gray-text); line-height: 16px; }
+.section-title { font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-gray-text); margin-bottom: var(--spacing-xs); }
+/* 통 줄: 목록 카드 안, 줄 64px, 번호 · 메뉴 그림 40px · 두 줄 글자(메뉴 / 상태 칩 · 날짜) */
+.box-row { align-items: center; gap: var(--spacing-m); }
+.box-row .box-no { flex: none; width: 16px; font-weight: var(--fw-bold); font-size: var(--font-size-body1); text-align: center; }
+.box-row .row-btn__label { display: flex; flex-direction: column; gap: var(--spacing-xs); min-width: 0; }
+.box-row .box-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-xs) var(--spacing-s); }
+.box-row .box-menu { font-weight: var(--fw-bold); min-width: 0; line-height: 1.4; }
+.box-row .box-date { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.box-row.is-today { background-color: var(--c-lime-soft); }   /* 오늘의 통 줄: 연한 라임 + "오늘" 칩 */
+.box-row.is-target { background-color: var(--c-card); }
+/* 작은 요약 카드: 원 그래프 64px 왼쪽 + "5통 중 3통 먹음" + 판 기간 */
+.plan-sum { display: flex; align-items: center; gap: var(--spacing-l); }
+.plan-sum__text { flex: 1; min-width: 0; }
+.plan-sum .plan-range { margin-top: var(--spacing-xs); font-size: var(--font-size-body2); font-weight: var(--fw-regular); color: var(--c-gray); }
+.count-row .row-btn__label strong { font-weight: var(--fw-bold); }
+.row-btn__right { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.sheet-state .row-btn__label small { display: block; font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.before-record { text-align: center; padding: var(--spacing-xxl) 0; }
+.before-record > * + * { margin-top: var(--spacing-l); }
+
+/* 먹음 사진 (선택, D-26): 통 줄의 작은 사진은 32px (프로토타입 13) */
+.box-row .box-photo { width: 32px; height: 32px; }
+/* 상태 F 뼈대 (카드 자리 #F5F5F5 + 원 그래프 자리 #EDEDED, uiux 5-7) */
+.plan-skeleton--summary { position: relative; height: 112px; }
+.plan-skeleton--summary .skeleton-ring { left: var(--spacing-xl); right: auto; top: 24px; }
+.plan-skeleton--list { height: 320px; }

@@ -1,0 +1,13 @@
+{
+  "_설명": "qa-seed-blank 판 손계산. 판 끝(1 먹음·2 못 먹음·3·4 빈칸) → 3번 마감 뒤 늦은 체크 먹음 → P18 4번 먹음",
+  "response.numbers (최신 값, 화면)": {
+    "madeCount": 4, "eatenCount": 3, "notEatenCount": 1, "safeDiscardCount": 0, "blankCount": 0,
+    "completionRate": 0.75
+  },
+  "response.eatOutCostWon": 28500,
+  "response.menus[].name": ["닭가슴살 볶음밥"],
+  "db.plan_results.confirmed_numbers (확정 값, 회사 지표)": {
+    "made_count": 4, "eaten_count": 2, "blank_count": 1,
+    "_근거": "확정 = 판 끝 값 + 판 끝 빈칸 메우기 (yaml P18, D-35·D-39). 3번은 마감 뒤라 최신 값에만"
+  }
+}

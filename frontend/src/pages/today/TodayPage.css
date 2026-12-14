@@ -1,0 +1,23 @@
+/* 10 오늘 (프로토타입 10-오늘.html style 그대로, 사진 줄 자리 #photoSlot은 D-26으로 뺌) */
+.today-card__head { font-size: var(--font-size-body2); color: var(--color-text-secondary); }
+.today-card__menu { margin-top: var(--spacing-xs); }
+/* 오늘의 통 카드 = 주인공 카드: 왼쪽 메뉴 그림 64px, 글자 두 줄은 오른쪽 */
+.today-card__top { display: flex; align-items: center; gap: var(--spacing-l); margin-bottom: var(--spacing-l); }
+.today-card__text { flex: 1; min-width: 0; }
+.today-card.is-swap .today-card__top > * { animation: mp-fade-in 200ms var(--ease); }
+/* 판 끝 입구 카드 제목 24px 굵게 + 앞 깃발 */
+.done-title { display: flex; align-items: center; gap: var(--spacing-s); font-size: var(--font-size-h1); font-weight: var(--fw-black); line-height: 1.3; }
+.done-kicker { font-size: var(--font-size-body2); }
+.rest .streak { justify-content: center; }
+.card-entry__body .t-h3 { display: flex; align-items: center; gap: var(--spacing-s); margin-bottom: 2px; }
+.rest .t-h2 { margin-top: var(--spacing-xl); }
+.rest .btn-primary { margin-top: var(--spacing-xxl); }
+.rest { padding-top: var(--spacing-xxl); padding-bottom: 0; }
+.today-skeleton--summary { height: 188px; }
+.today-skeleton--card { height: 216px; }
+.today-skeleton--summary, .today-skeleton--card { position: relative; }
+/* 글꼴을 크게 키운 기기: 먹음 버튼이 첫 화면에 남도록 요약 카드를 먼저 줄임 (NFR-PREP-070) */
+@media (max-height: 700px) {
+  mp-summary-card .summary__big.is-l { font-size: var(--font-size-num-m); }
+  mp-summary-card .summary__nums { margin: var(--spacing-s) 0 var(--spacing-m); }
+}

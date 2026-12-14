@@ -156,9 +156,30 @@ opt v1.1
   chalGw --> uc : 챌린지 번호
 end
 
+== 6. 판 사본·알림 동의 상태 (2026-12-12 개발 계획 보완 D-02) ==
+opt 마지막 판이 있고 예정일 없음 (통 기록 전·진행 중·판 끝남)
+  uc -> planRepo : 판 사본 읽기 (먹을 날, 통 목록, 내 메뉴, 통별 마지막 누른 날)
+  activate planRepo
+  planRepo -> db : 판 번호로 내 메뉴 목록 조회,\n통 상태 이력에서 통별 마지막 누른 시각 조회 (판 번호·통 번호 색인)
+  db --> planRepo : 내 메뉴 목록, 통별 마지막 누른 시각
+  deactivate planRepo
+  planRepo --> uc : 판 사본 {먹을 날, 통(상태·메뉴·누른 날 KST), 내 메뉴}
+  uc -> plan : 진행 현황 세기 (판 끝남이면 통의 지금 상태 = 최신 값)
+  plan --> uc : 진행 현황 {만든·먹은·남은 통 수}
+end
+uc -> planRepo : 가장 최근 끝난 판 번호 읽기 (상태와 상관없이)
+activate planRepo
+planRepo -> db : 회원 번호로 끝난 판 중 가장 최근 판 번호 조회
+db --> planRepo : 판 번호 또는 없음
+deactivate planRepo
+planRepo --> uc : 지난 판 번호
+note right of uc
+  알림 동의 상태는 처음 읽은 Member 값을 그대로 씀 (저장소 호출 더 없음)
+end note
+
 uc --> router : 오늘 화면 값
 deactivate uc
-router --> : 200 OK {판 상태, 판 번호, 오늘의 통, 진행 현황, 도시락 싼 날 수·몇 판째,\n돌아옴 대상 지난 통, 맛 바꾸기 링크 여부, 판 끝 요약, 다음 판 예정일·지난 판 번호,\n앱 안내, 참여 중 챌린지 번호} [UFR-PREP-170]
+router --> : 200 OK {판 상태, 판 번호, 오늘의 통, 진행 현황, 도시락 싼 날 수·몇 판째,\n돌아옴 대상 지난 통, 맛 바꾸기 링크 여부, 판 끝 요약, 다음 판 예정일·지난 판 번호,\n앱 안내, 참여 중 챌린지 번호, 판 사본, 알림 동의 상태} [UFR-PREP-170]
 deactivate router
 
 note over router, db

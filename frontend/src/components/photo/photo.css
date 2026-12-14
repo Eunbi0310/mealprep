@@ -1,0 +1,17 @@
+/* 먹음 사진 (선택, 기기 안에만, uiux 5-3 · 5-4 · 4-13). 줄 · 단추 · 작은 사진 모양은 components.css 23장 그대로 */
+.photo-thumb-btn { flex: none; padding: 0; border: 0; background: none; border-radius: var(--radius-input); }
+.photo-thumb-btn img { display: block; }
+.photo-part .photo-big-btn { display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: var(--radius-input); }
+.photo-part .photo-sq { width: 120px; height: 120px; border-radius: var(--radius-input); object-fit: cover; background: var(--c-card); display: block; }
+.photo-part__row { display: flex; align-items: center; gap: var(--spacing-l); }
+/* 사진 크게 보기: 화면 가득, 짙은 바탕, 왼쪽 위 닫기 44px, 아래 흰 글자 */
+.photo-viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--c-dark); color: var(--c-white); }
+.photo-viewer[open] { display: flex; flex-direction: column; }
+.photo-viewer::backdrop { background: var(--c-dark); }
+.photo-viewer__close { position: absolute; top: max(var(--spacing-s), env(safe-area-inset-top)); left: var(--spacing-s);
+  min-width: 44px; min-height: 44px; padding: 0 var(--spacing-m); border: 0; border-radius: var(--radius-input);
+  background: transparent; color: var(--c-white); font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
+.photo-viewer__close:focus-visible { outline: 2px solid var(--c-white); outline-offset: 2px; }
+.photo-viewer__img { flex: 1; min-height: 0; width: 100%; object-fit: contain; margin-top: 56px; }
+.photo-viewer__caption { padding: var(--spacing-l) var(--spacing-l) max(var(--spacing-l), env(safe-area-inset-bottom)); font-size: var(--font-size-body2); text-align: center; }

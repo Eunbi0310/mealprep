@@ -1528,7 +1528,7 @@ package "mealprep.prep.plan" as plan {
     }
     note bottom of RecordReflectionUseCase
       한 판에 한 번만 (409 ALREADY_ANSWERED), 물을 수 없는 통 400 NOT_ASKABLE_CONTAINER
-      못 먹음 통에 "상함이 보임" → 그 통을 상해서 버림으로 바꾸고 안전한 버림 수만 다시 셈
+      못 먹음 통에 "상함이 보임" → 그 통을 상해서 버림으로 바꾸고 최신 값의 안전한 버림 수만 다시 셈 (D-39)
     end note
 
     class GetPlanResultUseCase {
@@ -1857,6 +1857,7 @@ package "mealprep.prep.plan" as plan {
     }
     note bottom of PortionGuidePolicy
       규칙 1 첫 판 / 2 나만의 기준 / 3 모자랐음 +1 / 5 모두 건너뜀(줄이지 않음)
+      규칙 3도 기준 통 수 = 나만의 기준 그대로 (+1은 P19 PersonalStandardPolicy가 한 번만, D-36)
       규칙 4(불러오기 실패)는 화면이 고름. 기준 통 수는 1 ~ 28로 맞춤
       지난 판 까닭에 "질림" + 메뉴 붙인 통 있음 → 메뉴 짝 안내
     end note
@@ -1937,7 +1938,8 @@ package "mealprep.prep.plan" as plan {
       + all_skipped(): bool
     }
     note right of Reflection
-      통마다 까닭 / 건너뜀 / 안 물음(먹음 통)으로 나눠 남김 (NFR-C14)
+      못 먹음 통 까닭·건너뜀 / 빈칸 통 안 물음으로 나눠 남김, 먹음 통은 줄 없음 (NFR-C14, D-37)
+      모두 같은 까닭은 못 먹음 통에만 펼침 (버림 통은 상함이 보임 그대로, D-37)
       상해서 버림 통은 "상함이 보임" 미리 정함. 물을 수 없는 통 답 → NotAskableContainerError
       글 칸 0개 (NFR-S1)
     end note

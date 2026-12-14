@@ -1,0 +1,389 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:mealprep:recipe-content:schema-1",
+  "title": "mealprep recipe-service 내용 파일 (schema_version 1)",
+  "description": "S3 recipes/content.json 한 벌. 키는 snake_case. CI 게시 전 검사 기준",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "recipes",
+    "common_storage_lines",
+    "sauce_guides",
+    "sauces",
+    "safety_first_line",
+    "general_flavor"
+  ],
+  "properties": {
+    "version": {
+      "$ref": "#/$defs/ContentVersion"
+    },
+    "recipes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Recipe"
+      }
+    },
+    "common_storage_lines": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "$ref": "#/$defs/CommonStorageLine"
+      }
+    },
+    "sauce_guides": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "$ref": "#/$defs/SauceMethodGuide"
+      }
+    },
+    "sauces": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Sauce"
+      }
+    },
+    "safety_first_line": {
+      "$ref": "#/$defs/NullableGuideText"
+    },
+    "general_flavor": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/FlavorGuideEntry"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "Id": {
+      "description": "레시피·소스·안내 번호. prep-service 판 복사 값과 같은 형식",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+    },
+    "ContentVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "schema_version",
+        "published_at"
+      ],
+      "properties": {
+        "value": {
+          "description": "내용 파일 버전. YYYY.MM.DD-NN (같은 날 NN은 01부터)",
+          "type": "string",
+          "pattern": "^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}-[0-9]{2}$"
+        },
+        "schema_version": {
+          "description": "파일 형식 번호. 서비스가 아는 번호는 1뿐",
+          "const": 1
+        },
+        "published_at": {
+          "description": "게시 시각 (UTC, ISO 8601)",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+        }
+      }
+    },
+    "SourceInfo": {
+      "description": "공식 자료 출처. 이름·자료 발행일·확인한 날짜 셋 다 필수, 주소는 선택",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "published_on",
+        "checked_on"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            }
+          ]
+        },
+        "published_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "checked_on": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "AuthoredBy": {
+      "description": "누가 넣은 글인지 (ai-pattern-evaluation 6-3). 서비스는 읽지 않음",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "person",
+            "tool"
+          ]
+        },
+        "name": {
+          "description": "팀 닉네임 또는 도구 이름 (실명 금지)",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "GuideText": {
+      "description": "출처가 붙은 문구 한 칸. 있으면 모든 칸 필수 (CI 기준)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "source",
+        "authored_by"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "$ref": "#/$defs/SourceInfo"
+        },
+        "authored_by": {
+          "$ref": "#/$defs/AuthoredBy"
+        }
+      }
+    },
+    "NullableGuideText": {
+      "description": "null = 아직 확인된 문구 없음 → 화면 '확인 안 됨'",
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/GuideText"
+        }
+      ]
+    },
+    "RecipeStorage": {
+      "description": "나눠 담기·냉장·냉동. 세 키 모두 적고, 없는 것은 null (빠뜨림과 '아직 없음'을 가름)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "portioning",
+        "fridge",
+        "freezer"
+      ],
+      "properties": {
+        "portioning": {
+          "$ref": "#/$defs/NullableGuideText"
+        },
+        "fridge": {
+          "$ref": "#/$defs/NullableGuideText"
+        },
+        "freezer": {
+          "$ref": "#/$defs/NullableGuideText"
+        }
+      }
+    },
+    "SameIngredientMeal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "guide_id",
+        "text",
+        "authored_by"
+      ],
+      "properties": {
+        "guide_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authored_by": {
+          "$ref": "#/$defs/AuthoredBy"
+        }
+      }
+    },
+    "FlavorGuideEntry": {
+      "description": "맛 바꾸기 세 칸 안내 한 묶음 (v1.1)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "same_ingredient_meals",
+        "thawing",
+        "reheating",
+        "sauce_ids"
+      ],
+      "properties": {
+        "same_ingredient_meals": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/SameIngredientMeal"
+          }
+        },
+        "thawing": {
+          "$ref": "#/$defs/NullableGuideText"
+        },
+        "reheating": {
+          "$ref": "#/$defs/NullableGuideText"
+        },
+        "sauce_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        }
+      }
+    },
+    "Recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recipe_id",
+        "version",
+        "name",
+        "sponsored",
+        "ingredients",
+        "storage"
+      ],
+      "properties": {
+        "recipe_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "version": {
+          "description": "레시피 버전. 고칠 때마다 +1 (NFR-RCP-010). API refs 형식과 맞춰 최대 6자리",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 999999
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sponsored": {
+          "type": "boolean"
+        },
+        "ingredients": {
+          "description": "재료 단추 값과 글자 그대로 맞춤. 한 값 20자 이하 (API ingredients 검사와 같음)",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "storage": {
+          "$ref": "#/$defs/RecipeStorage"
+        },
+        "flavor": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/FlavorGuideEntry"
+            }
+          ]
+        }
+      }
+    },
+    "CommonStorageLine": {
+      "description": "공통 보관 안내 한 줄. 확인된 문구가 없으면 줄을 빼 둠 (서비스가 그 자리를 '확인 안 됨'으로 채움)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "line_no",
+        "guide"
+      ],
+      "properties": {
+        "line_no": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "guide": {
+          "$ref": "#/$defs/GuideText"
+        }
+      }
+    },
+    "SauceMethodGuide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "how_to",
+        "sauce_ids"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        },
+        "how_to": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sauce_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        }
+      }
+    },
+    "Sauce": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sauce_id",
+        "name",
+        "sponsored",
+        "storage"
+      ],
+      "properties": {
+        "sauce_id": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sponsored": {
+          "type": "boolean"
+        },
+        "storage": {
+          "$ref": "#/$defs/NullableGuideText"
+        }
+      }
+    }
+  }
+}

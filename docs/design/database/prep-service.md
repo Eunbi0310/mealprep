@@ -105,7 +105,10 @@
 | attempt_count | INTEGER | N | 0 이상, 기본 0 |
 | last_tried_at | TIMESTAMPTZ | Y | 마지막 시도 |
 
-- 외래 키 없음: 회원 줄을 지운 뒤에 남는 표. Cognito 지우기에 필요한 최소 값(sub)만 둠
+- 외래 키 없음: 회원 줄을 지운 뒤에 남는 표. Cognito 지우기에 필요한 최소 값(sub)만 둠  
+- 탈퇴 표시 겸함 (2026-12-14, dev-plan D-43): P06은 이 표에 sub가 있으면 회원을 만들지 않고 401 `MEMBER_NOT_FOUND`.  
+  P16은 Cognito 지우기가 성공해도 줄을 바로 지우지 않음. 아침 작업 4단계가 "Cognito 지움·이미 없음 + `created_at`이  
+  접근 토큰 유효 시간(설정 값, 가정 1시간)보다 오래됨"일 때만 지움. 표·칸·제약 바뀜 없음 (조회는 고유 색인 `sub`)
 
 ### 3-3. idempotency_records (멱등 키)
 
@@ -199,7 +202,10 @@
 
 - 통 외래 키를 두지 않은 까닭: 통 수를 줄이면 "안 정함" 통 줄이 지워짐. 그 통이 "먹음 → 안 정함"으로 되돌린 적이  
   있으면 이력이 있음. 이력은 NFR-C1상 남겨야 하므로 통 줄과 묶지 않고, 번호를 다시 쓰지 않아 다른 통과 섞이지 않음  
-- 색인: `(plan_id, container_id, pressed_at)`
+- 색인: `(plan_id, container_id, pressed_at)`  
+- 달력(P04·P05) 읽기 (2026-12-14, D-46): `method IN ('AT_THE_TIME', 'CORRECTION')` 줄만, 누른 시각의 한국 날짜로 묶음.  
+  판 끝 뒤 방법 3개(`PLAN_END_FILL`·`REVIEW`·`RESULT_CORRECTION`)는 달력에 잡지 않음 (이력은 그대로 남김, NFR-C1).  
+  색인 바뀜 없음 (회원 판 수 × 통 수 규모라 method 거르기는 같은 색인 읽기 뒤 거름)
 
 ### 3-8. container_count_changes (통 수 고친 이력)
 
@@ -241,14 +247,18 @@
 - 칸: plan_id(기본 키) + member_id(복합 → plans CASCADE), ended_date, first_days·current_days(1 ~ 60),  
   scheduled_date, postpone_count(0 이상), next_started  
 - CHECK: first_days·current_days·scheduled_date는 함께 널이거나 함께 값. scheduled_date > ended_date  
-- 처음 정한 일수(first_days)는 앱이 고치지 않음 (NFR-C8). 색인 `(member_id, ended_date DESC)`
+- 처음 정한 일수(first_days)는 앱이 고치지 않음 (NFR-C8, 1일 → 7일로 바꿔도 그대로, D-44). 색인 `(member_id, ended_date DESC)`  
+- 앱 규칙 (DB CHECK 아님, 2026-12-14 D-45): P22가 새로 정하거나 바꾸는 scheduled_date는 정한 날(한국 날짜) 이상.  
+  "오늘"은 요청마다 달라 CHECK로 둘 수 없음. 이미 저장된 예정일이 날이 지나 과거가 되는 것은 그대로 둠
 
 ### 3-13. reflections · container_reflections (판 돌아보기)
 
 - reflections: plan_id(기본 키, → plans CASCADE) = 판 하나에 답 1번. portion_answer(NOT_ENOUGH·JUST_RIGHT·TOO_MUCH·  
   SKIPPED, 널 가능), answered_at  
 - container_reflections: plan_id + container_id(기본 키), → reflections(CASCADE), → containers(CASCADE),  
-  answer(까닭 6개 + SKIPPED + NOT_ASKED). 글 칸 0개 (NFR-S1)
+  answer(까닭 6개 + SKIPPED + NOT_ASKED). 글 칸 0개 (NFR-S1)  
+- 줄 남기는 통 (D-37, 2026-12-12): 못 먹음 → 까닭 또는 SKIPPED, 상해서 버림 → LOOKED_SPOILED(미리 정함),  
+  빈칸(안 정함) → NOT_ASKED. 먹음 통은 줄을 남기지 않음. "모두 같은 까닭"은 못 먹음 통에만 펼침
 
 ### 3-14. personal_standards (나만의 기준)
 
@@ -256,7 +266,7 @@
 |----|----|----|--------|
 | member_id | BIGINT | N | 기본 키 1, → members (CASCADE) |
 | version | INTEGER | N | 기본 키 2. 1부터 |
-| next_container_count | SMALLINT | N | 1 ~ 28 |
+| next_container_count | SMALLINT | N | 1 ~ 28. 양 답 "모자랐음"이면 만든 통 + 1을 여기 저장 (+1은 이때 한 번만, D-36) |
 | menu_pair | VARCHAR(40)[] | N | 메뉴 이름 0 ~ 2개, 짝 없음 = 빈 배열 (API null과 대응) |
 | changed_reasons | VARCHAR(16)[] | N | API enum 8개 값만 (CHECK `<@`) |
 | rule_no | SMALLINT | N | 1 이상 |
@@ -264,7 +274,8 @@
 | decided_at | TIMESTAMPTZ | N | 정한 때 |
 
 - base_plan_id 고유 = 판 하나가 근거인 기준 1줄. 판 결과 고치기(P21)는 그 줄을 새 값으로 고침  
-- 지금 기준 = 회원의 가장 큰 version (기본 키 색인으로 읽음)
+- 지금 기준 = 회원의 가장 큰 version (기본 키 색인으로 읽음)  
+- 통 수 안내 규칙 3(모자랐음)도 next_container_count를 그대로 씀. 다시 +1 하지 않음 (D-36)
 
 ### 3-15. guide_views (안내 열람 기록)
 
@@ -311,6 +322,15 @@
   - 고유 `(member_id, challenge_id)`, 부분 고유 `(plan_id) WHERE plan_id IS NOT NULL`, 색인 `(challenge_id, status)`  
 - challenge_period_ends: participation_id(기본 키, → 참가 CASCADE) = 참가 하나에 기간 끝남 1줄,  
   outcome(NOT_COMPLETED·COMPLETION_KEPT·JUDGED_ON_PLAN_END), ended_on
+
+### 3-19. company_metrics_monthly (회사 지표 집계 조회, VIEW, v1.0) — 2026-12-12 개발 계획 보완
+
+- 근거: HighLevel 9.4 3번·15.2 8번 (사용자 팀 확정 "개인 번호 없는 집계 조회를 v1.0에 둠"). 표가 아니라 조회라  
+  Row 클래스·표 수(21개)는 그대로. 원문 DDL은 `prep-service-schema.md` 6-1  
+- 묶음: 판 끝 달(`ended_month`) × 출시 번호(`release_no`). 칸: 끝난 판 수, 통 기록 있는 판 수, Σ 만든 통·먹은 통·빈칸,  
+  완료율(Σ ÷ Σ, 확정 값), 안내 그대로 쓴 판 수·그 판들의 완료율(AI C4 도입 조건), 다음 판이 이어진 판 수  
+- 개인 번호(회원 번호·sub·판 번호) 칸 0개. 읽는 길은 기록 남는 운영 열람 계정뿐 (API 없음, NFR-PREP-035)  
+- "이어 하기 비율"의 기간 기준(예: 7일 안)은 이 조회에 넣지 않음. 다음 판 이어짐 여부만 셈 (기간 기준은 가정, 피오 확인)
 
 ---
 
@@ -385,6 +405,7 @@ GROUP BY p.release_no;
 | 23:50 누름이 07:00 도착, 그 사이 00:10에 빈칸 메우기로 같은 통을 정함 | 누른 시각이 마지막 바뀜(00:10)보다 이름 → 무시 (IGNORE_OLDER), 결과 그대로 |
 | 판 끝 뒤 빈칸 메우기 | 확정·최신 모두 다시 셈, includes_fill 참 |
 | 판 결과 고치기 | 최신 값만 고침, made_count는 확정과 같아야 함 (CHECK) |
+| 돌아보기에서 못 먹음 통을 "상함이 보임"으로 답함 | 그 통은 상해서 버림. 최신 값만 not_eaten −1·safe_discard +1, 확정 값·완료율 그대로 (D-39) |
 | 판 끝 판정이 API·작업에서 동시에 | 판 결과 기본 키로 1줄만 (두 번째는 `ON CONFLICT DO NOTHING`) |
 
 ---
@@ -400,7 +421,7 @@ GROUP BY p.release_no;
 | 알림 예약·알림 기록 | 탈퇴할 때까지 (가정) | members CASCADE. 탈퇴 뒤 남은 예약 0건 (NFR-S8) |
 | 챌린지 참가·기간 끝남 | 탈퇴할 때까지 | members CASCADE |
 | 멱등 키 기록 | 30일 (가정) + 탈퇴 즉시 | 탈퇴 때 sub로 지움. 30일 지난 줄은 prep-worker 아침 작업 5단계가 `created_at` 색인으로 지움 |
-| 탈퇴 뒷정리 대기 | Cognito 계정 지우기 성공까지 | prep-worker 아침 작업이 지움 |
+| 탈퇴 뒷정리 대기 (탈퇴 표시) | Cognito 계정 지우기 성공 + 접근 토큰 유효 시간(가정 1시간) 뒤 첫 아침 작업까지 (최대 약 하루, D-43) | prep-worker 아침 작업 4단계가 지움 |
 | 챌린지(반)·작업 기록 | 운영 데이터, 기간 없음 | 개인정보 없음 |
 | 복사본(자동 백업) | 14일 (가정) | RDS 자동 백업 보존 14일. 탈퇴 기록은 14일 뒤 사람 손 없이 사라짐 (NFR-S4, 물리 설계) |
 | 운영자 열람 기록 (NFR-S13) | 법률 검토 때 정함 | 이 저장소 표 아님. DB 감사 로그 방식 확정 (2026-12-12 사용자 팀), 세부 설정은 물리 설계 |
@@ -444,7 +465,10 @@ SET locked_at = NULL, last_success_date = $2, last_success_at = $3, last_failed_
 WHERE job_name = $1;
 ```
 
-- 행 잠금(`FOR UPDATE`)을 작업 내내 쥐는 안은 판마다 따로 확정하는 작업 구조와 맞지 않아 임대 방식을 고름
+- 행 잠금(`FOR UPDATE`)을 작업 내내 쥐는 안은 판마다 따로 확정하는 작업 구조와 맞지 않아 임대 방식을 고름  
+- 잠금은 겹친 실행만 막음. 같은 날 겹치지 않은 두 번째 실행은 잠금을 잡고 단계를 모두 돌되 고유 키·상태 조건으로  
+  단계마다 0건이 됨 (건너뜀 아님, 2026-12-14 D-47, NFR-PREP-065 "결과가 같음"). `last_success_date`로 건너뛰지 않는 까닭:  
+  일부 실패 뒤 다시 돌리기와 오늘 새로 생긴 몫(탈퇴 뒷정리 등)을 막지 않으려 함
 
 ---
 
@@ -486,7 +510,7 @@ WHERE job_name = $1;
 | 2 | 만든통기록 시퀀스 문구 → **처리함.** 통 기록: "판 줄의 last_container_id(= n)·상태 '진행 중' 바꾸기", 통 수 고치기: "늘렸으면 last_container_id 바꾸기 (줄일 때는 그대로)" + "통 수 칸 없음, 만든 통 수 = 통 줄 수". 근거: plans 표에 통 수 칸 없음, 통 수 = containers 줄 수 (3-6장, NFR-C7). 대안 "통 수 칸을 표에 더함"은 줄 수와 어긋날 자리가 생겨 안 고름 | 아키 | 처리함 (2026-12-11 설계 통합 검증) |
 | 3 | 알림 예약 상태 → **처리함: 값 안 늘림.** 예약 SENT = "알림 차례를 씀"(보냄·앱 안내 모두), 앱 안내 갈래도 예약은 SENT. 지난 "보내는 중" 정리 때도 예약을 SENT로. enum·CHECK 3개 그대로, 컬럼 COMMENT만 더함. 근거: 전달 결과는 `notification_records.status` 한 곳에만 둬야 두 표가 어긋나지 않음, 예약 상태는 "다시 고르지 않음"만 알면 됨. 대안 "APP_NOTICE 값 더함"은 같은 결과를 두 곳에 적고 enum·CHECK·시퀀스를 함께 고쳐야 해 안 고름 | 아키 | 처리함 (2026-12-11 설계 통합 검증) |
 | 4 | 챌린지 완주 "판정 시각": 시퀀스는 남긴다고 하나 `ChallengeParticipationRow`에 칸 없음. 필요하면 Row·표에 함께 더함 (v1.1) | 아키 | v1.1 첫 묶음 전 |
-| 5 | `containers.recipe_id`가 같은 판 `plan_recipes`에 있어야 하는지 (외래 키 후보). 판 메뉴 정하기 차례 확인 뒤 결정 | 아키·데브-백 | 개발 시작 전 |
+| 5 | `containers.recipe_id`가 같은 판 `plan_recipes`에 있어야 하는지 (외래 키 후보) → **처리함 (2026-12-12 개발 계획 D-29): 외래 키 두지 않음.** v1.0은 레시피 고르기(P08)가 없어 통 메뉴 RECIPE를 400으로 거절함(D-04). v1.1 P08을 열 때 다시 봄 | 아키·데브-백 | 처리함 |
 | 6 | 저장소 루트 `docker-compose.yml`은 로컬용 MariaDB. 이 설계는 PostgreSQL(부분 색인·JSONB·배열·`?&` 연산자 사용) → MariaDB에서 그대로 안 돎. 로컬도 PostgreSQL로 바꿔야 함 (이번에 안 고침) | 데브-백·파이프 | 개발 환경 구성 때 |
 | 7 | DDL은 파서 검사만 통과. 실제 PostgreSQL 실행(제약·CASCADE 동작, 함수 CHECK)은 첫 Alembic 적용 때 통합 시험으로 확인 | 데브-백·가디언 | 개발 1주차 |
 | 8 | 보관 기간 가정 값(멱등 키 30일, 알림 기록 탈퇴까지, 복사본 14일)은 법률 검토 때 확정 (PRD 12.3 9번). 2026-12-12 사용자 팀: 가정 값으로 시작, 출시 전 법률 검토 때 확정 (기본값 확정) | 인사이트 | 출시 전 |
