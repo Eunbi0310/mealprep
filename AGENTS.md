@@ -430,6 +430,10 @@ status
   그 탭 동안 모든 화면 맨 위에 띠(prototype/back-to-landing.js, dist에만 넣음, 바로 연 사람에겐 안 보임) (2) 탭 아이콘: 랜딩 위 메뉴  
   임시 로고로 favicon.svg를 만들어 랜딩·프로토타입 모두에 넣음. 두 사이트 다시 올림, 공개 주소에서 랜딩 → 체험 → 02 → 소개 페이지로,  
   시연 띠, 바로 열면 띠 없음 확인, 콘솔 오류 0, 내 시험 기록 2줄 지움. 정식 로고 후보 design/brand/final/은 아직 안 씀
+- 2026-12-14: 링크 공유 미리보기 (클로니). 원인은 두 사이트 모두 og 태그 없음. landing/og/og.html → render.cjs로 그림 2장(1200 × 630,  
+  landing/og-image.png 도시락 그림 · prototype/og-image.png 오늘 화면 휴대폰), 두 build.py에 og·twitter 태그(프로토타입은 화면 25개 +  
+  index). 작업 폴더의 커밋 안 한 다른 수정은 빼고 HEAD f08f71b + 미리보기만 따로 빌드해 VM에 올림(그 밖은 공개본과 같음 확인).  
+  공개 주소에서 og 태그·그림 200 확인. 카카오톡 실제 미리보기는 캐시 때문에 공유 디버거로 지워야 보일 수 있음. 커밋 안 함
 ### design: Done (2026-12-11)
 - 진행 모드: 자동 진행
 - ORG: mealprep, ROOT: mealprep (Phase 0 / Step 1에서 기록)

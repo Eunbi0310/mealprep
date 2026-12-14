@@ -17,10 +17,22 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DIST = HERE / "dist"
 START = "01-첫화면.html"
-FILES = ["common.css", "common.js", "flow-script.html", "favicon.svg", "mealroutine-mark.svg", "back-to-landing.js"]
+FILES = ["common.css", "common.js", "flow-script.html", "favicon.svg", "mealroutine-mark.svg", "back-to-landing.js",
+         "og-image.png"]
+SITE_URL = "https://prototype.16.176.230.108.nip.io/"
+# 링크 공유 미리보기 (카카오톡·SNS). 그림은 landing/og/og.html → landing/og/render.cjs로 만듦
+OG = f"""<meta property="og:type" content="website">
+  <meta property="og:site_name" content="MealRoutine">
+  <meta property="og:title" content="MealRoutine 체험판 - 미리 써 보는 도시락 챌린지">
+  <meta property="og:description" content="먹을 날 고르기부터 판 결과까지, 가입 없이 화면을 직접 눌러 보세요.">
+  <meta property="og:image" content="{SITE_URL}og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MealRoutine 로고와 '미리 써 보는 도시락 챌린지' 문구, 오늘 화면 휴대폰 그림">
+  <meta name="twitter:card" content="summary_large_image">"""
 ICON_OLD = '<link rel="icon" href="data:,">'
 ICON_NEW = ('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n'
-            '  <script src="back-to-landing.js"></script>')
+            '  <script src="back-to-landing.js"></script>\n  ' + OG)
 FOLDERS = ["fonts", "images", "screenshots"]
 
 INDEX = f"""<!doctype html>
@@ -37,6 +49,8 @@ INDEX = f"""<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MealRoutine 프로토타입</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:url" content="{SITE_URL}">
+  {OG}
   <meta http-equiv="refresh" content="0; url={START}">
   <script>location.replace(encodeURI("{START}") + location.search + location.hash);</script>
 </head>

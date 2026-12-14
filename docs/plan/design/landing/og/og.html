@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- 링크 공유 미리보기 그림 틀 (1200 × 630). render.cjs가 ?v=landing / ?v=prototype 으로 열어 찍음.
+     브랜드 규칙: 그라데이션·그림자·광택 없음, 라임은 흰 바탕 글자에 안 씀 (brand/mealroutine/README.md) -->
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<style>
+  @font-face { font-family: "P"; font-weight: 500; src: url("../../uiux/prototype/fonts/Pretendard-Medium.ttf"); }
+  @font-face { font-family: "P"; font-weight: 700; src: url("../../uiux/prototype/fonts/Pretendard-Regular.ttf"); }
+  @font-face { font-family: "P"; font-weight: 900; src: url("../../uiux/prototype/fonts/Pretendard-Black.ttf"); }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body { background: #F2FADC; color: #1F4D3A; font-family: "P", sans-serif; position: relative; }
+  .copy { position: absolute; left: 88px; top: 92px; width: 600px; }
+  .logo { height: 50px; display: block; }
+  h1 { font-weight: 900; font-size: 84px; line-height: 1.16; letter-spacing: -3px; margin-top: 58px; }
+  .sub { font-weight: 500; font-size: 30px; line-height: 1.4; color: #3C6B56; margin-top: 30px; letter-spacing: -0.5px; }
+  .chips { display: flex; gap: 12px; margin-top: 30px; }
+  .chip { background: #1F4D3A; color: #fff; font-weight: 700; font-size: 22px; padding: 10px 20px; border-radius: 999px; }
+  .chip--lime { background: #B4E33F; color: #1F4D3A; }
+  /* 랜딩: 평면 도시락 그림 */
+  .art { position: absolute; right: -30px; bottom: 40px; width: 560px; }
+  .art--stack { right: 230px; bottom: -90px; width: 300px; }
+  /* 프로토타입: 실제 화면 캡처를 담은 휴대폰 틀 */
+  .phone { position: absolute; right: 96px; top: 58px; width: 330px; height: 640px; border-radius: 48px;
+           background: #1F4D3A; padding: 14px; }
+  .phone img { width: 100%; height: auto; border-radius: 36px; display: block; }
+  [data-v] { display: none; }
+  body.landing [data-v~="landing"], body.prototype [data-v~="prototype"] { display: block; }
+  body.landing .chips[data-v~="landing"], body.prototype .chips[data-v~="prototype"] { display: flex; }
+</style>
+</head>
+<body>
+  <img data-v="landing" class="art" src="../images/flat/hero-boxes.svg" alt="">
+
+  <div data-v="prototype" class="phone"><img src="../../uiux/prototype/screenshots/raw/10-오늘-먹음누름.png" alt=""></div>
+
+  <div class="copy">
+    <img class="logo" src="../../brand/mealroutine/mealroutine-lockup.svg" alt="MealRoutine">
+    <h1 data-v="landing">만든 도시락,<br>마지막 통까지</h1>
+    <p data-v="landing" class="sub">먹은 통만 누르며 끝까지 이어 가는<br>도시락 완주 챌린지</p>
+    <div data-v="landing" class="chips"><span class="chip">가입 없이 바로</span><span class="chip chip--lime">하루 10초</span></div>
+
+    <h1 data-v="prototype">미리 써 보는<br>도시락 챌린지</h1>
+    <p data-v="prototype" class="sub">먹을 날 고르기부터 판 결과까지,<br>화면을 직접 눌러 보세요</p>
+    <div data-v="prototype" class="chips"><span class="chip">체험판</span><span class="chip chip--lime">가입 없이 바로</span></div>
+  </div>
+<script>
+  document.body.className = new URLSearchParams(location.search).get("v") || "landing";
+</script>
+</body>
+</html>

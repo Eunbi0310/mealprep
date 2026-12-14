@@ -58,6 +58,19 @@ DESC = "먹을 날을 고르면 몇 통 만들지 알려 드려요. 끼니마다
 SEARCH = ("도시락을 싸는 자취생·교육생을 위한 도시락 완주 챌린지 MealRoutine(밀루틴)의 홍보 랜딩페이지. "
           "흰 바탕에 라임 강조색, 떠다니는 도시락 그림과 저절로 움직이는 앱 화면 예시로 사용법을 보여 줌. "
           "서비스 소개 페이지, 원페이지 웹사이트.")
+SITE_URL = "https://mealroutine.16.176.230.108.nip.io/"
+# 링크 공유 미리보기 (카카오톡·SNS). 그림은 og/og.html → og/render.cjs로 만듦, 주소는 꼭 전체 주소
+OG = f"""  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MealRoutine">
+  <meta property="og:url" content="{SITE_URL}">
+  <meta property="og:title" content="{TITLE}">
+  <meta property="og:description" content="{DESC}">
+  <meta property="og:image" content="{SITE_URL}og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MealRoutine 로고와 '만든 도시락, 마지막 통까지' 문구, 도시락 네 통 그림">
+  <meta name="twitter:card" content="summary_large_image">
+"""
 FONT_CDN = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
 
 
@@ -89,7 +102,7 @@ def head(extra: str) -> str:
   <meta name="claude:search" content="{SEARCH}">
   <meta name="description" content="{DESC}">
   <meta name="color-scheme" content="light">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+{OG}  <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {extra}</head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -129,6 +142,7 @@ def build_dist() -> None:
         shutil.rmtree(DIST)
     (DIST / "images").mkdir(parents=True)
     shutil.copy2(HERE / "favicon.svg", DIST / "favicon.svg")
+    shutil.copy2(HERE / "og-image.png", DIST / "og-image.png")  # 링크 공유 미리보기
     shutil.copytree(HERE / "fonts", DIST / "fonts")  # 포인트 글꼴 (point_font.py가 만듦)
     table = dict(IMAGES)
     for blob, path in IMAGES.items():
