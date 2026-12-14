@@ -42,3 +42,6 @@ references/
 supabase/
 tools/
 docker/
+
+# 배포 VM의 인증서·키 (root 소유, 이미지에 넣지 않음)
+deployment/compose/certbot/
