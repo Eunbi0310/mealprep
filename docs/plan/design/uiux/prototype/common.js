@@ -1,5 +1,5 @@
 /* ==========================================================================
-   밀프렙 완주 챌린지 프로토타입 - 공통 JavaScript
+   MealRoutine 프로토타입 - 공통 JavaScript
    - 빌드 도구 없음. file:// 경로에서 바로 동작. 바깥 인터넷 파일 0개
    - 불러오기: <script src="common.js" defer></script>  (화면 스크립트는 DOMContentLoaded 안에서 MP 사용)
    - 모든 공통 기능은 window.MP 하나에 모음. 공통 부품은 Web Components(app-*, mp-*)
