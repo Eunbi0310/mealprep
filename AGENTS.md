@@ -549,3 +549,23 @@ status
   Phase 4/Step 3 최종 보고서 docs/develop/test/final-report.md (조건부 PASS, 남은 이슈 5·개선 4)
 - 2026-12-14: Phase 5 (클로니). tools/run-frontend.py 복사(실행 확인 3000 200), run-backend.py는 Java용이라 안 씀 → tools/run-local.py.  
   README.md 기존 기획 내용 아래 "개발·실행" 장 덧붙임(사용자 결정). 서비스 모두 멈춤, docker compose down(볼륨 보존). 커밋 안 함
+### deploy-compose
+- 진행 모드: 자동 진행 (2026-12-14 Phase 0)
+- BACKEND_STACK: PYTHON (develop 지원 변수에서 가져옴)
+- CLOUD: AWS (VM 생성은 사용자 팀이 직접 함)
+- VM_HOST: aws (54.180.24.14, 계정 ubuntu, 키 ~/.ssh/mealprepservice.pem)
+- ACCESS_MODE: HTTPS, WEB_PORT: 80, SSL_DOMAIN: 54-180-24-14.nip.io, SSL_EMAIL: - (넣지 않음)
+- PUBLIC_URL: https://54-180-24-14.nip.io
+- 소스 올릴 곳: 작업 브랜치 claude/npd-plugin-update-e0b456 (사용자 팀 결정, main은 건드리지 않음). 저장소는 비공개
+- 서비스 목록(가정, Phase 2에서 확정): 백엔드 prep-service(+ prep-worker 아침 작업, 같은 코드)·recipe-service,  
+  프론트엔드 frontend, AI 없음, MCP 제외(mcp-server 없음), 백킹서비스 postgres. 실행 프로파일은 .run.xml이 아닌 .run.md
+- 사용자 팀 확인: AWS 보안 그룹 80·443 열어 둠 (사용자 답, 클로니 직접 확인 전)
+- 2026-12-14: Phase 1 VM 준비 (파이프). Ubuntu resolute(amd64)에 Docker 29.10.2·compose v5.8.1 설치, sudo 없이 docker ps 됨.  
+  재부팅 불필요. 클로니 다시 확인
+- 2026-12-14: Phase 2 배포 구성 (파이프 3명). Step 1 [배포정보] 클로니 조립. Step 2 Dockerfile-backend(uv 작업공간, 공통 1개)·  
+  Dockerfile-frontend·nginx.conf·.dockerignore(클로니가 tools/generate-runtime-env.sh 다시 포함). Step 3 deployment/compose/  
+  (postgres·prep-service-migrate·prep-service·prep-worker(profile, VM cron 23:00 UTC)·recipe-service·frontend·gateway, 80만 공개).  
+  이 PC 컨테이너는 TLS 인증서 확인 실패로 빌드 불가 → VM 원격 빌드·기동으로 확인: 모두 healthy, 마이그레이션 Exited(0),  
+  토큰 없는 prep 401, dev 토큰 5xx 없음, 레시피 GET 200. Dockerfile-backend에 config/ 복사 1줄 추가(설정 파일 없음 500 고침).  
+  ENVIRONMENT=local·dev 로그인(공개 주소에서 누구나 임의 사용자 가능, 화면은 고정 사용자 local-tester-01), FCM은 log  
+- 마지막 완료 Phase/Step: Phase 2 / Step 3 (2026-12-14)

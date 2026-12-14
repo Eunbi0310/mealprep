@@ -1,0 +1,49 @@
+# 빌드 컨텍스트는 프로젝트 루트. 백엔드·프론트엔드 Dockerfile 공통 (deployment/container/Dockerfile-*)
+.git
+.gitignore
+.claude/
+.npd/
+.temp/
+.idea/
+.vscode/
+*.md
+
+# 시크릿·환경파일 (값은 이미지에 넣지 않고 실행 때 env_file로만 받음)
+.env*
+**/.env*
+
+# Node.js (프론트엔드는 이미지 안에서 npm ci·build)
+node_modules
+**/node_modules
+**/.next
+dist
+**/dist
+
+# Python
+.venv/
+**/.venv/
+**/__pycache__
+*.pyc
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+**/.ruff_cache/
+**/*.egg-info
+**/tests
+
+# 빌드·개발 보조 (이미지에 필요 없음)
+docs/
+e2e/
+test/
+tools/
+!tools/generate-runtime-env.sh
+references/
+supabase/
+docker/
+docker-compose.yml
+**/build
+**/target
+
+# 배포 파일: compose·환경파일(시크릿 포함 가능)은 제외, Dockerfile·nginx 설정 위치만 남김
+deployment/
+!deployment/container/

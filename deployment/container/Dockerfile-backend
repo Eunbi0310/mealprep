@@ -1,0 +1,71 @@
+# 백엔드 공통 Dockerfile (uv 작업공간: prep-service, recipe-service)
+# 빌드 컨텍스트: 프로젝트 루트
+#   docker build --build-arg PROJECT_FOLDER=prep-service -f deployment/container/Dockerfile-backend -t prep-service:v1.0.0 .
+# 같은 이미지로 API(기본 CMD), 아침 작업(prep-worker), DB 마이그레이션을 모두 돌림 (compose `command:`로 바꿔 씀)
+#   API       : (기본 CMD) uvicorn <앱 모듈> --host 0.0.0.0 --port $APP_PORT
+#   마이그레이션: python -m alembic upgrade head            (prep-service 이미지만, 작업 폴더에 alembic.ini)
+#   아침 작업   : python -m mealprep.prep.worker morning     (prep-service 이미지만)
+# 시크릿은 이미지에 넣지 않음 (.env*·deployment/compose/는 .dockerignore로 제외, 값은 실행 때 env_file로만 받음)
+
+ARG PYTHON_VERSION=3.15
+
+# Build stage - 잠금 파일(uv.lock) 기준으로 서비스 묶음과 의존성을 /opt/venv에 설치
+FROM python:${PYTHON_VERSION}-slim AS builder
+ARG PROJECT_FOLDER
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON=/usr/local/bin/python \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+RUN pip install --no-cache-dir uv==0.13.15
+
+WORKDIR /build
+# 작업공간 뿌리(잠금 파일 + 묶음 3개). 작업공간 구성원 폴더가 모두 있어야 uv가 잠금 파일을 검증함
+COPY pyproject.toml uv.lock ./
+COPY common/ ./common/
+COPY prep-service/ ./prep-service/
+COPY recipe-service/ ./recipe-service/
+# 규칙 설정 파일(config/rule-config.local.json). 없으면 prep-service가 500(설정 파일이 없음)
+COPY config/ ./config/
+
+# 서비스 폴더의 pyproject.toml에서 묶음 이름·앱 모듈을 읽어 설치 (개발용 묶음 제외, 소스는 venv 안으로 복사 설치)
+RUN set -eu; \
+    test -f "${PROJECT_FOLDER}/pyproject.toml" || { echo "PROJECT_FOLDER 오류: ${PROJECT_FOLDER}"; exit 1; }; \
+    PKG="$(python -c "import sys, tomllib; print(tomllib.load(open(sys.argv[1] + '/pyproject.toml', 'rb'))['project']['name'])" "${PROJECT_FOLDER}")"; \
+    MOD="$(python -c "import sys, tomllib; print(tomllib.load(open(sys.argv[1] + '/pyproject.toml', 'rb'))['tool']['uv']['build-backend']['module-name'])" "${PROJECT_FOLDER}")"; \
+    uv sync --frozen --no-dev --no-editable --package "${PKG}"; \
+    mkdir -p /stage; \
+    echo "${MOD}.main:app" > /stage/.app_module; \
+    # 실행에 필요한 서비스 파일만 모음 (마이그레이션 설정, 내용 파일). 소스·시험은 제외
+    for f in alembic alembic.ini; do [ -e "${PROJECT_FOLDER}/${f}" ] && cp -r "${PROJECT_FOLDER}/${f}" /stage/ || true; done; \
+    mkdir -p "/stage/${PROJECT_FOLDER}"; \
+    [ -d "${PROJECT_FOLDER}/content" ] && cp -r "${PROJECT_FOLDER}/content" "/stage/${PROJECT_FOLDER}/content" || true; \
+    [ -d config ] && cp -r config /stage/config || true
+
+# Run stage
+FROM python:${PYTHON_VERSION}-slim
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PATH=/opt/venv/bin:$PATH \
+    USERNAME=k8s \
+    APP_HOME=/home/k8s/app
+
+RUN adduser --system --group ${USERNAME} && \
+    mkdir -p ${APP_HOME}
+
+WORKDIR ${APP_HOME}
+COPY --from=builder /opt/venv /opt/venv
+# 작업 폴더에 alembic.ini·alembic/(prep), {서비스}/content(recipe), config/ 를 둠.
+# 앱 설정의 상대 경로(CONTENT_FILE_PATH 등)는 작업 폴더 기준으로 풀림 (작업공간 뿌리 표식 uv.lock이 이미지에 없음)
+COPY --from=builder /stage/ ./
+RUN chown -R ${USERNAME}:${USERNAME} ${APP_HOME}
+
+USER ${USERNAME}
+
+# 포트: 서비스 환경파일 값 사용 (APP_PORT > PREP_SERVICE_PORT > RECIPE_SERVICE_PORT > 8080). EXPOSE 고정 안 함
+# HEALTHCHECK: Docker 단독 실행 시 확인용 (python:*-slim에 wget·curl 없음 → 표준 라이브러리로 /health 호출).
+# 1회성 작업(마이그레이션·prep-worker)으로 쓸 때는 compose에서 `healthcheck: {disable: true}` 권장
+HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
+  CMD python -c "import os, urllib.request; p = os.environ.get('APP_PORT') or os.environ.get('PREP_SERVICE_PORT') or os.environ.get('RECIPE_SERVICE_PORT') or '8080'; urllib.request.urlopen('http://127.0.0.1:' + p + '/health', timeout=2)" || exit 1
+
+CMD ["sh", "-c", "exec uvicorn \"$(cat .app_module)\" --host 0.0.0.0 --port \"${APP_PORT:-${PREP_SERVICE_PORT:-${RECIPE_SERVICE_PORT:-8080}}}\" --no-access-log"]

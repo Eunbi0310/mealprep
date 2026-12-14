@@ -47,3 +47,8 @@ Thumbs.db
 .netlify/
 supabase/.temp/
 supabase/.branches/
+
+# 배포 compose 비밀값·인증서 (deploy-compose, 시크릿은 git에 올리지 않음)
+deployment/compose/.env
+deployment/compose/env/
+deployment/compose/certbot/
