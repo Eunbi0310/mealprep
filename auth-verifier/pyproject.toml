@@ -1,0 +1,20 @@
+# mealprep-auth-verifier: nginx auth_request가 부르는 Cognito 접근 토큰 검사 서비스
+# (VM 1대 docker compose 배포에서 AWS API Gateway JWT 인증기 역할을 대신함)
+[project]
+name = "mealprep-auth-verifier"
+version = "0.1.0"
+description = "Cognito 접근 토큰 검사 서비스 (nginx auth_request 문지기)"
+requires-python = ">=3.15,<3.16"
+dependencies = [
+    "fastapi==0.168.0",
+    "pydantic-settings==2.16.4",
+    "uvicorn==0.56.0",
+    "PyJWT[crypto]==2.15.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.14,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "mealprep.auth_verifier"

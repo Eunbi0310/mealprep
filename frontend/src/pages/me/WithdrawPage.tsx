@@ -16,7 +16,8 @@ import { Icon } from '@/components/common/Icon'
 import { useWithdraw } from '@/hooks/useReview'
 import { PATHS } from '@/router/screens'
 import { ApiError } from '@/services/api/errors'
-import { signOutOnDevice } from '@/services/auth/login'
+import { clearDeviceSub } from '@/store/devSub'
+import { redirectToCognitoLogout, signOutOnDevice } from '@/services/auth/login'
 import { clearPlanDraftData } from '@/services/device/planDraft'
 import { wipeDeviceData } from '@/services/device/wipe'
 import { setIdTokenClaimsProvider } from '@/store/accountInfo'
@@ -49,10 +50,14 @@ export default function WithdrawPage() {
     await wipeDeviceData()
     clearPlanDraftData()
     await signOutOnDevice()
+    clearDeviceSub() // 체험 계정(per-device): 탈퇴한 번호 다시 쓰지 않음
     setIdTokenClaimsProvider(null)
     queryClient.clear()
     setBusy(false)
-    showDone('탈퇴가 끝났어요', () => navigate(PATHS.start, { replace: true, state: { navDir: 'forward' } }))
+    showDone('탈퇴가 끝났어요', () => {
+      // cognito: 로그인 화면 쪽 로그인 상태도 끝냄 (돌아오는 곳 `/` → 01). 못 보내면 앱 안에서 01로
+      if (!redirectToCognitoLogout()) navigate(PATHS.start, { replace: true, state: { navDir: 'forward' } })
+    })
   }
 
   const onWithdraw = async () => {

@@ -28,7 +28,7 @@ import { useReloginToastOptions } from '@/hooks/useRelogin'
 import { useKstToday } from '@/hooks/useSession'
 import { PATHS } from '@/router/screens'
 import { ApiError } from '@/services/api/errors'
-import type { LoginProvider } from '@/services/auth/login'
+import { loginErrorText, type LoginProvider } from '@/services/auth/login'
 import { loadPlanDraft, savePlanDraft } from '@/services/device/planDraft'
 import './PlanNew.css'
 
@@ -182,7 +182,7 @@ export default function PlanCountPage() {
         refresh()
         return fetchGuide().then((fresh) => doStart(true, fresh))
       })
-      .catch(() => setSheetError(LOGIN_FAILED))
+      .catch((e) => setSheetError(loginErrorText(e, LOGIN_FAILED)))
   }
 
   return (

@@ -84,3 +84,17 @@ export function getAppVersion(): string {
 export function isMockMode(): boolean {
   return getRuntimeConfig().MOCK_MODE === 'true' // ALLOW: 전환 스위치 읽기
 }
+
+/**
+ * 로그인 버튼으로 보일 곳 (04 가입 안내)
+ * - dev: 카카오 · 구글 모두 (흉내 로그인, 동작 그대로)
+ * - cognito: 연결 이름(COGNITO_IDP_*)이 빈 값이 아닌 곳만. 카카오 연결이 없으면 구글만 보임
+ */
+export function getEnabledLoginProviders(): LoginProvider[] {
+  if (getAuthMode() === 'dev') return ['kakao', 'google']
+  const config = getRuntimeConfig()
+  const out: LoginProvider[] = []
+  if ((config.COGNITO_IDP_KAKAO ?? '').trim() !== '') out.push('kakao')
+  if ((config.COGNITO_IDP_GOOGLE ?? '').trim() !== '') out.push('google')
+  return out
+}

@@ -5,6 +5,7 @@
  *   (COGNITO_IDP_KAKAO · COGNITO_IDP_GOOGLE)과 맞춰 봄. 로그인 부품이 setIdTokenClaimsProvider로 클레임 주는 함수를 넣음
  */
 import { getAuthMode, getRuntimeConfig, type LoginProvider } from '@/config/runtime'
+import { isPerDeviceSub } from './devSub'
 
 export type IdTokenClaims = Record<string, unknown>
 
@@ -42,6 +43,11 @@ export function providerFromClaims(
 }
 
 /** 지금 로그인한 계정이 어디로 가입했는지. 모르면 null */
+/** 체험 계정(기기별 번호)으로 가입했는지 (21 "이 기기 체험 계정") */
+export function isTrialAccount(): boolean {
+  return getAuthMode() === 'dev' && isPerDeviceSub()
+}
+
 export function getLoginProvider(): LoginProvider | null {
   const config = getRuntimeConfig()
   if (getAuthMode() === 'dev') return asProvider(config.DEV_LOGIN_PROVIDER)

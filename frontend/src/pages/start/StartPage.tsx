@@ -16,7 +16,7 @@ import { useAccountKind, useLogin, useLoginState, usePendingOutboxCount } from '
 import type { StartPageState } from '@/hooks/useRelogin'
 import { SERVICE_NAME } from '@/config/service'
 import { PATHS } from '@/router/screens'
-import type { LoginProvider } from '@/services/auth/login'
+import { loginErrorText, type LoginProvider } from '@/services/auth/login'
 import { loadPlanDraft } from '@/services/device/planDraft'
 import { useAppear } from '@/utils/motion'
 import firstImage from '@/assets/images/g1-first.jpg'
@@ -53,9 +53,9 @@ export default function StartPage() {
         const kind = await accountKind()
         navigate(kind === 'new' ? PATHS.planDays : PATHS.today, { replace: true, state: { navDir: 'fade' } })
       })
-      .catch(() => {
+      .catch((e) => {
         setBusy(false)
-        setSheetError(LOGIN_FAILED)
+        setSheetError(loginErrorText(e, LOGIN_FAILED))
       })
   }
 

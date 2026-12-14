@@ -47,3 +47,9 @@ Thumbs.db
 .netlify/
 supabase/.temp/
 supabase/.branches/
+
+# 배포(compose) 비밀·발급물 (deploy-compose)
+deployment/compose/.env
+deployment/compose/env/
+deployment/compose/certbot/
+deployment/compose/runtime/runtime-env.js

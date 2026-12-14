@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1
+# 백엔드 공용 Dockerfile (uv 작업공간: common + prep-service + recipe-service + auth-verifier)
+# 빌드 컨텍스트: 프로젝트 루트
+# 인자: PROJECT_FOLDER(서비스 폴더), PACKAGE(uv 묶음명), APP_MODULE(uvicorn 앱), SERVER_PORT
+#   prep-service    mealprep-prep          mealprep.prep.main:app                     8001
+#   recipe-service  mealprep-recipe        mealprep.recipe.main:app                   8000
+#   auth-verifier   mealprep-auth-verifier mealprep.auth_verifier.main:app            8002
+ARG PYTHON_VERSION=3.15
+
+# Build stage - 필요한 묶음과 common만 /opt/venv에 설치
+FROM python:${PYTHON_VERSION}-slim AS builder
+ARG PACKAGE
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_NO_PROGRESS=1
+RUN pip install --no-cache-dir uv==0.13.14
+WORKDIR /build
+COPY . .
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable --package "${PACKAGE}"
+
+# Run stage
+FROM python:${PYTHON_VERSION}-slim
+ARG PROJECT_FOLDER
+ARG APP_MODULE
+ARG SERVER_PORT=8080
+ENV PATH=/opt/venv/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    TZ=UTC \
+    APP_MODULE=${APP_MODULE} \
+    SERVER_PORT=${SERVER_PORT}
+
+RUN adduser --system --group --home /home/k8s k8s && mkdir -p /app
+
+COPY --from=builder /opt/venv /opt/venv
+# 서비스 폴더(alembic.ini·alembic/·content/ 등)와 규칙 설정 값 파일
+COPY --chown=k8s:k8s ${PROJECT_FOLDER}/ /app/${PROJECT_FOLDER}/
+COPY --chown=k8s:k8s config/ /app/config/
+WORKDIR /app/${PROJECT_FOLDER}
+USER k8s
+
+# HEALTHCHECK: Docker 단독 실행 확인용 (python 이미지에 wget·curl 없음). 상시 서버가 아닌 실행(worker)은 compose에서 끔
+HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 \
+  CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['SERVER_PORT'] + '/health', timeout=2)" || exit 1
+
+CMD ["sh", "-c", "exec uvicorn ${APP_MODULE} --host 0.0.0.0 --port ${SERVER_PORT} --no-access-log"]

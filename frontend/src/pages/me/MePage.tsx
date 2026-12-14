@@ -18,7 +18,7 @@ import { useTodayView } from '@/hooks/useToday'
 import { PATHS } from '@/router/screens'
 import { ApiError, CLIENT_ERROR_MESSAGES } from '@/services/api/errors'
 import { isDeviceNotificationDenied, PUSH_FAILED_TEXT, PUSH_UNSUPPORTED_TEXT, requestPushToken } from '@/services/device/push'
-import { getLoginProvider, LOGIN_PROVIDER_LABEL } from '@/store/accountInfo'
+import { getLoginProvider, isTrialAccount, LOGIN_PROVIDER_LABEL } from '@/store/accountInfo'
 import './MePage.css'
 
 export default function MePage() {
@@ -75,7 +75,7 @@ export default function MePage() {
         {review && <ReviewEntry {...reviewEntryText(review)} onStart={() => startReview(review)} />}
         <p className="t-body1 account-line">
           <IconMark name="user" badge={32} tone="neutral" />
-          <span>{provider ? `${LOGIN_PROVIDER_LABEL[provider]} 계정으로 가입했어요` : '소셜 계정으로 가입했어요'}</span>
+          <span>{isTrialAccount() ? '이 기기 체험 계정' : provider ? `${LOGIN_PROVIDER_LABEL[provider]} 계정으로 가입했어요` : '소셜 계정으로 가입했어요'}</span>
         </p>
 
         <section aria-labelledby="notify-title" className="stack-s">

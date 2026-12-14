@@ -4,7 +4,8 @@
  * - AUTH_MODE=cognito: 로그인 부품(oidc-client-ts 가정, D-31)이 setAccessTokenProvider로 토큰 주는 함수를 넣음
  * - 접근 토큰은 메모리에만 둠. 갱신 토큰 IndexedDB 보관은 로그인 구현(B4) 몫 (HL 6.6)
  */
-import { getAuthMode, requireConfig } from '@/config/runtime'
+import { getAuthMode } from '@/config/runtime'
+import { resolveDevSub } from './devSub'
 
 export type AccessTokenProvider = () => Promise<string | null> | string | null
 
@@ -18,7 +19,7 @@ export function setAccessTokenProvider(provider: AccessTokenProvider | null): vo
 
 /** dev 로그인 토큰: `dev-{sub}` */
 export function devAccessToken(): string | null {
-  const sub = requireConfig('DEV_USER_SUB').trim()
+  const sub = resolveDevSub()
   return sub === '' ? null : `dev-${sub}`
 }
 
@@ -40,7 +41,7 @@ export function setSessionSubProvider(provider: (() => string | null) | null): v
  */
 export function getSessionSub(): string | null {
   if (getAuthMode() === 'dev') {
-    const sub = requireConfig('DEV_USER_SUB').trim()
+    const sub = resolveDevSub()
     return sub === '' ? null : sub
   }
   return sessionSubProvider?.() ?? null

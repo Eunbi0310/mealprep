@@ -47,6 +47,8 @@
 .btn-login--kakao { background: var(--c-kakao-bg); color: var(--c-kakao-text); }
 .btn-login--kakao svg { color: var(--c-kakao-symbol); }
 .btn-login--google { background: var(--c-white); color: var(--c-google-text); box-shadow: inset 0 0 0 1px var(--c-google-border); }
+/* 체험 계정 단추: 4색 안 (진한 바탕 · 밝은 글자) */
+.btn-login--trial { background: var(--color-text-primary); color: var(--color-text-on-dark); }
 .btn-login[aria-disabled="true"] { opacity: 0.4; }
 .inapp-card .card-guide__body > * + * { margin-top: var(--spacing-s); }
 .inapp-card .btn { margin-top: var(--spacing-s); }

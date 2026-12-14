@@ -549,3 +549,21 @@ status
   Phase 4/Step 3 최종 보고서 docs/develop/test/final-report.md (조건부 PASS, 남은 이슈 5·개선 4)
 - 2026-12-14: Phase 5 (클로니). tools/run-frontend.py 복사(실행 확인 3000 200), run-backend.py는 Java용이라 안 씀 → tools/run-local.py.  
   README.md 기존 기획 내용 아래 "개발·실행" 장 덧붙임(사용자 결정). 서비스 모두 멈춤, docker compose down(볼륨 보존). 커밋 안 함
+### deploy-compose
+- 진행 모드: 자동 진행 (2026-12-14)
+- BACKEND_STACK: PYTHON (develop 지원 변수에서 가져옴)
+- CLOUD: AWS (design 기록)
+- VM_HOST: aws (16.176.230.108, ubuntu, ~/.ssh/vm-mealprep.pem. Ubuntu 26.04·x86_64·8코어·31GB·디스크 여유 26GB,  
+  Docker 29.10.2·compose v5.8.1, sudo 없이 docker 가능)
+- ACCESS_MODE: HTTPS, WEB_PORT: 80, SSL_DOMAIN: mealprep.16.176.230.108.nip.io, SSL_EMAIL: - (등록 안 함)
+- PUBLIC_URL: https://mealprep.16.176.230.108.nip.io
+- 2026-12-14: 사용자 결정: 실제 로그인으로 올림, 우선 구글만(카카오는 나중에). 흉내 로그인은 방문자 모두 계정 하나를 나눠 써서 뺌  
+- 2026-12-14: 구글 로그인 보류 (사용자 결정). Cognito 사용자 풀 생성이 AWS 계정 권한 제한(IAM 조회·CloudShell 막힘)으로 실패.  
+  이번 배포는 '기기별 체험 계정'(브라우저마다 trial-UUID 번호, dev 토큰 게이트웨이). 문지기 auth-verifier는 코드만 남기고 compose 미연결.  
+  구글 설정 안내서 docs/deploy-compose/구글로그인-설정안내.md는 권한 받은 뒤 다시 씀  
+- 2026-12-14: Phase 2 / Step 2·3 (파이프). deployment/container Dockerfile 3종·deployment/compose 산출물, config -q·nginx -t 통과,  
+  로컬 이미지 3종 빌드 성공(클로니 실행). 체험 계정 방식 전환: 게이트웨이 dev 토큰, runtime-env DEV_USER_SUB per-device,  
+  /health·/docs·/actuator 외부 404. 로컬 -p mealprep-deploytest 기동 시험 통과(파이프, 시험 볼륨만 지움)  
+- 2026-12-14: 데브-프론트 체험 계정(trial-UUID, 탈퇴 뒤 새 번호, 단추 하나) + cognito 점검 수정, vitest 238 통과(클로니 다시 실행).  
+  데브-백 auth-verifier 시험 64 통과(클로니 다시 실행), 기존 pytest 493 통과(통합 제외, 데브-백 보고)  
+- 마지막 완료 Phase/Step: Phase 2 / Step 3 (2026-12-14)
