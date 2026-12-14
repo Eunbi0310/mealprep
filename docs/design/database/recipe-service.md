@@ -147,7 +147,7 @@
 | `Sauce` | `sauces[]` | |
 | `FlavorGuideEntry` | `recipes[].flavor`, `general_flavor` | |
 | `SameIngredientMeal` | `*.same_ingredient_meals[]` | `authored_by`는 모델 칸 아님 |
-| (모델 없음) `AuthoredBy` | `*.authored_by` | CI만 읽음. ai-pattern-evaluation 6-3 준비 3 |
+| (모델 없음) `AuthoredBy` | `*.authored_by` | CI만 읽음. ai-service-design 1.4 준비 3 |
 
 - 모델 칸 추가·삭제 0건 → 클래스 설계(recipe-service.puml) 고칠 것 없음  
 - 응답 모델(camelCase)과의 변환은 controller dto 몫. 파일 키 ↔ API 키: `recipe_id` ↔ `recipeId`,  

@@ -15,25 +15,13 @@ HERE = Path(__file__).resolve().parent
 SRC = HERE / "project" / "components" / "LandingPage" / "preview.html"
 OUT = HERE / "index.html"
 DIST = HERE / "dist"
-PROTO_IMG = HERE.parent / "uiux" / "prototype" / "images"
 
 # 그림 주소 (디자인 시스템 업로드 id → 저장소 파일)
 IMAGES = {
-    "/_blob/0ca7aad6ba89da2a2ff05e9a9e6b159d": "../uiux/prototype/images/g1-first.jpg",
-    "/_blob/c356030c5dcfcb3e713e985d95faaaa3": "../uiux/prototype/images/g2-rest.jpg",
-    "/_blob/83678da1bb8f19066fad31aca6d38755": "../uiux/prototype/images/g3-empty.jpg",
-    "/_blob/bca338afcdabe9c7cc5850c9ff506b1d": "../uiux/prototype/images/g4-result.jpg",
-    "/_blob/3ac100d01119445fdc876c5863a52cc9": "../uiux/prototype/images/g5-class.jpg",
-    # 바탕을 뺀 그림 (cutout.py로 만듦)
-    "/_blob/faf2cf85dac77e99c266579fb098a555": "images/g1-first.webp",
-    "/_blob/564e7534ff90396de5ee223a3e541385": "images/g3-empty.webp",
-    "/_blob/48785e168e2a0679c60d978ad21fb450": "images/g4-result.webp",
-    "/_blob/8cf71c640d3650ba1254b185e6df1bbf": "images/g5-class-hd.webp",
     # 미리 써 보기 카드 (프로토타입 캡처를 잘라 만듦: 09 오늘 · 03 통 수 · 23 판 결과)
     "images/try-today.webp": "images/try-today.webp",
     "images/try-plan.webp": "images/try-plan.webp",
     "images/try-result.webp": "images/try-result.webp",
-    "images/final-week.webp": "images/final-week.webp",
     # 평면 단색 그림 (2026-12-14, AI 3D 그림 대신. prototype/flat_art.py가 만듦)
     "images/flat/hero-boxes.svg": "images/flat/hero-boxes.svg",
     "images/flat/hero-stack.svg": "images/flat/hero-stack.svg",

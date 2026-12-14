@@ -5,7 +5,7 @@
 > 가이드: `{NPD_PLUGIN_DIR}/resources/guides/design/architecture-patterns.md`, `common-principles.md`  
 > 입력: `docs/plan/design/userstory.md` v1.1(UFR 56·NFR 12), `docs/plan/design/PRD.md` v1.1(8장 비기능 목표치),  
 > `docs/plan/think/es/이벤트스토밍정리.md` 3판과 `.puml` 11개, `docs/plan/think/핵심솔루션.md`,  
-> `Cloud Design Patterns(개요).md`(42개), `docs/design/ai-pattern-evaluation.md`(마법사, 병렬 작성)  
+> `Cloud Design Patterns(개요).md`(42개), `docs/design/ai-service-design.md` 1.4장(마법사, 병렬 작성)  
 > 전제: CLOUD=AWS, 백엔드 언어 Python(사용자 지시), 첫 버전 AI 기능 0개(마법사 평가와 같음),  
 > 서비스 2개(ES 4-5 안 1, PRD 12.4 결정 4 승인) + 레시피 내용 파일  
 > 숫자 표시: 트래픽·비용·시간 숫자 가운데 PRD에 없는 값은 모두 "(가정)". AWS 요금은 아키가 아는 공개 요금 기준  
@@ -110,7 +110,7 @@
 | C11 | 설정 값(점심값 9,500원, 기본 7일, 저녁 8시, 규칙 숫자)을 재배포 없이 고침 | PREP-070·330·400, PRD 8.6 | PRD 8.6 |
 | C12 | 앞으로의 확장: 챌린지 분리, 후원·택배 연동, 사진(첫 버전 기기 안에만 확정, 2026-12-12), 3,000명 신호 | NFR-E2·E5, ES 4-5 | 비즈니스모델 |
 
-- AI 관련 도전과제: 없음. 마법사 평가(`ai-pattern-evaluation.md` 0장·4장)대로 유저스토리 68개 모두 규칙으로  
+- AI 관련 도전과제: 없음. 마법사 평가(`ai-service-design.md` 1.4장)대로 유저스토리 68개 모두 규칙으로  
   처리. AI 관련 패턴은 Phase 3 후보로만 둠 (마법사 부탁 1·2 반영, 이 평가표에 AI 가산점 없음)
 
 ---
@@ -711,13 +711,13 @@ def send_push(adapter, token, message):
 | (조건) Valet Key | 먹음 사진 서버 저장을 다시 열면 (첫 버전은 기기 안에만, 2026-12-12 사용자 팀 확정) | S3 미리 서명된 주소 (presigned URL) |
 
 - 표 밖: AI "다른 한 끼" 초안 도구(마법사 C5)는 배포 서비스 밖 일괄 도구이며 내용 파일 CI 길로만 들어옴.  
-  배포 서비스 안 AI는 0개 (`logical-architecture-ai.md` 0장)
+  배포 서비스 안 AI는 0개 (`ai-service-design.md` 1.5장)
 
 ### Phase 3: 고도화
 
 - 시작 신호: 활동 3,000명 또는 응답 지연 되풀이(E2)  
 - 서비스: 회원·밀프렙 기록·레시피안내·챌린지 4개 (ES 4-5 안 3). 별도 AI 서비스는 두지 않음  
-- AI 도입은 Phase 신호와 떼어 조건(끝난 판 300건 등, `logical-architecture-ai.md` 5장)으로만 판단함.  
+- AI 도입은 Phase 신호와 떼어 조건(끝난 판 300건 등, `ai-service-design.md` 1.2장)으로만 판단함.  
   끝난 판 300건은 Phase 1 안에서 먼저 찰 수 있음(가정). 들어오면 기존 서비스 안 모듈 (2026-12-11 논리 설계 때 고침)
 
 | 패턴 | 넣는 까닭 | 구현 수단 |
@@ -748,7 +748,7 @@ def send_push(adapter, token, message):
 
 ---
 
-## 마법사 의견 반영 여부 (`ai-pattern-evaluation.md`)
+## 마법사 의견 반영 여부 (장 번호는 옛 AI 패턴 평가서 기준, 결론은 `ai-service-design.md` 1.4장)
 
 | 번호 | 마법사 의견 (장) | 반영 | 이 문서에서 |
 |-----|-------------|-----|---------|

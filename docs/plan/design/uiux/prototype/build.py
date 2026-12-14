@@ -1,7 +1,7 @@
 """MealRoutine 프로토타입 — 올리는 폴더(dist/) 만들기
 
 - 화면 24개 + 흐름 발표 화면 + 공통 파일 + 글꼴 · 그림 · 캡처만 dist/에 복사
-- 개발 기록(_*.md) · 테스트결과.md · README.md · 공통 부품 확인 화면(00)은 뺌
+- 개발기록.md · README.md · 공통 부품 확인 화면(00)은 뺌
 - 주소 맨 앞(/)을 열면 01 첫 화면으로 넘어가는 index.html을 만듦
 - dist/ 안 화면에만 두 가지를 넣음 (저장소 안 화면 파일은 고치지 않음)
   1) 탭 아이콘 favicon.svg (랜딩 위 메뉴의 임시 로고와 같은 그림)
@@ -65,13 +65,6 @@ INDEX = f"""<!doctype html>
 """
 
 
-def old_images(folder: str, names: list) -> list:
-    """옛 AI 그림(images/*.jpg, images/menu/)은 올리지 않음. 2026-12-14부터 images/flat/ 평면 그림만 씀"""
-    if Path(folder).resolve() != (HERE / "images").resolve():
-        return []
-    return [n for n in names if n.endswith(".jpg") or n == "menu"]
-
-
 def main() -> None:
     screens = sorted(p for p in HERE.glob("*.html") if re.match(r"(0[1-9]|1\d|2[0-4])-", p.name))
     if len(screens) != 24:
@@ -84,7 +77,7 @@ def main() -> None:
     for name in FILES:
         shutil.copy2(HERE / name, DIST / name)
     for name in FOLDERS:
-        shutil.copytree(HERE / name, DIST / name, ignore=old_images if name == "images" else None)
+        shutil.copytree(HERE / name, DIST / name)
     (DIST / "index.html").write_text(INDEX, encoding="utf-8")
 
     # 화면 · 발표 화면에 탭 아이콘과 '소개 페이지로' 띠 코드를 넣음

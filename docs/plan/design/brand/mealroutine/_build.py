@@ -15,8 +15,8 @@ put("mealroutine-mark-white.svg", svg(f"0 0 {MW} {MH}", cells(0, 0, S, G, RX, OF
 s, g = 19, 6; w = 4 * s + 3 * g; h = 2 * s + g
 tile = f'<rect width="120" height="120" rx="30" fill="{FOREST}"/>'
 put("mealroutine-icon.svg", svg("0 0 120 120", tile + cells((120 - w) / 2, (120 - h) / 2, s, g, 7, OFF, EMPTY_D)))
-# 3) 글자 (names/_names.py가 뽑은 Pretendard Bold 선)
-src = open("../names/svg/mealroutine-pre.svg", encoding="utf-8").read()
+# 3) 글자 (_wordmark-src.svg: Pretendard Bold를 선으로 바꾼 것)
+src = open("_wordmark-src.svg", encoding="utf-8").read()
 vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', src).group(1).split()]
 d = re.search(r' d="([^"]+)"', src).group(1)
 x0, y0, ww, hh = vb

@@ -18,7 +18,7 @@
 |-------------|---------|
 | `project/components/LandingPage/preview.html` | 본문 원본. 글 · 구성을 고칠 때는 이 파일을 고침 |
 | `project/components/bundle.css`, `tokens.local.css` | 모양 (색 · 글꼴 · 움직임) |
-| `images/` | 바탕을 뺀 그림 (`cutout.py`로 만듦) |
+| `images/` | 평면 그림(`flat/`, prototype/flat_art.py가 만듦)과 미리 써 보기 카드 그림 |
 | `favicon.svg` | 탭 아이콘. 위 메뉴의 임시 로고 그림 (정식 로고가 정해지면 바꿈) |
 | `build.py` | 원본으로 `index.html`(저장소 안에서 여는 판)과 `dist/`(올리는 판)를 만듦 |
 | `signup.js` | 출시 알림 신청 코드. `dist/`에만 들어감 |

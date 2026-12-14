@@ -25,7 +25,7 @@
 | API | `recipe-service` | `RECIPE_SERVICE_PORT` (로컬 8000, D-06) |
 
 - 뿌리 `.env`의 `SERVICE_NAME`은 `prep-service` 하나라, 덮어쓰지 않으면 로그에 `prep-service`로 찍힘  
-  (backend-env-result 7장 2번). `tools/run-local.py`가 늘 덮어씀
+  (docs/develop/환경구성기록.md 1-7 2번). `tools/run-local.py`가 늘 덮어씀
 
 ## 3. 읽는 환경 변수 이름 (`RecipeSettings`)
 

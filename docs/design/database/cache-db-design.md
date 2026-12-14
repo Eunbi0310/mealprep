@@ -117,7 +117,7 @@ REDIS_URL=redis://${REDIS_HOST}:6379/1   # prep-service, prep-worker → DB 1
 | R1 | recipe-service 인스턴스 2개 이상이 늘 떠 있고, 내용 되돌림이 한 달 2번 넘음 (다시 띄우기 부담) | DB 2 | 운영 기록 |
 | R2 | 활동 3,000명 신호 + 반 진행 숫자 조회 p95가 300ms 넘음 | DB 1 | 응답 시간 지표 |
 | R3 | `prep-worker`를 여러 개로 나눠 돌림 (Phase 2 큐 분리 등)에서 DB 잠금으로 부족 | DB 1 | 작업 기록 |
-| R4 | 사용자 화면 AI(C3 등) 도입 결정, 같은 입력 반복이 많아 응답 캐시로 비용이 줄 때 | DB 3 | ai-pattern-evaluation 6-2 재평가 |
+| R4 | 사용자 화면 AI(C3 등) 도입 결정, 같은 입력 반복이 많아 응답 캐시로 비용이 줄 때 | DB 3 | ai-service-design 1.4 가중치로 재평가 |
 
 - 신호가 없으면 들이지 않음. 들일 때는 이 문서 3장 할당표를 그대로 씀
 

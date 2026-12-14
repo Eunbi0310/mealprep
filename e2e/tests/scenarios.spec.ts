@@ -41,7 +41,7 @@ import {
   type Watch,
 } from './helpers'
 
-const PHOTO = path.join(ROOT, 'docs/plan/design/uiux/prototype/dist/images/g1-first.jpg')
+const PHOTO = path.join(ROOT, 'frontend/src/assets/images/g1-first.jpg')
 
 let w: Watch
 const notes: string[] = []

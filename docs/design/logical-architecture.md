@@ -3,7 +3,7 @@
 > 작성: 아키(소프트웨어 아키텍트) / 작성일: 2026-12-11 / 단계: 설계 Phase 1/Step 3 논리 아키텍처 설계  
 > 상태: 초안 (자동 진행 모드). 다음 단계: 시퀀스 설계 → API 설계 → 클래스 설계 → 데이터 설계  
 > 가이드: `{NPD_PLUGIN_DIR}/resources/guides/design/logical-architecture-design.md`, `common-principles.md`  
-> 입력: `docs/design/pattern-definition.md`(패턴 정의서), `docs/design/ai-pattern-evaluation.md`(마법사),  
+> 입력: `docs/design/pattern-definition.md`(패턴 정의서), `docs/design/ai-service-design.md` 1.4장(마법사),  
 > `docs/plan/design/userstory.md` v1.1(UFR 56·NFR 12), `docs/plan/think/핵심솔루션.md`,  
 > `docs/plan/think/es/이벤트스토밍정리.md` 3판과 `userflow.puml`, `docs/plan/design/uiux/uiux.md`(화면 24개)  
 > 다이어그램: `docs/design/logical-architecture.mmd` (Context Map 스타일, Mermaid)  
@@ -208,13 +208,13 @@
 
 ## AI 서비스 아키텍처
 
-- 첫 버전(v1.0 ~ v1.1) AI 서비스 **없음**. 유저스토리 68개 모두 규칙으로 처리 (`ai-pattern-evaluation.md` 0장·4장)  
+- 첫 버전(v1.0 ~ v1.1) AI 서비스 **없음**. 유저스토리 68개 모두 규칙으로 처리 (`ai-service-design.md` 1.4장)  
 - 그래서 핵심 컴포넌트·통신 표·다이어그램에 AI 서비스와 외부 LLM API 연결을 넣지 않음  
 - 별도 AI 서비스는 Phase 1 ~ 3 어느 단계에도 만들지 않음. AI가 들어오면 기존 서비스 안 모듈로 둠  
   (예: 통 수 예측은 `prep-service`, 메뉴 이름 잇기·재료 거르기는 `recipe-service`). 서비스 수는 바뀌지 않음  
-- AI 도입은 Phase 시작 신호가 아니라 **조건**(끝난 판 300건 등, `logical-architecture-ai.md` 5장)으로만 판단함.  
+- AI 도입은 Phase 시작 신호가 아니라 **조건**(끝난 판 300건 등, `ai-service-design.md` 1.2장)으로만 판단함.  
   끝난 판 300건은 Phase 1 안에서 먼저 찰 수 있음(가정)  
-- 위치·통신 방식·폴백 전략 상세는 마법사가 따로 정리함: [`logical-architecture-ai.md`](logical-architecture-ai.md)  
+- 위치·통신 방식·폴백 전략 상세는 마법사가 따로 정리함: [`ai-service-design.md`](ai-service-design.md) 1.5·3.4·5장  
 - 지금 해 둔 준비(정의서 마법사 의견 5 ~ 7): 통 수 안내 규칙을 한 경계 뒤에 둠, 안내 열람 기록을 일반 표로 저장,  
   내용 파일에 "넣은 사람·도구" 칸
 
@@ -386,7 +386,7 @@
 | Phase 1 (지금) | - | 서비스 2개 + `prep-worker` |
 | Phase 2 | v2.0 후원 챌린지 시작 (4 ~ 6개월차, 가정) | `challenge-service`(가칭) 분리, T15를 Pub-Sub + Outbox로, ACL·CB·RL |
 | Phase 3 | 활동 3,000명 또는 응답 지연 반복 | 회원 분리(서비스 4개), 요약 표, 읽기 복제본 검토 |
-| (단계와 따로) | AI 도입 조건 충족 (`logical-architecture-ai.md` 5장) | 서비스 수 그대로, 기존 서비스 안 AI 모듈 |
+| (단계와 따로) | AI 도입 조건 충족 (`ai-service-design.md` 1.2장) | 서비스 수 그대로, 기존 서비스 안 AI 모듈 |
 
 - 진입점이 경로로 나누므로(GR) Phase 2 분리 때 화면은 바뀌지 않음. 바뀌는 것은 경로 규칙 한 줄  
 - AI 메뉴 이름 잇기(C3)가 들어오면 `recipe-service`에 처음으로 바깥 호출(LLM)이 생김. 체크 경로 밖이며  
@@ -589,4 +589,4 @@
 | 물리적 배포 구조를 이 단계에서 결정하지 않음 | 충족 | 실행 기반·컨테이너 수·네트워크는 물리 아키텍처로 넘김 |
 | 서비스 내부 구조 생략, 서비스 간 관계에 집중 | 충족 | 다이어그램은 서비스·외부 관계만. 업무 칸은 이름만 |
 | 클라이언트에서 API Gateway로 단일 연결선 | 충족 | 로그인 이동·푸시만 별도 선 |
-| AI 서비스 관련 항목 (AI 활용 시) | 해당 없음 | 첫 버전 AI 없음. `logical-architecture-ai.md` 링크 |
+| AI 서비스 관련 항목 (AI 활용 시) | 해당 없음 | 첫 버전 AI 없음. `ai-service-design.md` 링크 |

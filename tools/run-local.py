@@ -3,7 +3,7 @@
 - 하위 명령: `start [서비스...]`·`stop [서비스...]`·`status`·`list`·`migrate`·`worker morning`
 - 서비스 목록·패키지·모듈·포트 변수 이름은 아래 `SERVICES`·`WORKER` 표 한 곳에만 둠. 포트 값은 `.env`에서 읽음 (D-06)
 - 실행 단위마다 `SERVICE_NAME`을 프로세스 환경으로 덮어씀 → 로그의 서비스 이름이 실행 단위와 같음
-  (뿌리 `.env`의 `SERVICE_NAME`은 하나뿐, backend-env-result 7장 2번)
+  (뿌리 `.env`의 `SERVICE_NAME`은 하나뿐, docs/develop/환경구성기록.md 1-7 2번)
 - 백그라운드 서비스의 PID·로그는 `.temp/run/{서비스}.pid`·`.log` (`.temp/`는 git에 안 올림)
 - `.env` 값은 화면에 찍지 않음. 화면에 나오는 값은 포트 번호(비밀 아님, D-06)뿐
 - 표준 라이브러리만 씀 → 작업공간 가상 환경 없이 `python tools/run-local.py ...`로 돎

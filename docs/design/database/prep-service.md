@@ -495,7 +495,7 @@ WHERE job_name = $1;
 | `package-structure.md` | member usecase에 `purge_expired_idempotency_records.py` 1개, 클래스 432·모듈 124 | 10장 1번 |
 
 - `bash .temp/tools/check-puml.sh docs/design/class/prep-service.puml` 다시 실행: PASS
-- 2026-12-11 HighLevel 리뷰 반영(`docs/design/review/highlevel-반영결과.md`): `StatusDecision`에 `APPLY_LATE_CONFIRMED`·  
+- 2026-12-11 HighLevel 리뷰 반영(`docs/design/review/highlevel-리뷰기록.md`): `StatusDecision`에 `APPLY_LATE_CONFIRMED`·  
   `IGNORE_OLDER`, `ContainerStatusPolicy.decide` 인자 3개(받은 시각·판 끝 시각·마지막 바뀜 누른 시각),  
   `PlanEndPolicy.confirm_deadline`, `IdempotencyRepository.insert`를 `ON CONFLICT DO NOTHING RETURNING`으로.  
   표·칸은 바꾸지 않음 (`plans.ended_at`, 통 상태 이력 `pressed_at` 색인을 그대로 씀)

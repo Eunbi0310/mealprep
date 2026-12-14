@@ -2,7 +2,7 @@
 
 > 작성: 아키(소프트웨어 아키텍트) / 작성일: 2026-12-11 / 단계: 설계 Phase 3 / Step 1 HighLevel 아키텍처 정의  
 > 상태: v1.2 사용자 팀 결정 13건 반영 (2026-12-12, `docs/design/review/사용자팀결정-20261212.md`).  
-> v1.1 리뷰 반영 (5명 70개, `docs/design/review/highlevel-반영결과.md`). 다음: 개발 단계 (D4는 배포 단계 전 결정)  
+> v1.1 리뷰 반영 (5명 70개, `docs/design/review/highlevel-리뷰기록.md`). 다음: 개발 단계 (D4는 배포 단계 전 결정)  
 > 가이드: `{NPD_PLUGIN_DIR}/resources/guides/design/architecture-highlevel.md`, 템플릿 `highlevel-architecture-template.md`  
 > 입력: `docs/design/` 설계 산출물 전부(패턴·논리·시퀀스·API·클래스·데이터·캐시·AI), `docs/plan/design/PRD.md` v1.1,  
 > `userstory.md` v1.1(UFR 56·NFR 12), `uiux/uiux.md`(화면 24개)  
@@ -1278,9 +1278,9 @@ docs/design/ai-service-design.md 5.2 ~ 5.5 기능별 흐름, 5.6 붙을 자리(�
 ### 16.3 관련 문서
 
 - 아키텍처 패턴 정의서: `docs/design/pattern-definition.md`  
-- AI 패턴 평가서: `docs/design/ai-pattern-evaluation.md`  
+- AI 패턴 평가 결론: `docs/design/ai-service-design.md` 1.4장  
 - 논리 아키텍처 설계서: `docs/design/logical-architecture.md`, 그림 `docs/design/logical-architecture.mmd`  
-- 논리 아키텍처 AI 보충: `docs/design/logical-architecture-ai.md`  
+- 논리 아키텍처 AI 보충 결론: `docs/design/ai-service-design.md` 1.5장  
 - API 경로 목록: `docs/design/sequence/api-path-list.md`  
 - 외부 시퀀스 9개: `docs/design/sequence/outer/01-처음시작하기.puml` ~ `09-다음판이어하기.puml`  
 - 내부 시퀀스 29개: `docs/design/sequence/inner/{prep-service|prep-worker|recipe-service}-{시나리오}.puml`  
@@ -1299,5 +1299,5 @@ docs/design/ai-service-design.md 5.2 ~ 5.5 기능별 흐름, 5.6 붙을 자리(�
 | 버전 | 일자 | 작성자 | 변경 내용 | 승인자 |
 |------|------|--------|-----------|-------|
 | v1.0 | 2026-12-11 | 아키 | 초기 작성. 넘어온 항목 6개 처리, ADR 17개, 사용자 팀 확인 8건. `logical-architecture.md` `prep-worker` 표에 멱등 키 정리 한 줄 더함 | (리뷰 대기) |
-| v1.1 | 2026-12-11 | 아키 | 5명 리뷰 70개 반영(`review/highlevel-반영결과.md`). 6.1.3·6.5·6.6·12.1.3·12.3.3·12.4·15.3.1 새로, ADR-018 ~ 022, 비용 어림 갱신, 사용자 팀 확인 12건. 클래스·내부 시퀀스 12개·데이터 설계·prep API 설명 함께 고침 | (승인 대기) |
+| v1.1 | 2026-12-11 | 아키 | 5명 리뷰 70개 반영(`review/highlevel-리뷰기록.md`). 6.1.3·6.5·6.6·12.1.3·12.3.3·12.4·15.3.1 새로, ADR-018 ~ 022, 비용 어림 갱신, 사용자 팀 확인 12건. 클래스·내부 시퀀스 12개·데이터 설계·prep API 설명 함께 고침 | (승인 대기) |
 | v1.2 | 2026-12-12 | 아키 | 사용자 팀 결정 13건 반영(`review/사용자팀결정-20261212.md`). 15.3 결정 칸, ADR-023 로그인 카카오 + 구글, ADR-003 D4 결정 미룸(배포 단계 전), 14.1 D4 결정 줄, 11.2.1 로그인 2곳 규칙·탈퇴 때 Cognito 사용자 이름 찾기, 15.2 3번 해결, 15.3.1 6·7번 | (승인 대기) |

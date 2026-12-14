@@ -118,7 +118,7 @@
 - **휴대폰 알림**: Firebase 키를 받은 뒤 연결. 지금 서버는 알림을 로그로만 남김
 - **운영 기반**: AWS ECS 등 정식 운영 기반은 실제 배포 단계 전에 정함 (지금은 서버 1대 compose)
 - 먹음 사진, 개발 범위 (가)·(나)안은 4주차 관문 때 실제 속도로 고르기로 함
-- 고객 범위를 넓히기 전에 만든 자료: 린캔버스 그림, 서비스기획서 PDF·스크립트, 페르소나·유저저니맵 PPT
+- 고객 범위를 넓히기 전에 만든 자료: 린캔버스 그림, 서비스기획서 PDF, 페르소나·유저저니맵 PPT
 - 개발 최종 보고서의 남은 이슈 4건·개선 4건 (아래 "알려진 문제")
 
 ## 개발·실행 (첫 버전 v1.0)
@@ -245,7 +245,7 @@ cd e2e && npx playwright test           # 브라우저 처음부터 끝까지 (�
 ```
 mealprep/
 ├── README.md
-├── AGENTS.md / CLAUDE.md        # 팀 구성, 작업 규칙, 진행 기록
+├── AGENTS.md / CLAUDE.md        # 팀 구성, 작업 규칙, 지금 상태 (날짜별 기록은 docs/진행기록.md)
 ├── docker-compose.yml           # 로컬 백킹 서비스 (PostgreSQL, 진입점 흉내, 가짜 서버)
 ├── pyproject.toml, uv.lock      # 백엔드 uv 작업공간
 ├── common/                      # 백엔드 공통 코드 (mealprep.common)

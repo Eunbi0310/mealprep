@@ -102,7 +102,7 @@
       }
     },
     "AuthoredBy": {
-      "description": "누가 넣은 글인지 (ai-pattern-evaluation 6-3). 서비스는 읽지 않음",
+      "description": "누가 넣은 글인지 (ai-service-design 1.4 준비 3). 서비스는 읽지 않음",
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "name"],
