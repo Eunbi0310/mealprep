@@ -566,4 +566,7 @@ status
   /health·/docs·/actuator 외부 404. 로컬 -p mealprep-deploytest 기동 시험 통과(파이프, 시험 볼륨만 지움)  
 - 2026-12-14: 데브-프론트 체험 계정(trial-UUID, 탈퇴 뒤 새 번호, 단추 하나) + cognito 점검 수정, vitest 238 통과(클로니 다시 실행).  
   데브-백 auth-verifier 시험 64 통과(클로니 다시 실행), 기존 pytest 493 통과(통합 제외, 데브-백 보고)  
-- 마지막 완료 Phase/Step: Phase 2 / Step 3 (2026-12-14)
+- 2026-12-14: Phase 3 (파이프). 커밋 47e8984·46255bd 푸시, VM 소스는 git bundle(토큰 미전송, 가이드 PAT 대신), 환경파일 scp.  
+  VM build·up: postgres·prep·recipe·web healthy, migrate Exited(0), worker·gateway Up, 공개는 gateway 80·443만.  
+  certbot 발급(만료 2027-03-14), 갱신 cron 매주 월 03:00. 클로니 로컬 확인: / 200, http 301, /api/prep 401, /health 404
+- 마지막 완료 Phase/Step: Phase 3 / Step 3 (2026-12-14)
