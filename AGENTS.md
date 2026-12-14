@@ -292,8 +292,8 @@ status
 
 ## 환경변수
 - AI_RUNTIME: Claude Code
-- NPD_PLUGIN_DIR: C:/Users/user/plugins/npd
-- PROJECT_DIR: C:/Users/user/workspace/mealprep
+- NPD_PLUGIN_DIR: C:/Users/LG/workspace/npd
+- PROJECT_DIR: C:/Users/LG/workspace/mealprep
 
 ## 산출물 작성 지침 추가  
 - 기획 산출물은 IT용어 사용 금지
