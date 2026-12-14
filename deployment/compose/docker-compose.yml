@@ -156,7 +156,7 @@ services:
     image: nginx:1.29-alpine
     ports:
       - "${WEB_PORT:-80}:80"
-      # - "443:443"            # HTTPS 전환(Step 5) 때 주석 해제
+      - "443:443"
     volumes:
       # 디렉토리 단위 마운트: git pull로 파일이 교체돼도 컨테이너에 반영됨
       - ./nginx:/etc/nginx/conf.d:ro
