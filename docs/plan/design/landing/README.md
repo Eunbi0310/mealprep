@@ -6,7 +6,8 @@
 | 공개 주소 | https://mealroutine.16.176.230.108.nip.io |
 | 옛 주소 (새 주소로 넘어감) | https://mealprep-trainer.netlify.app |
 | Supabase 관리 화면 (출시 알림 신청) | https://supabase.com/dashboard/project/ayxrlnbeepuwownljgbe |
-| 프로토타입 ('첫 판 둘러보기' 버튼이 가는 곳) | https://prototype.16.176.230.108.nip.io/?scenario=first |
+| 실제 앱 ('미리 써 보기'·'체험해 보기'·'첫 판 둘러보기' 버튼이 가는 곳, 2026-12-15부터) | https://mealprep.16.176.230.108.nip.io |
+| 프로토타입 ('시연 보기'만 감) | https://prototype.16.176.230.108.nip.io/flow-script.html |
 
 - 출시 알림 신청 수 보는 곳: Supabase 관리 화면 → Table Editor → `prelaunch_signups_daily` (명단은 `prelaunch_signups`)
 - 누구나 링크로 볼 수 있음
@@ -50,11 +51,11 @@ python tools/deploy-sites.py landing
 - `?scenario=first`는 프로토타입을 가입 전 처음 상태로 시작하게 함
 - 프로토타입 주소가 바뀌면 `PROTOTYPE_URL`을 고치고 위 3장 순서로 다시 올림  
   (프로토타입 배포 방법은 `../uiux/prototype/README.md`)
-- 저장소 안에서 여는 `index.html`은 버튼이 저장소 안 프로토타입 파일(`../uiux/prototype/01-첫화면.html`)로 감
+- 저장소 안에서 여는 `index.html`도 써 보는 버튼은 실제 앱으로, '시연 보기'는 저장소 안 프로토타입 파일로 감
 
 ## 5. 미리 써 보기 (체험 · 시연)
-- 누르면 같은 탭에서 프로토타입으로 넘어감. 프로토타입 맨 위 '← 소개 페이지로' 띠로 돌아옴 (뒤로 가기도 됨)
-  - 체험해 보기: 프로토타입 처음 상태(`?scenario=first`)
+- 체험은 실제 앱, 시연은 프로토타입으로 같은 탭에서 넘어감. 시연 화면은 맨 위 '← 소개 페이지로' 띠로 돌아옴 (뒤로 가기도 됨)
+  - 체험해 보기: 실제 앱 첫 화면(가입 없이 '체험판으로 진행')
   - 시연 보기: 흐름 발표 화면(`flow-script.html`)
 - 입구 3곳: 첫 화면 '체험해 보기'(흰 단추), 위 메뉴 '미리 써 보기'(구역으로 이동), `#try` 구역 카드 단추 2개
 - 단추 주소는 `build.py`의 `LINKS`(저장소 판) · `DIST_LINKS`(올리는 판)에서 `#proto-app` · `#proto-flow`를 바꿔 넣음

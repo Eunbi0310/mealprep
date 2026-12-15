@@ -109,6 +109,7 @@
 4. VM: `git pull ~/mealprep.bundle main && rm ~/mealprep.bundle`
 5. 환경파일이 바뀌었으면 로컬에서 `scp`로 다시 보냄 (`deployment/compose/.env`, `env/`, `runtime/runtime-env.js`.
    이 파일들은 git에 올리지 않음)
+   - 2026-12-15부터 로그인 서명 키·PUBLIC_URL은 VM 파일에만 있음. 로컬 옛 파일로 덮어쓰면 로그인이 모두 풀리므로, VM에서 바뀐 칸만 고침
 6. VM: `cd deployment/compose && docker compose up -d --build`
 
 ## 인증서 갱신

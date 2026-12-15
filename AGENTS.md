@@ -314,11 +314,11 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
 - 크리덴셜: 카카오·구글·Cognito·Gemini 모두 '나중에 설정' → .env.example에 빈 키만
 - 결과: pytest 741·vitest 238·e2e 62개 통과, 최종 보고 docs/develop/test/final-report.md (조건부 PASS)
 - 사용자 팀 확인 남음: 보관 문구 사람 검수, 출처 이용 조건, dev-plan 13장 7건, api-test-result U-8·U-9
-- v1.1 추가 개발(2026-12-15, 로컬까지·배포 안 함): 회원가입(아이디)·체험판·반 챌린지·돌아보기 달력, 결정은  
+- v1.1 추가 개발(2026-12-15, 같은 날 공개 서버 배포): 회원가입(아이디)·체험판·반 챌린지·돌아보기 달력, 결정은  
   docs/develop/v1.1-사용자팀결정-20261215.md, 설계는 dev-plan 15장. 인증은 서버 서명 토큰(AUTH_TOKEN_SECRET)  
 - v1.1 두 번째 피드백 6건(초대 공유·프로필·챌린지 달력·메뉴 그림·일러스트·사용법) 로컬 반영, 설계 dev-plan 15-11, 마이그레이션 0004
 - v1.1 세 번째 피드백(진행 중 판도 반에 바로 연결·사진 자동 올리기, 초대 링크 썸네일) 로컬 반영, 결정 4-3장·dev-plan D-86 ~ D-90
-- v1.1 남은 것: 배포·커밋(사용자 결정), 옛 e2e scenarios.spec.ts 인증 부분 새로 맞추기, 챌린지 판 빈칸 메우기 규칙,  
+- v1.1 남은 것: 옛 e2e scenarios.spec.ts 인증 부분 새로 맞추기, 챌린지 판 빈칸 메우기 규칙,  
   같은 와이파이에서 로그인 요청 수 제한(분당 30)
 ### deploy-compose: Done (2026-12-14)
 - 진행 모드: 자동 진행
@@ -328,7 +328,8 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
   Docker 29.10.2·compose v5.8.1, sudo 없이 docker 가능)
 - ACCESS_MODE: HTTPS, WEB_PORT: 80, SSL_DOMAIN: mealprep.16.176.230.108.nip.io, SSL_EMAIL: - (등록 안 함)
 - PUBLIC_URL: https://mealprep.16.176.230.108.nip.io
-- 로그인: 기기별 체험 계정(브라우저마다 trial-UUID). 구글 로그인은 Cognito 권한 제한으로 보류  
+- v1.1 배포(2026-12-15): auth-verifier 켬, 사진 볼륨 photo-data, 백업 VM ~/backup/20261215-v1.0
+- 로그인: 아이디 회원가입 + 체험판(서버 서명 토큰). 구글 로그인은 Cognito 권한 제한으로 보류  
   (docs/deploy-compose/구글로그인-설정안내.md, 권한 받은 뒤 다시 씀)
 - VM 소스는 git bundle로 보냄(토큰 안 보냄), 인증서 만료 2027-03-14(갱신 cron 매주 월 03:00)
 - 남은 것: 구글·카카오 로그인, 휴대폰 알림(Firebase), 탈퇴 뒷정리(아침 작업) 결과 확인

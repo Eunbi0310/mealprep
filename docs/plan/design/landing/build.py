@@ -39,21 +39,21 @@ IMAGES = {
     "images/flat/m-gamja.svg": "images/flat/m-gamja.svg",
     "images/flat/m-broccoli.svg": "images/flat/m-broccoli.svg",
 }
+# 써 보는 버튼(미리 써 보기 · 체험해 보기 · 첫 판 둘러보기)은 실제 앱으로 (2026-12-15 사용자 결정, 전에는 프로토타입). 시연 보기만 프로토타입
+APP_URL = "https://mealprep.16.176.230.108.nip.io/"
 LINKS = {
-    'href="#start" data-cta': 'href="../uiux/prototype/01-첫화면.html" data-cta',
+    'href="#start" data-cta': f'href="{APP_URL}" data-cta',
     'href="#privacy" data-privacy': 'href="../uiux/prototype/05-개인정보처리방침.html" data-privacy',
-    'href="#proto-app" data-preview': 'href="../uiux/prototype/01-첫화면.html?scenario=first" data-preview',
+    'href="#proto-app" data-preview': f'href="{APP_URL}" data-preview',
     'href="#proto-flow" data-preview': 'href="../uiux/prototype/flow-script.html" data-preview',
 }
-# 공유용: 첫 판 둘러보기 버튼은 따로 올린 프로토타입 주소로 (uiux/prototype/README.md)
 # from=landing: 프로토타입 맨 위에 '소개 페이지로' 띠를 보이게 함 (prototype/back-to-landing.js)
-PROTOTYPE_URL = "https://prototype.16.176.230.108.nip.io/?scenario=first&from=landing"
 DIST_LINKS = {
-    # 첫 판 둘러보기 → 올린 프로토타입 첫 화면 (scenario=first: 가입 전 처음 상태로 시작)
-    'href="#start" data-cta': f'href="{PROTOTYPE_URL}" data-cta',
+    # 첫 판 둘러보기 → 실제 앱 첫 화면
+    'href="#start" data-cta': f'href="{APP_URL}" data-cta',
     'href="#privacy" data-privacy': 'href="#top" data-privacy',
-    # 미리 써 보기: 체험(프로토타입 처음 상태) · 시연(흐름 발표 화면)을 페이지 위 창에 띄움
-    'href="#proto-app" data-preview': f'href="{PROTOTYPE_URL}" data-preview',
+    # 미리 써 보기: 체험(실제 앱) · 시연(프로토타입 흐름 발표 화면)
+    'href="#proto-app" data-preview': f'href="{APP_URL}" data-preview',
     'href="#proto-flow" data-preview': 'href="https://prototype.16.176.230.108.nip.io/flow-script.html?from=landing" data-preview',
 }
 
@@ -67,7 +67,6 @@ PAGES = {
                 ["service-head", "service-week", "service-class", "service-qa", "start"]),
     "brand": ("brand.html", "브랜드", "브랜드 리소스 | MealRoutine", ["brand", "start"]),
 }
-LOCAL_PROTO = "../uiux/prototype/01-첫화면.html"
 OUT_ICON = ('<svg class="sp-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" '
             'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
 DESC = "먹을 날을 고르면 몇 통 만들지 알려 드려요. 끼니마다 한 번, 먹은 통만 누르며 끝까지 이어 가는 도시락 완주 챌린지."
@@ -226,7 +225,7 @@ def build_local() -> None:
     tag = hashlib.md5((HERE / "project" / "components" / "bundle.css").read_bytes()).hexdigest()[:8]  # 옛 스타일이 남지 않게
     extra = ('  <link rel="stylesheet" href="tokens.local.css">\n'
              f'  <link rel="stylesheet" href="project/components/bundle.css?v={tag}">\n')
-    for key, page in make_pages(html, LOCAL_PROTO, "../brand/mealroutine/").items():
+    for key, page in make_pages(html, APP_URL, "../brand/mealroutine/").items():
         file, _, title, _ = PAGES[key]
         out = HERE / file
         out.write_text(head(extra, title or TITLE, SITE_URL + ("" if key == "index" else file)) + page
@@ -248,7 +247,7 @@ def build_dist() -> None:
         sources[f"images/{name}"] = (HERE / path).resolve()
         table[blob] = f"images/{name}"
     html = swap(body(), {**table, **DIST_LINKS})
-    pages = {k: swap(v, table) for k, v in make_pages(html, PROTOTYPE_URL, "brand/").items()}
+    pages = {k: swap(v, table) for k, v in make_pages(html, APP_URL, "brand/").items()}
     allhtml = "\n".join(pages.values())
     # 본문에서 실제로 쓰는 그림만 담음 (안 쓰는 옛 그림은 올리지 않음)
     for used_path in set(re.findall(r'src="(images/[^"]+)"', allhtml)):
