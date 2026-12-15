@@ -283,6 +283,18 @@
                 <button class="lp-btn lp-btn--primary lp-notify__btn" type="submit">알림 신청하기</button>
                 <p class="lp-notify__msg" role="status" aria-live="polite"></p>
               </form>
+              <!-- 신청이 저장됐을 때만 보임 (signup.js) -->
+              <div class="lp-done" data-done hidden>
+                <button class="lp-dialog__close" type="button" aria-label="닫기" onclick="this.closest('dialog').close()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                <div class="lp-done__art" aria-hidden="true"><div class="lp-box" style="--i:0"><img src="images/flat/m-jeyuk.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div><div class="lp-box" style="--i:1"><img src="images/flat/m-dubu.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div><div class="lp-box" style="--i:2"><img src="images/flat/m-teriyaki.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div></div>
+                <div class="lp-done__body">
+                  <h3 id="done-title" class="lp-done__title" tabindex="-1">출시 알림 신청이 완료됐어요</h3>
+                  <p class="lp-done__desc">정식으로 문 열면 이메일로 한 번 알려 드릴게요.</p>
+                  <p class="lp-done__intro">먹을 날만 고르면 <b>몇 통 만들지</b> 나오고,<br>먹은 통만 누르며 <b>끝까지</b> 이어 갈 수 있어요.</p>
+                  <a class="lp-btn lp-btn--primary" href="../uiux/prototype/01-첫화면.html" data-cta target="_blank" rel="noopener">미리 써 보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+                  <a class="lp-done__more" href="service.html">서비스 더 보기</a>
+                </div>
+              </div>
             </dialog>
           </div>
           <div class="lp-final__art lp-parallax" data-py="-0.05" aria-hidden="true">
