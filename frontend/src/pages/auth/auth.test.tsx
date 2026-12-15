@@ -287,9 +287,9 @@ describe('24 체험판에서 로그인 (H-5, TC-164 · TC-165)', () => {
   }
   const loginCalls = () => calls.filter((c) => c.url.endsWith('/api/auth/login'))
 
-  it('기록이 있으면 로그인을 보내기 전에 옮겨지지 않는다고 확인받고, 누르면 로그인', async () => {
+  it('기록이 있으면 계정이 맞는지 본 뒤 옮겨지지 않는다고 확인받고, 누르면 로그인', async () => {
     setSessionFromResponse(await tokenRes('TRIAL').json())
-    responder = (url) => (url.endsWith('/api/auth/login') ? tokenRes('MEMBER') : url.endsWith('/api/prep/today') ? todayOf('IN_PROGRESS', 5) : null)
+    responder = (url) => (url.endsWith('/login/check') ? new Response(null, { status: 204 }) : url.endsWith('/api/auth/login') ? tokenRes('MEMBER') : url.endsWith('/api/prep/today') ? todayOf('IN_PROGRESS', 5) : null)
     const router = renderApp(PATHS.login)
     expect(screen.getByText(/체험판에서 쓴 기록은 로그인하는 계정으로 옮겨지지 않아요/)).toBeTruthy()
     fillLogin()
@@ -309,7 +309,21 @@ describe('24 체험판에서 로그인 (H-5, TC-164 · TC-165)', () => {
     expect(loginCalls()).toHaveLength(1)
   })
 
-  it('비밀번호가 틀리면 체험판 그대로 남음', async () => {
+  it.each([
+    ['틀리면', () => err(401, 'INVALID_CREDENTIALS', '아이디 또는 비밀번호가 맞지 않아요'), '아이디 또는 비밀번호가 맞지 않아요'],
+    ['잠겼으면', () => err(429, 'LOGIN_LOCKED', '잠겼어요', { retryAfterSeconds: 540 }), '여러 번 틀려서 잠깐 잠겼어요. 9분 뒤 다시 해 주세요'],
+  ])('기록이 있어도 비밀번호가 %s 확인 창 없이 오류만, 체험판 그대로', async (_name, failure, text) => {
+    setSessionFromResponse(await tokenRes('TRIAL').json())
+    responder = (url) => (url.endsWith('/login/check') ? failure() : url.endsWith('/api/prep/today') ? todayOf('IN_PROGRESS', 5) : null)
+    renderApp(PATHS.login)
+    fillLogin()
+    expect(await screen.findByText(text)).toBeTruthy()
+    expect(document.querySelector('dialog[open]')).toBeNull()
+    expect(loginCalls()).toHaveLength(0)
+    expect(hasLoginSession()).toBe(true)
+  })
+
+  it('기록 없는 체험판도 비밀번호가 틀리면 체험판 그대로 남음', async () => {
     setSessionFromResponse(await tokenRes('TRIAL').json())
     responder = (url) => (url.endsWith('/api/auth/login') ? err(401, 'INVALID_CREDENTIALS', '아이디 또는 비밀번호가 맞지 않아요') : url.endsWith('/api/prep/today') ? todayOf('NO_PLAN', null) : null)
     const router = renderApp(PATHS.login)

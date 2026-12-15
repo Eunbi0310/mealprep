@@ -6,7 +6,7 @@ info:
     밀프렙 트레이너(가칭) 밀프렙 기록 서비스 API. 판 시작, 만든 통 기록, 끼니 체크, 판 끝 돌아보기, 다음 판 일정,
     알림 동의, 반 챌린지(v1.1)를 다룸. 경로 27개(P01 ~ P27)는 `docs/design/sequence/api-path-list.md` 4장 기준.
 
-    **v1.1 추가 (2026-12-15, `docs/develop/dev-plan.md` 15장)**: 인증 A01 ~ A06(`/api/auth/**`, 토큰 없이 부름),
+    **v1.1 추가 (2026-12-15, `docs/develop/dev-plan.md` 15장)**: 인증 A01 ~ A07(`/api/auth/**`, 토큰 없이 부름),
     계정 P28 ~ P29, 챌린지 P30 ~ P31·P33 ~ P34, 챌린지 먹음 + 사진 P32 → 경로 40개.
     - 토큰: prep-service가 발급하는 접근 토큰(JWT HS256, 30분, 설정 값) + 갱신 토큰(HttpOnly 쿠키, 90일, 설정 값).
       진입점(nginx `auth_request` → auth-verifier)이 접근 토큰을 확인하고 `X-Mealprep-User-Sub`로 넘김. `dev-` 토큰 폐지
@@ -17,7 +17,7 @@ info:
       429 로그인 실패 잠김(서비스가 돌려줌, 진입점 429와 별개)
 
     **두 번째 피드백 추가 (2026-12-15, G-2 ~ G-4, `docs/develop/dev-plan.md` 15-11)**: 프로필 P35 ~ P38, 챌린지 달력 P39,
-    메뉴 그림 `imageKey` → 경로 45개. 있던 칸은 빼거나 뜻을 바꾸지 않고 더하기만 함.
+    메뉴 그림 `imageKey` → 경로 45개 (H-5 계정 확인 A07을 더해 46개). 있던 칸은 빼거나 뜻을 바꾸지 않고 더하기만 함.
     - 그림 열쇠(`imageKey`·`menuImageKey`·`avatarKey`): 화면이 가진 평면 그림의 이름. 서버는 모양(`^[a-z][a-z0-9-]{0,29}$`)만
       검사하고 목록은 모름. 화면은 모르는 열쇠·null이면 첫 글자로 그림 (열쇠로 주소를 만들지 않음)
     - 프로필 보이는 차례: `photoId` 있으면 사진 → `avatarKey` 있으면 기본 그림 → 닉네임 첫 글자
@@ -1984,6 +1984,57 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/auth/login/check:
+    post:
+      tags: [Auth]
+      summary: 아이디·비밀번호가 맞는지만 확인 (v1.1, H-5)
+      description: |
+        A07. 체험판을 쓰던 사람이 이미 있는 계정으로 로그인할 때, "체험판 기록은 옮겨지지 않아요" 확인 창을 띄우기 전에 부름.
+        맞으면 204이고 로그인은 하지 않음 (세션·토큰·쿠키를 만들거나 바꾸지 않음 → 확인 창을 닫아도 체험판 그대로).
+        틀린 횟수·잠금·오류 문구는 A02와 같고 횟수도 함께 셈.
+      operationId: checkLogin
+      x-path-id: A07
+      x-controller: AuthRouter
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              loginId: bab_sim01
+              password: dosirak-2027
+      responses:
+        '204':
+          description: 아이디와 비밀번호가 맞음
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: 아이디 또는 비밀번호가 맞지 않음
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: INVALID_CREDENTIALS
+                message: 아이디 또는 비밀번호가 맞지 않아요
+                details: []
+                context: null
+        '429':
+          description: 로그인 실패가 많아 잠깐 잠김
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: LOGIN_LOCKED
+                message: 여러 번 틀려서 잠깐 잠겼어요. 10분 뒤 다시 해 주세요
+                details: []
+                context: { retryAfterSeconds: 540 }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/auth/trial:
     post:
       tags: [Auth]
@@ -2723,7 +2774,7 @@ components:
       description: |
         v1.1 (2026-12-15): 이름은 호환 때문에 그대로 두지만 Cognito가 아니라 prep-service가 발급한 접근 토큰(JWT HS256,
         sub·iss·aud·iat·exp·typ=access). 진입점(nginx `auth_request` → auth-verifier)이 서명·만료를 확인하고 `sub`를 넘김.
-        `/api/prep/**`은 모두 토큰 필요. `/api/auth/**`(A01 ~ A06)만 토큰 없이 부름.
+        `/api/prep/**`은 모두 토큰 필요. `/api/auth/**`(A01 ~ A07)만 토큰 없이 부름.
 
   headers:
     RefreshCookie:

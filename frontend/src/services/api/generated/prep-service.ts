@@ -528,7 +528,7 @@ export interface paths {
         put?: never;
         /**
          * 반 챌린지 참여 (v1.1)
-         * @description P25. 본문 없음 (멱등 키 머리글만). 진행 중 판(통 기록 전·진행 중)의 먹을 날이 챌린지 기간과 하루라도 겹치면 그 판을 바로 연결 (H-1, D-63을 바꿈) → countsFromNextPlan false. 겹치지 않으면 연결하지 않고 다음에 시작하는 판부터 셈(true).
+         * @description P25. 본문 없음 (멱등 키 머리글만). 진행 중 판(통 기록 전·진행 중)의 먹을 날이 챌린지 기간과 하루라도 겹치면 그 판을 바로 연결 (H-1, D-63을 바꿈) → countsFromNextPlan false. 진행 중 판이 있어도 겹치지 않으면 연결하지 않고 다음에 시작하는 판부터 셈(true), 진행 중 판이 없으면 false.
          *     판 묶기는 참여 뒤 처음 P06 판 시작이 같은 트랜잭션에서 함 (첫 먹을 날이 챌린지 기간 안일 때만).
          *     안내를 연 채 기간이 지나면 409 `CHALLENGE_ENDED`.
          *     v1.1 (2026-12-15): 회원 계정만 (체험판 403 `MEMBER_ACCOUNT_REQUIRED`). 한 사람은 끝나지 않은 참여 챌린지를 1개만 가짐
@@ -633,6 +633,28 @@ export interface paths {
          *     세션을 지움. 진입점이 요청 수 제한을 둠.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 아이디·비밀번호가 맞는지만 확인 (v1.1, H-5)
+         * @description A07. 체험판을 쓰던 사람이 이미 있는 계정으로 로그인할 때, "체험판 기록은 옮겨지지 않아요" 확인 창을 띄우기 전에 부름.
+         *     맞으면 204이고 로그인은 하지 않음 (세션·토큰·쿠키를 만들거나 바꾸지 않음 → 확인 창을 닫아도 체험판 그대로).
+         *     틀린 횟수·잠금·오류 문구는 A02와 같고 횟수도 함께 셈.
+         */
+        post: operations["checkLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -790,7 +812,7 @@ export interface paths {
          *     `CHALLENGE_ALREADY_JOINED`. 시작일은 오늘(KST) ~ 오늘 + 30일(설정 값), 일수 1 ~ 14(설정 값, 기본 7).
          *     끝날 = 시작일 + 일수 − 1. 이름을 비우면 "우리 반 {일수}일 완주 챌린지".
          *     진행 중 판의 먹을 날이 기간과 하루라도 겹치면 같은 트랜잭션에서 그 판을 연결 (H-1) → countsFromNextPlan false,
-         *     겹치지 않으면 연결하지 않고 true. 예전에 그만둔 챌린지에 묶였던 판이면 그 묶음을 풀고 새 참가로 옮김.
+         *     진행 중 판이 있어도 겹치지 않으면 연결하지 않고 true (진행 중 판이 없으면 false). 예전에 그만둔 챌린지에 묶였던 판이면 그 묶음을 풀고 새 참가로 옮김.
          *     초대 번호: 헷갈리는 글자(0·O·1·I·L) 뺀 대문자·숫자 31자에서 6자(설정 값)를 `secrets`로 뽑음, 겹치면 5번까지 다시 뽑음.
          */
         post: operations["createChallenge"];
@@ -2101,7 +2123,7 @@ export interface components {
              */
             challengeId: number;
             /**
-             * @description 기간과 겹치는 진행 중 판이 없어 다음에 시작하는 판부터 세면 true (겹치는 판을 바로 연결했으면 false, H-1)
+             * @description 진행 중 판이 있는데 기간과 겹치지 않아 다음에 시작하는 판부터 세면 true (겹치는 판을 바로 연결했거나 진행 중 판이 없으면 false, H-1)
              * @example true
              */
             countsFromNextPlan: boolean;
@@ -4479,6 +4501,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthTokenResponse"];
                 };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description 아이디 또는 비밀번호가 맞지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVALID_CREDENTIALS",
+                     *       "message": "아이디 또는 비밀번호가 맞지 않아요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 실패가 많아 잠깐 잠김 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "LOGIN_LOCKED",
+                     *       "message": "여러 번 틀려서 잠깐 잠겼어요. 10분 뒤 다시 해 주세요",
+                     *       "details": [],
+                     *       "context": {
+                     *         "retryAfterSeconds": 540
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    checkLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "loginId": "bab_sim01",
+                 *       "password": "dosirak-2027"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description 아이디와 비밀번호가 맞음 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             /** @description 아이디 또는 비밀번호가 맞지 않음 */

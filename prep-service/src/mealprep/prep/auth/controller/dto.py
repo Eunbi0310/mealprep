@@ -26,7 +26,7 @@ class SignupRequest(_Request):
 
 
 class LoginRequest(_Request):
-    """A02 요청."""
+    """A02·A07 요청."""
 
     login_id: str = Field(min_length=1, max_length=20)
     password: str = Field(min_length=1, max_length=64)

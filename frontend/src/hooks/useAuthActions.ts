@@ -48,6 +48,9 @@ export function useAuthActions() {
     [queryClient],
   )
 
+  /** A07 맞는지만 확인 (체험판은 그대로). 틀리면 A02와 같은 오류를 던짐 */
+  const checkLogin = useCallback((loginId: string, password: string) => authService.checkLogin({ loginId: loginId.trim(), password }), [])
+
   /** A03 체험판으로 진행 */
   const startTrial = useCallback(async () => {
     const res = await authService.startTrial(policyVersion())
@@ -79,5 +82,5 @@ export function useAuthActions() {
     queryClient.clear()
   }, [queryClient])
 
-  return { signup, login, startTrial, convertTrial, logout }
+  return { signup, login, checkLogin, startTrial, convertTrial, logout }
 }

@@ -15,6 +15,7 @@ pytestmark = pytest.mark.integration
 
 SIGNUP = "/api/auth/signup"
 LOGIN = "/api/auth/login"
+LOGIN_CHECK = "/api/auth/login/check"
 TRIAL = "/api/auth/trial"
 REFRESH = "/api/auth/token/refresh"
 LOGOUT = "/api/auth/logout"
@@ -188,6 +189,36 @@ def test_잠금은_그_아이디만_다른_사람은_로그인됨(client, other_
     other = other_client.post(LOGIN, json={"loginId": "bab_sim02", "password": PASSWORD})
 
     assert other.status_code == 200
+
+
+def test_계정_확인은_맞으면_204이고_체험판_세션과_쿠키가_그대로임(client, other_client, seed):
+    other_client.post(SIGNUP, json=signup_body())
+    client.post(TRIAL, json={"privacyPolicyVersion": POLICY})
+    sessions = seed.rows("select count(*) from prep.auth_sessions")
+
+    response = client.post(LOGIN_CHECK, json={"loginId": "BAB_SIM01", "password": PASSWORD})
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert "set-cookie" not in response.headers
+    assert seed.rows("select count(*) from prep.auth_sessions") == sessions
+    assert client.post("/api/auth/token/refresh").json()["account"]["accountType"] == "TRIAL"
+
+
+def test_계정_확인도_틀리면_로그인과_같은_401이고_횟수를_함께_세어_잠김(client):
+    client.post(SIGNUP, json=signup_body())
+    wrong = {"loginId": "bab_sim01", "password": "wrong-pass1"}
+
+    by_login = client.post(LOGIN, json=wrong)
+    by_check = client.post(LOGIN_CHECK, json=wrong)
+    for _ in range(3):
+        client.post(LOGIN_CHECK, json=wrong)
+
+    assert by_check.status_code == 401 and by_check.json() == by_login.json()
+    assert client.post(LOGIN_CHECK, json={"loginId": "nobody01", "password": PASSWORD}).json() == by_login.json()
+    right = {"loginId": "bab_sim01", "password": PASSWORD}
+    assert client.post(LOGIN_CHECK, json=right).json()["code"] == "LOGIN_LOCKED"
+    assert client.post(LOGIN, json=right).status_code == 429
 
 
 def test_체험판_번호는_로그인할_수_없음(client):

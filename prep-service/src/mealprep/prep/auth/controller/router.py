@@ -1,4 +1,4 @@
-"""AuthRouter: A01 ~ A06 (`/api/auth/*`, 쿠키·본문만 읽고 사용자 머리글은 읽지 않음) +
+"""AuthRouter: A01 ~ A07 (`/api/auth/*`, 쿠키·본문만 읽고 사용자 머리글은 읽지 않음) +
 AccountRouter: P28 체험판 → 회원, P29 내 계정 (`/api/prep/members/me/*`, 진입점이 확인한 sub 머리글).
 
 P28·P29를 이 칸에 둔 까닭: 인증 조립(`AuthWiring`)을 쓰고 `prep/main.py`를 한 줄만 고치기 위함 (dev-plan 15-5).
@@ -40,7 +40,7 @@ NO_STORE = {"Cache-Control": "no-store"}
 
 
 def build_auth_router(wiring: AuthWiring) -> APIRouter:
-    """인증 경로(A01 ~ A06)와 계정 경로(P28·P29)를 만듦.
+    """인증 경로(A01 ~ A07)와 계정 경로(P28·P29)를 만듦.
 
     Args:
         wiring: 인증 의존 조립
@@ -75,6 +75,12 @@ def build_auth_router(wiring: AuthWiring) -> APIRouter:
     @auth.post("/login", operation_id="login", response_model=AuthTokenResponse)
     def login(body: LoginRequest, use_case: Annotated[LoginUseCase, Depends(wiring.login)]) -> JSONResponse:
         return token_response(use_case.execute(LoginCommand(body.login_id, body.password)), 200)
+
+    @auth.post("/login/check", operation_id="checkLogin", status_code=NO_CONTENT)
+    def check_login(body: LoginRequest, use_case: Annotated[LoginUseCase, Depends(wiring.login)]) -> Response:
+        # 쿠키를 건드리지 않음: 체험판에서 "닫기"를 눌러도 체험판이 그대로 남게 (H-5)
+        use_case.check(LoginCommand(body.login_id, body.password))
+        return Response(status_code=NO_CONTENT)
 
     @auth.post("/trial", operation_id="startTrial", status_code=201, response_model=AuthTokenResponse)
     def start_trial(

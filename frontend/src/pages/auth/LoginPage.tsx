@@ -6,7 +6,7 @@
  * - 로그인이 풀렸는데 못 보낸 체크가 남아 있으면 위쪽 한 줄 (같은 계정으로 들어오면 이어서 보냄)
  * - 이메일을 받지 않아 비밀번호 찾기는 없음
  * - 체험판에서도 들어올 수 있음 (H-5, 이미 계정이 있는 사람). 체험판 기록은 그 계정으로 옮겨지지 않음 →
- *   화면에 먼저 알리고, 기록이 있으면 로그인을 보내기 전에 한 번 더 확인받음
+ *   화면에 먼저 알리고, 기록이 있으면 아이디·비밀번호가 맞는지 먼저 본 뒤(A07) 맞을 때만 한 번 더 확인받음
  * - 반 챌린지에서 왔으면 로그인 뒤 그 화면으로 되돌아감
  */
 import { useId, useState, type FormEvent } from 'react'
@@ -43,7 +43,7 @@ export default function LoginPage() {
   const next = nextPathOf(useLocation().state)
   const { loggedIn } = useLoginState()
   const trial = isTrialAccountInfo(getSessionAccount())
-  const { login } = useAuthActions()
+  const { login, checkLogin } = useAuthActions()
   const pending = usePendingOutboxCount(!loggedIn)
   const ids = { loginId: useId(), password: useId() }
   const confirmTitleId = useId()
@@ -71,16 +71,27 @@ export default function LoginPage() {
       send()
       return
     }
-    // 체험판: 남긴 기록이 있으면 먼저 확인받음
+    // 체험판: 남긴 기록이 있으면 계정이 맞는지 본 뒤 확인받음. 틀리면 확인 창 없이 오류만
     setBusy(true)
     void currentAccountKind().then((kind) => {
       if (kind === 'new') {
         send()
         return
       }
-      setBusy(false)
-      setConfirmOpen(true)
+      checkLogin(loginId, password)
+        .then(() => {
+          setBusy(false)
+          setConfirmOpen(true)
+        })
+        .catch(showFailure)
     })
+  }
+
+  const showFailure = (error: unknown) => {
+    setBusy(false)
+    const err = error instanceof ApiError ? error : null
+    if (err?.code === 'LOGIN_LOCKED') setFormError(lockedText(err.message, err.context?.retryAfterSeconds))
+    else setFormError(err && err.status !== 0 ? err.message : CLIENT_ERROR_MESSAGES.NETWORK_ERROR)
   }
 
   const send = () => {
@@ -96,12 +107,7 @@ export default function LoginPage() {
         const kind = await currentAccountKind()
         navigate(kind === 'new' ? PATHS.planDays : PATHS.today, { replace: true, state: { navDir: 'fade' } })
       })
-      .catch((error: unknown) => {
-        setBusy(false)
-        const err = error instanceof ApiError ? error : null
-        if (err?.code === 'LOGIN_LOCKED') setFormError(lockedText(err.message, err.context?.retryAfterSeconds))
-        else setFormError(err && err.status !== 0 ? err.message : CLIENT_ERROR_MESSAGES.NETWORK_ERROR)
-      })
+      .catch(showFailure)
   }
 
   return (

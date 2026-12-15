@@ -276,7 +276,7 @@ test('TC-117b [26] 화면: 체험판으로 참여를 누르면 "회원가입하�
 
 /* 체험판에서 이미 있는 계정으로 로그인 (H-5) */
 
-test('TC-164 [21·24] 화면: 기록 있는 체험판 → 내 정보에서 로그인 → 확인 창 → 내 계정 기록이 보이고 체험판 기록은 안 섞임', async ({ page }) => {
+test('TC-164 [21·24] 화면: 기록 있는 체험판 → 내 정보에서 로그인 → 틀리면 확인 창 없음 → 맞으면 확인 창, 닫아도 체험판 그대로 → 내 계정 기록이 보이고 체험판 기록은 안 섞임', async ({ page }) => {
   const me = await apiSignup('m164')
   await apiPlanWithContainers(me, { days: 3, count: 5 })
   const trialRes = page.waitForResponse((r) => r.url().endsWith('/api/auth/trial') && r.request().method() === 'POST')
@@ -293,8 +293,19 @@ test('TC-164 [21·24] 화면: 기록 있는 체험판 → 내 정보에서 로�
   await page.getByRole('link', { name: '이미 계정이 있어요 · 로그인' }).click()
   await expect(page.getByText(/옮겨지지 않아요/).first()).toBeVisible()
   await page.getByLabel('아이디', { exact: true }).fill(me.loginId!)
+  await page.getByLabel('비밀번호', { exact: true }).fill('wrong-pass1')
+  await page.getByRole('button', { name: /^로그인$/ }).click()
+  await expect(page.getByText('아이디 또는 비밀번호가 맞지 않아요')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.screenshot({ path: H5('3-wrong') })
   await page.getByLabel('비밀번호', { exact: true }).fill(me.password!)
-  await page.screenshot({ path: H5('3-login') })
+  await page.getByRole('button', { name: /^로그인$/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '닫기' }).click()
+  await page.goto('/today')
+  await expect(page.getByText(/\/ 3통/).first(), '닫으면 체험판 그대로').toBeVisible({ timeout: 15_000 })
+  await page.goto('/login')
+  await page.getByLabel('아이디', { exact: true }).fill(me.loginId!)
+  await page.getByLabel('비밀번호', { exact: true }).fill(me.password!)
   await page.getByRole('button', { name: /^로그인$/ }).click()
   await expect(page.getByRole('button', { name: '그래도 로그인' })).toBeVisible()
   await page.waitForTimeout(400)

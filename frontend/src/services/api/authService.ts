@@ -1,5 +1,5 @@
 /**
- * 로그인 API A01 ~ A06 (prep-service yaml /api/auth/*)
+ * 로그인 API A01 ~ A07 (prep-service yaml /api/auth/*)
  * - 갱신 토큰은 서버가 HttpOnly 쿠키로 둠. 화면은 쿠키를 읽지 못하고 요청에 실어 보내기만 함 (credentials)
  * - 로그인 머리글(Authorization)을 쓰지 않음: client.ts의 apiRequest를 거치지 않아 401 자동 갱신과 엉키지 않음
  * - 실패는 모두 ApiError (errors.ts)
@@ -51,6 +51,8 @@ export const authService = {
   signup: (body: SignupRequest) => authRequest<AuthTokenResponse>('/api/auth/signup', body),
   /** A02 로그인 */
   login: (body: LoginRequest) => authRequest<AuthTokenResponse>('/api/auth/login', body),
+  /** A07 아이디·비밀번호가 맞는지만 확인 (204, 세션·쿠키는 그대로, H-5) */
+  checkLogin: (body: LoginRequest) => authRequest<null>('/api/auth/login/check', body),
   /** A03 체험판으로 진행 */
   startTrial: (privacyPolicyVersion: string) =>
     authRequest<AuthTokenResponse>('/api/auth/trial', { privacyPolicyVersion }),
