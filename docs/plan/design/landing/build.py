@@ -10,6 +10,7 @@ preview.html(디자인 시스템과 같은 본문)을 섹션 단위로 잘라 �
 디자인 시스템 미리보기와 같은 본문을 쓰고, 그림·버튼 주소만 바꿈.
 쓰는 법: python docs/plan/design/landing/build.py
 """
+import hashlib
 import json
 import re
 import shutil
@@ -63,7 +64,7 @@ BRAND_DIR = HERE.parent / "brand" / "mealroutine"
 PAGES = {
     "index": ("index.html", "홈", None, ["open", "intro", "pain", "try", "marquee", "start"]),
     "service": ("service.html", "서비스", "서비스 | MealRoutine",
-                ["service-head", "how", "num", "result", "keep", "together", "promise", "start"]),
+                ["service-head", "service-week", "service-class", "service-qa", "start"]),
     "brand": ("brand.html", "브랜드", "브랜드 리소스 | MealRoutine", ["brand", "start"]),
 }
 LOCAL_PROTO = "../uiux/prototype/01-첫화면.html"
@@ -181,21 +182,17 @@ def make_pages(html: str, proto: str, brand: str) -> dict:
     pre, named, post = split_main(html)
     named["service-head"] = (PAGES_DIR / "service-head.html").read_text(encoding="utf-8")
     named["brand"] = (PAGES_DIR / "brand.html").read_text(encoding="utf-8").replace("{{BRAND}}", brand)
-    # 서비스에서는 '이렇게 써요' 큰 제목 대신 작은 연결 (첫 섹션 문구와 겹침)
-    bridge = (PAGES_DIR / "service-bridge.html").read_text(encoding="utf-8").split("-->\n", 1)[1].rstrip("\n")
-    how = re.sub(r'\n        <div class="lp-head">\n          <h2 id="how-title".*?</h2>\n        </div>',
-                 "\n" + bridge, named["how"], count=1, flags=re.S)
-    how = how.replace('aria-labelledby="how-title"', 'aria-label="이렇게 써요"')
-    if "how-title" in how:
-        raise SystemExit("서비스 쪽 '이렇게 써요' 제목을 빼지 못함")
-    named["service-how"] = how
+    # 서비스 쪽 본문 (2026-12-15): 한 주 이야기 · 반 챌린지 · 궁금할 만한 것.
+    # preview.html의 이렇게 써요 · 숫자 · 판 결과 · 보관 · 함께 · 약속 섹션은 디자인 시스템에만 남고 랜딩에는 안 씀
+    for k in ("service-week", "service-class", "service-qa"):
+        named[k] = (PAGES_DIR / f"{k}.html").read_text(encoding="utf-8").rstrip("\n").replace("{{PROTO}}", proto)
     scripts = {k: (PAGES_DIR / f"{k}.js").read_text(encoding="utf-8") for k in ("service", "brand")}
     pages = {}
     for key, (file, _, _, picks) in PAGES.items():
         missing = [k for k in picks if k not in named]
         if missing:
             raise SystemExit(f"{file}: 섹션 없음 {missing}")
-        main = "\n".join(named["service-how" if (key == "service" and k == "how") else k] for k in picks)
+        main = "\n".join(named[k] for k in picks)
         p = re.sub(r'<nav class="lp-nav__links" aria-label="페이지 안 이동">.*?</nav>',
                    f'<nav class="lp-nav__links" aria-label="주 메뉴">{nav_links(key, proto)}</nav>', pre, count=1, flags=re.S)
         p = p.replace('href="#top" aria-label="MealRoutine 처음으로"', 'href="index.html" aria-label="MealRoutine 홈"')
@@ -226,8 +223,9 @@ def build_local() -> None:
     html = swap(body(), {**IMAGES, **LINKS})
     if "/_blob/" in html:
         raise SystemExit("바꾸지 못한 그림 주소가 남아 있음")
+    tag = hashlib.md5((HERE / "project" / "components" / "bundle.css").read_bytes()).hexdigest()[:8]  # 옛 스타일이 남지 않게
     extra = ('  <link rel="stylesheet" href="tokens.local.css">\n'
-             '  <link rel="stylesheet" href="project/components/bundle.css">\n')
+             f'  <link rel="stylesheet" href="project/components/bundle.css?v={tag}">\n')
     for key, page in make_pages(html, LOCAL_PROTO, "../brand/mealroutine/").items():
         file, _, title, _ = PAGES[key]
         out = HERE / file

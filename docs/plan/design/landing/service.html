@@ -26,7 +26,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="tokens.local.css">
-  <link rel="stylesheet" href="project/components/bundle.css">
+  <link rel="stylesheet" href="project/components/bundle.css?v=8a740b5d">
 </head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -86,233 +86,66 @@
       </div>
     </section>
 
-    <!-- 4. 이렇게 써요 (고정 휴대폰) -->
-    <section id="how" class="lp-section" aria-label="이렇게 써요">
+    <!-- 서비스: 한 주 이야기. 화면이 멈춘 채 스크롤하면 장면(data-p 0 ~ 4)이 바뀜. 장면마다 도시락 모습은 service.js의 표 -->
+    <section class="wk" aria-label="한 주 동안 쓰는 모습" data-wk data-p="0">
+      <div class="wk__stage">
       <div class="lp-wrap">
-        <div class="sv-bridge rv">
-          <p class="sv-bridge__k">이렇게 써요</p>
-          <p class="sv-bridge__t">세 걸음이면 한 판이 돌아가요</p>
-        </div>
-        <div class="lp-how">
-          <ol class="lp-how__steps">
-            <li class="lp-how__step is-on" data-step="0" tabindex="0">
-              <p class="lp-how__no"><b>1</b><span class="lp-chip">가입 없이 바로</span></p>
-              <h3 class="lp-how__title">먹을 날만 고르면<br>몇 통 만들지 알려 드려요</h3>
-              <p class="lp-body2">달력에서 도시락을 먹을 날을 누르면 통 수가 바로 나와요. 레시피도 함께 고를 수 있어요.</p>
-            </li>
-            <li class="lp-how__step" data-step="1" tabindex="0">
-              <p class="lp-how__no"><b>2</b><span class="lp-chip">하루 10초</span></p>
-              <h3 class="lp-how__title">끼니마다<br>'먹음' 한 번이면 끝</h3>
-              <p class="lp-body2">열면 오늘의 통이 이미 골라져 있어요. 잘못 눌렀다면 바로 되돌릴 수 있어요.</p>
-            </li>
-            <li class="lp-how__step" data-step="2" tabindex="0">
-              <p class="lp-how__no"><b>3</b><span class="lp-chip">판 끝에 한 번</span></p>
-              <h3 class="lp-how__title">돌아보면<br>다음 판 통 수가 정해져요</h3>
-              <p class="lp-body2">못 먹은 까닭을 고르면 다음 판에 몇 통이 맞을지 함께 정해 드려요. 판을 거듭할수록 나만의 기준이 돼요.</p>
-            </li>
-          </ol>
-          <div class="lp-how__dev">
-            <div class="lp-phone" role="img" aria-label="단계별 앱 화면 예시">
-              <div class="lp-phone__screen">
-                <div class="lp-scr is-on" data-scr="0">
-                  <p class="lp-caption">새 판 · 1단계</p>
-                  <h4>언제 먹을까요?</h4>
-                  <p class="lp-caption">12월 둘째 주</p>
-                  <div class="lp-days" data-k="days">
-                    <span class="lp-day">일</span><span class="lp-day" data-pick>월</span><span class="lp-day" data-pick>화</span><span class="lp-day" data-pick>수</span><span class="lp-day" data-pick>목</span><span class="lp-day" data-pick>금</span><span class="lp-day">토</span>
-                  </div>
-                  <div class="lp-answer"><b data-k="dayCount">0</b><span>통 만들면 돼요</span></div>
-                  <span class="lp-chip lp-chip--ink"><svg aria-hidden="true"><use href="#i-check"/></svg>레시피도 고를 수 있어요</span>
-                </div>
-                <div class="lp-scr" data-scr="1">
-                  <p class="lp-caption">오늘 · 12월 12일 (금)</p>
-                  <div class="lp-tally">
-                    <p class="lp-tally__row"><span class="lp-tally__num" data-k="n2">2</span><span class="lp-tally__unit">/ 5통 먹음</span></p>
-                    <div class="lp-cells" data-k="c2">
-                      <span class="lp-cell is-eat"><svg><use href="#i-check"/></svg></span>
-                      <span class="lp-cell is-eat"><svg><use href="#i-check"/></svg></span>
-                      <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
-                      <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
-                      <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
-                    </div>
-                  </div>
-                  <div class="lp-today">
-                    <p class="lp-caption">오늘의 통 · 3번째 통</p>
-                    <p class="lp-today__name">계란말이 도시락</p>
-                    <div class="lp-eatrow">
-                      <span class="lp-eat lp-eat--yes" data-k="y2"><svg><use href="#i-check"/></svg>먹음</span>
-                      <span class="lp-eat lp-eat--no"><svg><use href="#i-x"/></svg>못 먹음</span>
-                    </div>
-                  </div>
-                  <span class="lp-chip"><svg aria-hidden="true"><use href="#i-undo"/></svg>잘못 눌렀다면 되돌리기</span>
-                </div>
-                <div class="lp-scr" data-scr="2">
-                  <p class="lp-caption">판 돌아보기 · 5통 중 4통 먹음</p>
-                  <h4>못 먹은 1통, 까닭은요?</h4>
-                  <div class="lp-reasons" data-k="reasons">
-                    <span class="lp-reason"><i></i>양이 많았어요</span>
-                    <span class="lp-reason"><i></i>약속이 생겼어요</span>
-                    <span class="lp-reason"><i></i>질렸어요</span>
-                  </div>
-                  <div class="lp-rule" data-k="rule" style="opacity:0">
-                    <p class="lp-rule__label">나만의 기준이 정해졌어요</p>
-                    <p class="lp-rule__value">다음 판 4통</p>
-                    <p class="lp-rule__why">양이 많아 남은 통 1개 → 4통</p>
-                  </div>
-                </div>
-                <div class="lp-bar" aria-hidden="true"><i data-k="bar"></i></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="wk__txt">
+      <div class="wk__t" data-t="0"><p class="wk__day">일요일 저녁</p><h2>이번 주는 다섯 번 먹을래요</h2><p class="wk__sub">먹을 날을 고르면 몇 통 만들지 나와요.</p></div>
+      <div class="wk__t" data-t="1"><p class="wk__day">다 만들고 나서</p><h2>어떻게 둘지도 알려 줘요</h2><p class="wk__sub">레시피에서 고른 메뉴는 공식 자료로 확인한 보관 방법을 출처와 함께 보여 드려요.</p></div>
+      <div class="wk__t" data-t="2"><p class="wk__day">화요일 점심</p><h2>먹었으면 한 번 눌러요</h2><p class="wk__sub">오늘 먹을 통은 이미 골라져 있어요.</p></div>
+      <div class="wk__t" data-t="3"><p class="wk__day">금요일 밤</p><h2>한 통은 못 먹었어요. 괜찮아요</h2><p class="wk__sub">왜 남았는지만 골라 두면 돼요.</p></div>
+      <div class="wk__t" data-t="4"><p class="wk__day">다시 일요일</p><h2>그래서 이번엔 네 통만 만들어요</h2><p class="wk__sub">한 주가 지날수록 나한테 맞는 양을 알게 돼요.</p></div></div>
+      <ol class="wk__row" aria-hidden="true">
+      <li><div class="lp-box"><img src="images/flat/m-jeyuk.svg" alt=""><b class="lid"></b><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div><span>월</span></li>
+      <li><div class="lp-box"><img src="images/flat/m-dubu.svg" alt=""><b class="lid"></b><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div><span>화</span></li>
+      <li><div class="lp-box"><img src="images/flat/m-teriyaki.svg" alt=""><b class="lid"></b><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div><span>수</span></li>
+      <li><div class="lp-box"><img src="images/flat/m-broccoli.svg" alt=""><b class="lid"></b><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div><span>목</span></li>
+      <li><div class="lp-box"><img src="images/flat/m-gamja.svg" alt=""><b class="lid"></b><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div><span>금</span></li>
+      </ol>
+      <div class="wk__app" aria-hidden="true"><span data-t="0"><b>5통</b> 만들면 돼요</span><span data-t="1"><i class="ok"><svg aria-hidden="true"><use href="#i-check"/></svg>보관 방법 확인됨</i></span><span data-t="2"><i class="yes"><svg aria-hidden="true"><use href="#i-check"/></svg>먹음</i></span><span data-t="3"><i class="why">양이 많아 남음</i></span><span data-t="4"><b>4통</b> 만들면 돼요</span></div></div></div>
     </section>
-
-    <!-- 5. 숫자 띠 -->
-    <section class="lp-section lp-dark" aria-labelledby="num-title">
-      <div class="lp-wrap">
-        <div class="lp-head lp-head--center">
-          <h2 id="num-title" class="lp-title rv-lines"><span class="lp-line"><span>기록은 짧게,</span></span><span class="lp-line"><span><em>도시락은 끝까지</em></span></span></h2>
-        </div>
-        <div class="lp-stats">
-          <div class="lp-stat rv" style="--d:0s"><p class="lp-stat__num"><span class="lp-count" data-to="10">0</span><small>초</small></p><p class="lp-stat__label">하루에 드는 시간<span>오늘 화면을 열고 한 번 누르기까지 (목표)</span></p></div>
-          <div class="lp-stat rv" style="--d:.12s"><p class="lp-stat__num"><span class="lp-count" data-to="1">0</span><small>번</small></p><p class="lp-stat__label">먹었으면 누르기 한 번<span>통 번호를 고르지 않아도 오늘의 통이 골라져 있어요</span></p></div>
-          <div class="lp-stat rv" style="--d:.24s"><p class="lp-stat__num"><span class="lp-count" data-to="0" data-from="9">9</span><small>개</small></p><p class="lp-stat__label">저절로 뜨는 창<span>가입과 알림은 필요해질 때만 물어요</span></p></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 6. 판 결과 -->
-    <section id="result" class="lp-section" aria-labelledby="first-title">
-      <div class="lp-wrap lp-split">
+    <!-- 서비스: 반 챌린지. 불이 하나씩 켜지는 움직임은 preview.html의 'feed' 코드가 맡음. 사람 줄은 앱 27 반 화면의 참여자 목록(먹은 통 · 완료율)과 같게 -->
+    <section id="together" class="cl" aria-labelledby="together-title">
+      <div class="lp-wrap cl__in">
         <div>
-          <div class="lp-head">
-            <h2 id="first-title" class="lp-title rv-lines"><span class="lp-line"><span>남긴 통보다</span></span><span class="lp-line"><span><em>먹은 통을 먼저, 크게</em></span></span></h2>
-            <p class="lp-lead rv">한 판이 끝나면 끝까지 먹은 통 수를 가장 크게 보여 드려요. 그리고 다음 판이 조금 더 나한테 맞도록 통 수를 함께 맞춰요.</p>
-          </div>
-          <ul class="lp-points">
-            <li class="rv" style="--d:.05s"><span><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>먹은 끼니 먼저</b><p>"5통 중 4통 먹음"처럼 해낸 것부터 말해요</p></div></li>
-            <li class="rv" style="--d:.15s"><span><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>다음 판 통 수</b><p>못 먹은 까닭을 보고 내게 맞는 양을 찾아요</p></div></li>
-            <li class="rv" style="--d:.25s"><span><svg aria-hidden="true"><use href="#i-check"/></svg></span><div><b>쉬어도 그대로</b><p>쉬었다 와도 지난 판 기록은 그대로 남아 있어요</p></div></li>
-          </ul>
+          <h2 id="together-title">혼자 하던 도시락,<br>함께 완주해요</h2>
+          <p class="cl__sub">같은 반 친구들과 한 판을 함께 도는 반 챌린지를 준비하고 있어요. 서로의 체크가 다음 끼니를 붙잡아 줘요.</p>
+          <p class="lp-caption cl__cap">화면은 예시예요. 이름 대신 글자로 표시했어요.</p>
         </div>
-        <div class="lp-result rv rv--right" data-inview id="resultCard">
-          <img class="lp-obj lp-obj--g4" src="images/flat/hero-stack.svg" alt="" width="636" height="527">
-          <div class="lp-result__card" role="img" aria-label="판 결과 예시: 5통 중 4통 먹음, 80%, 다음 판 4통">
-            <p class="lp-caption">이번 판 결과 · 12월 9일 ~ 12월 13일</p>
-            <div class="lp-result__top">
-              <div class="lp-ring">
-                <svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="50"/><circle class="fg" cx="60" cy="60" r="50" data-k="ring"/></svg>
-                <div class="lp-ring__txt"><b class="lp-count" data-to="4">0</b><span>/ 5통 먹음</span></div>
-              </div>
-              <div style="flex:1;min-width:0">
-                <div class="lp-cells" data-k="rcells">
-                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
-                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
-                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
-                  <span class="lp-cell"><svg><use href="#i-check"/></svg></span>
-                  <span class="lp-cell" data-miss><svg><use href="#i-minus"/></svg></span>
-                </div>
-                <p class="lp-caption" style="margin-top:8px">먹음 4 · 못 먹음 1 · 80%</p>
-              </div>
-            </div>
-            <p class="lp-result__cheer">4통을 끝까지 먹었어요. 다음 판도 함께해요.</p>
-            <div class="lp-rule">
-              <p class="lp-rule__label">나만의 기준이 정해졌어요</p>
-              <p class="lp-rule__value">다음 판 4통</p>
-              <p class="lp-rule__why">양이 많아 남은 통 1개 → 4통</p>
-            </div>
+        <div class="cl__card" data-inview id="feed" aria-hidden="true">
+          <p class="cl__top">우리 반 오늘 체크 <span><b data-k="classN">8</b> / 12명</span></p>
+          <div class="lp-dots" data-k="dots"><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i class="is-on"></i><i></i><i class="is-on"></i><i class="is-on"></i><i></i><i class="is-on"></i><i></i><i class="is-on"></i><i></i></div>
+          <div class="cl__list">
+            <div class="lp-feed__item is-on"><i class="l">가</i><span>5통 중 5통 먹음</span><b>100%</b></div>
+            <div class="lp-feed__item is-on"><i class="d">나</i><span>5통 중 4통 먹음</span><b>80%</b></div>
+            <div class="lp-feed__item is-on"><i>다</i><span>4통 중 3통 먹음</span><b>75%</b></div>
           </div>
         </div>
       </div>
     </section>
-
-    <!-- 7. 보관 안내 -->
-    <section id="keep" class="lp-section lp-section--card" aria-labelledby="keep-title">
+    <!-- 서비스: 궁금할 만한 것. 같은 name이라 하나를 열면 나머지는 닫힘 (옛 브라우저는 service.js가 닫음). ../uiux/prototype/01-첫화면.html = 미리 써 보기 주소 -->
+    <section class="qa" aria-labelledby="qa-title">
       <div class="lp-wrap">
-        <div class="lp-head">
-          <h2 id="keep-title" class="lp-title rv-lines"><span class="lp-line"><span>확인된 것만,</span></span><span class="lp-line"><span><em>출처와 함께</em></span></span></h2>
-          <p class="lp-lead rv">메뉴 이름을 적으면 공식 자료로 확인된 보관 방법을 출처와 함께 보여 드려요. 확인되지 않은 메뉴는 그렇다고 솔직하게 말해요.</p>
+        <h2 id="qa-title">궁금할 만한 것</h2>
+        <div class="qa__side">
+          <svg class="qa__art" viewBox="0 0 132 96" aria-hidden="true">
+            <g class="qa__b1"><path d="M30 4h44a26 26 0 0 1 0 52H40L22 70V55A26 26 0 0 1 30 4Z" fill="#B4E33F"/><path d="M44 24a8 8 0 1 1 11 7.4c-2.2.9-3 2-3 4.100" fill="none" stroke="#1F4D3A" stroke-width="5" stroke-linecap="round"/><circle cx="52" cy="44" r="3.200" fill="#1F4D3A"/></g>
+            <g class="qa__b2"><path d="M84 46h24a19 19 0 0 1 5 37.300V94l-13-10H84a19 19 0 0 1 0-38Z" fill="#fff"/><path d="m87 65 6 6 12-12" fill="none" stroke="#1F4D3A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+          </svg>
+          <h3>써 보면 더 빨라요</h3>
+          <p>가입 없이 첫 판을 짜 볼 수 있어요.</p>
+          <a class="qa__go" href="../uiux/prototype/01-첫화면.html" data-cta target="_blank" rel="noopener" target="_blank" rel="noopener" aria-label="미리 써 보기 (새 탭에서 열림)">미리 써 보기</a>
         </div>
-        <div class="lp-keep">
-          <article class="lp-keepcard rv rv--left">
-            <span class="lp-chip lp-chip--ink" style="align-self:flex-start"><svg class="lp-check-draw" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>보관 방법 확인됨</span>
-            <p class="lp-keepcard__menu">레시피에서 고른 메뉴</p>
-            <ul class="lp-keepcard__list">
-              <li><svg aria-hidden="true"><use href="#i-snow"/></svg>냉장·냉동 중 어디에 둘지</li>
-              <li><svg aria-hidden="true"><use href="#i-fire"/></svg>다시 데우는 방법</li>
-              <li><svg aria-hidden="true"><use href="#i-doc"/></svg>자료 이름 · 발행일 · 확인한 날짜</li>
-            </ul>
-            <p class="lp-src">판 도중에도 '보관 안내 다시 보기'에서 언제든 다시 볼 수 있어요</p>
-          </article>
-          <article class="lp-keepcard rv rv--right">
-            <span class="lp-chip lp-chip--gray" style="align-self:flex-start"><svg aria-hidden="true"><use href="#i-circle"/></svg>보관 방법 확인 안 됨</span>
-            <p class="lp-keepcard__menu">직접 이름을 적은 메뉴</p>
-            <ul class="lp-keepcard__list">
-              <li><svg aria-hidden="true"><use href="#i-circle"/></svg>짐작으로 날짜를 말하지 않아요</li>
-              <li><svg aria-hidden="true"><use href="#i-circle"/></svg>확인 안 됐다는 사실을 그대로 보여요</li>
-              <li><svg aria-hidden="true"><use href="#i-check"/></svg>체크는 막지 않아요</li>
-            </ul>
-            <p class="lp-src">먹을지 말지는 늘 내가 정해요. 우리는 판정하지 않아요</p>
-          </article>
+        <div class="qa__list">
+          <details name="svc-qa" open><summary>무료인가요?</summary><p>네, 모든 기능을 무료로 쓸 수 있어요.</p></details>
+          <details name="svc-qa"><summary>가입해야 하나요?</summary><p>둘러보는 데는 필요 없어요. 판을 저장할 때만 가입해요.</p></details>
+          <details name="svc-qa"><summary>약속이 있는 날은 어떡해요?</summary><p>먹을 날을 고를 때 그날만 눌러서 빼면 돼요. 통 수도 그만큼 줄어요.</p></details>
+          <details name="svc-qa"><summary>잘못 눌렀으면요?</summary><p>바로 되돌릴 수 있어요. 지난 날은 달력에서 고치면 돼요.</p></details>
+          <details name="svc-qa"><summary>내가 이름을 적은 메뉴도 보관 방법이 나오나요?</summary><p>확인하지 못한 메뉴는 짐작하지 않고 확인 안 됐다고 보여 드려요. 먹음 체크는 똑같이 할 수 있어요.</p></details>
         </div>
       </div>
     </section>
-
-    <!-- 9. 함께하기 -->
-    <section id="together" class="lp-section lp-section--card" aria-labelledby="together-title">
-      <div class="lp-wrap lp-together">
-        <div class="lp-together__visual rv rv--left" data-inview id="feed">
-          <div class="lp-together__img"><img src="images/flat/together.svg" alt="서로 다른 도시락 여섯 개" width="1536" height="1024" loading="lazy" decoding="async"></div>
-          <div class="lp-feed" aria-hidden="true">
-            <div class="lp-feed__item"><i class="l">가</i>3번째 통 먹음<b>방금</b></div>
-            <div class="lp-feed__item"><i class="d">나</i>이번 판 완주<b>1분 전</b></div>
-            <div class="lp-feed__item"><i>다</i>새 판 시작 · 4통<b>3분 전</b></div>
-          </div>
-        </div>
-        <div>
-          <div class="lp-head">
-            <h2 id="together-title" class="lp-title rv-lines"><span class="lp-line"><span>혼자 하던 도시락,</span></span><span class="lp-line"><span><em>함께 완주해요</em></span></span></h2>
-            <p class="lp-lead rv">같은 반 친구들과 한 판을 함께 도는 반 챌린지를 준비하고 있어요. 서로의 체크가 다음 끼니를 붙잡아 줘요.</p>
-          </div>
-          <div class="lp-classbar rv" aria-hidden="true">
-            <p>우리 반 오늘 체크 <span><b data-k="classN">0</b> / 12명</span></p>
-            <div class="lp-dots" data-k="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          </div>
-          <p class="lp-caption rv" style="margin-top:var(--space-m)">화면은 예시예요. 이름 대신 글자로 표시했어요.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 8. 약속 -->
-    <section class="lp-section" aria-labelledby="promise-title">
-      <div class="lp-wrap">
-        <div class="lp-head">
-          <h2 id="promise-title" class="lp-title rv-lines"><span class="lp-line"><span>가볍게 쓰고,</span></span><span class="lp-line"><span><em>끝까지 든든하게</em></span></span></h2>
-        </div>
-        <ul class="lp-promises">
-          <li class="lp-promise rv" style="--d:0s">
-            <span class="lp-promise__icon" aria-hidden="true"><svg><use href="#i-hand"/></svg></span>
-            <h3 class="lp-h3">탓하지 않아요</h3>
-            <ul><li>못 먹은 통에 빨간색을 쓰지 않아요</li><li>상해서 버린 통도 기록의 하나일 뿐이에요</li></ul>
-            <div class="lp-promise__demo" aria-hidden="true"><span class="lp-chip">먹음 4</span><span class="lp-chip lp-chip--gray">못 먹음 1</span></div>
-          </li>
-          <li class="lp-promise rv" style="--d:.1s">
-            <span class="lp-promise__icon" aria-hidden="true"><svg><use href="#i-quiet"/></svg></span>
-            <h3 class="lp-h3">끼어들지 않아요</h3>
-            <ul><li>저절로 뜨는 창이 없어요</li><li>가입과 알림은 필요해질 때만 물어요</li></ul>
-            <div class="lp-promise__demo" aria-hidden="true"><span class="lp-chip">가입은 판을 저장할 때만</span></div>
-          </li>
-          <li class="lp-promise rv" style="--d:.2s">
-            <span class="lp-promise__icon" aria-hidden="true"><svg><use href="#i-undo"/></svg></span>
-            <h3 class="lp-h3">언제든 고칠 수 있어요</h3>
-            <ul><li>잘못 눌렀다면 바로 되돌리기</li><li>판 도중에도 달력에서 고칠 수 있어요</li></ul>
-            <div class="lp-promise__demo" aria-hidden="true"><span class="lp-chip lp-chip--ink">4번째 통 먹음 · <b style="color:var(--lime)">되돌리기</b></span></div>
-          </li>
-        </ul>
-      </div>
-    </section>
-
     <!-- 10. 마지막 권유 -->
     <section id="start" class="lp-final" aria-labelledby="final-title">
       <div class="lp-wrap">
@@ -628,6 +461,18 @@
   function f() { busy = false; var t = Math.max(0, Math.min(1, scrollY / (innerHeight * 0.6)));
     a.style.setProperty('--sy', (-t * 60).toFixed(1) + 'px'); a.style.setProperty('--sr', (t * 3).toFixed(2) + 'deg'); }
   addEventListener('scroll', function () { if (!busy) { busy = true; requestAnimationFrame(f); } }, { passive: true }); f(); })();
+
+/* 한 주 이야기: 멈춘 화면에서 스크롤한 만큼 장면을 바꾸고, 도시락 다섯 통의 모습(shut 뚜껑 닫힘 · ate 먹음 · left 남음 · gone 없음)을 맞춤 */
+(function () { var w = document.querySelector('[data-wk]'); if (!w) return;
+  var li = w.querySelectorAll('.wk__row li'), last = -1;
+  var looks = [['', '', '', '', ''], ['shut', 'shut', 'shut', 'shut', 'shut'], ['ate', 'ate', '', '', ''], ['ate', 'ate', 'ate', 'ate', 'left'], ['', '', '', '', 'gone']];
+  function f() { var run = w.offsetHeight - innerHeight, t = Math.max(0, Math.min(.999, -w.getBoundingClientRect().top / run)), p = Math.floor(t * looks.length);
+    if (p === last) return; last = p; w.dataset.p = p; li.forEach(function (e, i) { e.className = looks[p][i]; }); }
+  addEventListener('scroll', f, { passive: true }); addEventListener('resize', f); f(); })();
+
+/* 궁금할 만한 것: 하나를 열면 열려 있던 것은 닫음 (details의 name을 모르는 옛 브라우저용) */
+document.querySelectorAll('.qa details').forEach(function (d, i, all) {
+  d.addEventListener('toggle', function () { if (d.open) all.forEach(function (o) { if (o !== d) o.open = false; }); }); });
 </script>
 </body>
 </html>
