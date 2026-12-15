@@ -321,7 +321,7 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
 - v1.1 체험판에서 기존 계정 로그인(H-5, 체험판 기록은 옮기지 않음) 공개 서버 배포, 커밋 6b65ce5(계정 확인 A07)
 - 행동 기록(2026-12-15, 공개 서버 배포 a4655eb): 앱에도 GTM을 넣기로 바꿈. 목록 docs/develop/분석-이벤트목록.md, 켜는 법 분석-설정안내.md.  
   남은 것(사용자가 화면에서): GA4 설정 2개 끄기 → GTM 가져오기·게시, Amplitude·Clarity 계정 값
-- v1.1 로그인 제한 늘리기·매일 백업·밀린 체크(P12)·판 결과 고치기(P21) 로컬 반영, 커밋·배포 전. dev-plan D-91·D-92
+- v1.1 로그인 제한 늘리기·매일 백업·밀린 체크(P12)·판 결과 고치기(P21) 공개 서버 배포, 커밋 8ca0ee2. dev-plan D-91·D-92
 - v1.1 남은 것: 옛 e2e scenarios.spec.ts 인증 부분 새로 맞추기, 챌린지 판 빈칸 메우기 규칙,  
   백업 14일 뒤 지우기·바깥 저장소 정하기
 ### deploy-compose: Done (2026-12-14)
