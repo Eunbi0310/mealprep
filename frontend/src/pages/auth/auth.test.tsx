@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeedbackProvider } from '@/components/common/FeedbackProvider'
+import { nextPathOf } from '@/domain/auth/afterAuth'
 import MePage from '@/pages/me/MePage'
 import PrivacyPage from '@/pages/privacy/PrivacyPage'
 import StartPage from '@/pages/start/StartPage'
@@ -273,6 +274,63 @@ describe('24 로그인 (A02)', () => {
     const router = renderApp(PATHS.login)
     submit()
     await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.planDays))
+  })
+})
+
+describe('24 체험판에서 로그인 (H-5, TC-164 · TC-165)', () => {
+  const todayOf = (status: string, planId: number | null) =>
+    json(200, { status, planId, plan: null, lastPlanId: null, nextPlanDate: null, returnContainers: [], appNotices: [] })
+  const fillLogin = () => {
+    type('아이디', 'bab_sim01')
+    type('비밀번호', 'dosirak2027')
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }))
+  }
+  const loginCalls = () => calls.filter((c) => c.url.endsWith('/api/auth/login'))
+
+  it('기록이 있으면 로그인을 보내기 전에 옮겨지지 않는다고 확인받고, 누르면 로그인', async () => {
+    setSessionFromResponse(await tokenRes('TRIAL').json())
+    responder = (url) => (url.endsWith('/api/auth/login') ? tokenRes('MEMBER') : url.endsWith('/api/prep/today') ? todayOf('IN_PROGRESS', 5) : null)
+    const router = renderApp(PATHS.login)
+    expect(screen.getByText(/체험판에서 쓴 기록은 로그인하는 계정으로 옮겨지지 않아요/)).toBeTruthy()
+    fillLogin()
+    const go = await screen.findByRole('button', { name: '그래도 로그인' })
+    expect(loginCalls()).toHaveLength(0)
+    fireEvent.click(go)
+    await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.today))
+    expect(loginCalls()).toHaveLength(1)
+  })
+
+  it('기록이 없는 체험판이면 확인 없이 바로 로그인', async () => {
+    setSessionFromResponse(await tokenRes('TRIAL').json())
+    responder = (url) => (url.endsWith('/api/auth/login') ? tokenRes('MEMBER') : url.endsWith('/api/prep/today') ? todayOf('NO_PLAN', null) : null)
+    const router = renderApp(PATHS.login)
+    fillLogin()
+    await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.planDays))
+    expect(loginCalls()).toHaveLength(1)
+  })
+
+  it('비밀번호가 틀리면 체험판 그대로 남음', async () => {
+    setSessionFromResponse(await tokenRes('TRIAL').json())
+    responder = (url) => (url.endsWith('/api/auth/login') ? err(401, 'INVALID_CREDENTIALS', '아이디 또는 비밀번호가 맞지 않아요') : url.endsWith('/api/prep/today') ? todayOf('NO_PLAN', null) : null)
+    const router = renderApp(PATHS.login)
+    fillLogin()
+    expect(await screen.findByText('아이디 또는 비밀번호가 맞지 않아요')).toBeTruthy()
+    expect(router.state.location.pathname).toBe(PATHS.login)
+    expect(hasLoginSession()).toBe(true)
+  })
+
+  it('회원으로 바꾸기 화면에서 로그인으로 갈 수 있음', async () => {
+    setSessionFromResponse(await tokenRes('TRIAL').json())
+    const router = renderApp(PATHS.signup)
+    fireEvent.click(screen.getByRole('link', { name: '이미 계정이 있어요 · 로그인' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.login))
+  })
+
+  it('돌아갈 곳은 챌린지 주소만 받음', () => {
+    expect(nextPathOf({ next: '/challenge/join?code=K7M2QX' })).toBe('/challenge/join?code=K7M2QX')
+    expect(nextPathOf({ next: 'https://evil.test' })).toBeNull()
+    expect(nextPathOf({ next: '//evil.test' })).toBeNull()
+    expect(nextPathOf(null)).toBeNull()
   })
 })
 

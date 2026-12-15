@@ -3,14 +3,16 @@
  * - 아이디 · 비밀번호 · 비밀번호 다시 · 닉네임 · 처리방침 동의 (이메일 · 14세 확인란 없음, 결정 A-1 · K-1)
  * - 로그인 전: A01 → 바로 로그인 → 02 먹을 날 고르기
  * - 체험판 세션이면: P28 (같은 계정, 지금 기록이 그대로 이어짐) → 10 오늘 (토큰은 다시 받지 않음)
+ * - 이미 계정이 있으면 24 로그인으로 (체험판에서도, H-5). 반 챌린지에서 왔으면 끝난 뒤 그 화면으로 되돌아감
  * - 이미 회원이면 10으로. 서버 오류는 알맞은 칸 밑에 쉬운 말로 (같은 아이디 · 입력 규칙 · 잠깐 뒤 다시)
  */
 import { useId, useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { AppHeader } from '@/components/common/AppHeader'
 import { BottomCta } from '@/components/common/BottomCta'
 import { useFeedback } from '@/components/common/feedbackContext'
 import { Icon } from '@/components/common/Icon'
+import { nextPathOf } from '@/domain/auth/afterAuth'
 import { checkLoginId, validateSignup, type SignupErrors, type SignupField } from '@/domain/auth/validation'
 import { useAuthActions } from '@/hooks/useAuthActions'
 import { useLoginState } from '@/hooks/usePlanCreation'
@@ -30,6 +32,7 @@ const SERVER_FIELDS: Record<string, SignupField> = {
 export default function SignupPage() {
   const navigate = useNavigate()
   const { announce } = useFeedback()
+  const next = nextPathOf(useLocation().state)
   const { loggedIn } = useLoginState()
   const { signup, convertTrial } = useAuthActions()
   const trial = isTrialAccountInfo(getSessionAccount())
@@ -67,8 +70,8 @@ export default function SignupPage() {
     setBusy(true)
     const fields = { loginId, password, nickname }
     const run = trial
-      ? convertTrial(fields).then(() => navigate(PATHS.today, { replace: true, state: { navDir: 'fade' } }))
-      : signup(fields).then(() => navigate(PATHS.planDays, { replace: true, state: { navDir: 'forward' } }))
+      ? convertTrial(fields).then(() => navigate(next ?? PATHS.today, { replace: true, state: { navDir: 'fade' } }))
+      : signup(fields).then(() => navigate(next ?? PATHS.planDays, { replace: true, state: { navDir: 'forward' } }))
     run.catch((error: unknown) => {
       setBusy(false)
       const err = error instanceof ApiError ? error : null
@@ -112,6 +115,9 @@ export default function SignupPage() {
           </div>
         )}
         <Scene name="signup" />
+        <Link className="btn btn-secondary" to={PATHS.login} state={{ navDir: 'forward', next }}>
+          이미 계정이 있어요 · 로그인
+        </Link>
         <form id="signup-form" className="auth-form stack-l" onSubmit={onSubmit} noValidate>
           <div>
             <label className="field-label" htmlFor={ids.loginId}>

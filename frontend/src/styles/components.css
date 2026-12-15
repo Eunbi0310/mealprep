@@ -141,6 +141,7 @@ app-tabbar { display: block; }
   min-height: 44px; min-width: 48px; padding: 0 var(--spacing-s);
   font-weight: var(--fw-regular); color: var(--c-dark); border-radius: var(--radius-input);
 }
+.btn-text.is-wide { width: 100%; }
 .btn-text.is-sub { color: var(--c-gray-text); }
 .btn-text.is-danger { color: var(--c-error); }
 /* 수 맞추기 버튼: 56 × 56 원 */

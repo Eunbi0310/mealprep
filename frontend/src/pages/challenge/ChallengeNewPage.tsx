@@ -151,7 +151,7 @@ export default function ChallengeNewPage() {
             {LINK_RUNNING_PLAN_NOTE}
           </p>
         )}
-        {isMemberRequired(error) && <MemberRequiredNotice />}
+        {isMemberRequired(error) && <MemberRequiredNotice next={PATHS.challengeNew} />}
         {joinedId !== null && (
           <div className="card-guide" role="alert">
             <div className="card-guide__body stack-s">

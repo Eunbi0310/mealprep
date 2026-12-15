@@ -79,6 +79,9 @@ export function ProfileSheet({ open, onClose, account, trial }: ProfileSheetProp
           <Link className="btn btn-primary" to={PATHS.signup} state={{ navDir: 'forward' }}>
             회원으로 바꾸기
           </Link>
+          <Link className="btn btn-text is-wide" to={PATHS.login} state={{ navDir: 'forward' }}>
+            이미 계정이 있어요 · 로그인
+          </Link>
         </div>
       ) : (
         <>

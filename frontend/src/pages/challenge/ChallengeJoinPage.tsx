@@ -14,6 +14,7 @@ import { FROM_NEXT_PLAN_TEXT, JOIN_VISIBILITY_NOTE, LINKED_NOW_TEXT, LINK_RUNNIN
 import { alreadyJoinedChallengeId, challengeBoardPath, isInviteCodeShape, isMemberRequired, normalizeInviteCode, periodText } from '@/domain/challenge/challenge'
 import { useInviteLookup, useJoinChallenge } from '@/hooks/useChallenge'
 import { useTodayQuery } from '@/hooks/useToday'
+import { useSessionSub } from '@/hooks/useSession'
 import { PATHS } from '@/router/screens'
 import './challenge.css'
 
@@ -25,6 +26,8 @@ export default function ChallengeJoinPage() {
   const [text, setText] = useState(() => normalizeInviteCode(params.get('code') ?? ''))
   // 링크로 온 번호는 바로 찾음
   const [submitted, setSubmitted] = useState(() => normalizeInviteCode(params.get('code') ?? ''))
+  const loggedOut = useSessionSub() === null
+  const joinPath = `${PATHS.challengeJoin}?code=${encodeURIComponent(submitted)}`
   const lookup = useInviteLookup(submitted)
   const join = useJoinChallenge()
   const runningPlan = useTodayQuery().data?.status === 'IN_PROGRESS'
@@ -136,7 +139,8 @@ export default function ChallengeJoinPage() {
           </section>
         )}
 
-        {isMemberRequired(joinError) && <MemberRequiredNotice />}
+        {loggedOut && isInviteCodeShape(submitted) && <MemberRequiredNotice loggedOut next={joinPath} />}
+        {isMemberRequired(joinError) && <MemberRequiredNotice next={joinPath} />}
         {joinedId !== null && (
           <div className="card-guide" role="alert">
             <div className="card-guide__body stack-s">

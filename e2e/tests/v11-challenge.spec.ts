@@ -47,6 +47,7 @@ import {
   sendEatenPhoto,
   shiftPlanToPast,
   shot,
+  subFromToken,
   uiLogin,
   uiLoginAs,
   eat,
@@ -55,6 +56,9 @@ import {
   type Account,
   type Watch,
 } from './helpers'
+
+/** H-5 확인 그림 자리 */
+const H5 = (name: string) => path.join(ROOT, '.temp', 'h5', `${name}.png`)
 
 let w: Watch
 const notes: string[] = []
@@ -268,6 +272,76 @@ test('TC-117b [26] 화면: 체험판으로 참여를 누르면 "회원가입하�
   await expect(page.getByText(/회원가입하면 지금 기록이 그대로 이어져요/)).toBeVisible()
   await page.getByRole('link', { name: /회원가입/ }).or(page.getByRole('button', { name: /회원가입/ })).first().click()
   await expect(page).toHaveURL(/\/signup/)
+})
+
+/* 체험판에서 이미 있는 계정으로 로그인 (H-5) */
+
+test('TC-164 [21·24] 화면: 기록 있는 체험판 → 내 정보에서 로그인 → 확인 창 → 내 계정 기록이 보이고 체험판 기록은 안 섞임', async ({ page }) => {
+  const me = await apiSignup('m164')
+  await apiPlanWithContainers(me, { days: 3, count: 5 })
+  const trialRes = page.waitForResponse((r) => r.url().endsWith('/api/auth/trial') && r.request().method() === 'POST')
+  await uiStartTrial(page)
+  const trialToken = (await (await trialRes).json()).accessToken as string
+  await apiPlanWithContainers({ token: trialToken, sub: subFromToken(trialToken) } as Account, { days: 3, count: 3 })
+  await page.goto('/today')
+  await expect(page.getByText(/\/ 3통/).first()).toBeVisible({ timeout: 15_000 })
+  await page.goto('/me')
+  await page.screenshot({ path: H5('1-me') })
+  await page.getByRole('link', { name: '회원으로 바꾸기' }).first().click()
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: H5('2-signup') })
+  await page.getByRole('link', { name: '이미 계정이 있어요 · 로그인' }).click()
+  await expect(page.getByText(/옮겨지지 않아요/).first()).toBeVisible()
+  await page.getByLabel('아이디', { exact: true }).fill(me.loginId!)
+  await page.getByLabel('비밀번호', { exact: true }).fill(me.password!)
+  await page.screenshot({ path: H5('3-login') })
+  await page.getByRole('button', { name: /^로그인$/ }).click()
+  await expect(page.getByRole('button', { name: '그래도 로그인' })).toBeVisible()
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: H5('4-confirm') })
+  await page.getByRole('button', { name: '그래도 로그인' }).click()
+  await expect(page).toHaveURL(/\/today/, { timeout: 15_000 })
+  await expect(page.getByText(/\/ 5통/).first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByText(/\/ 3통/)).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText(/\/ 5통/).first()).toBeVisible({ timeout: 15_000 })
+  await page.goto('/me')
+  await expect(page.getByText(me.loginId!.toLowerCase())).toBeVisible()
+})
+
+test('TC-165 [26·24] 화면: 초대 링크 → 체험판으로 참여 → 로그인 → 초대 화면으로 되돌아와 참여', async ({ page }) => {
+  const host = await apiSignup('h165')
+  const ch = await apiNewChallenge(host)
+  const me = await apiSignup('g165')
+  await uiStartTrial(page)
+  await page.goto(`/challenge/join?code=${ch.inviteCode}`)
+  await findIfNeeded(page)
+  await page.getByRole('button', { name: '참여하기' }).click()
+  await expect(page.getByText(/회원가입하면 지금 기록이 그대로 이어져요/)).toBeVisible()
+  await page.screenshot({ path: H5('5-invite'), fullPage: true })
+  await page.getByRole('link', { name: '이미 계정이 있어요 · 로그인' }).click()
+  await page.getByLabel('아이디', { exact: true }).fill(me.loginId!)
+  await page.getByLabel('비밀번호', { exact: true }).fill(me.password!)
+  await page.getByRole('button', { name: /^로그인$/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/challenge/join\\?code=${ch.inviteCode}`), { timeout: 15_000 })
+  await findIfNeeded(page)
+  await page.getByRole('button', { name: '참여하기' }).click()
+  await expect(page).toHaveURL(new RegExp(`/challenge/${ch.challengeId}$`), { timeout: 15_000 })
+})
+
+test('TC-166 [26] 화면: 로그인 전에 초대 링크 → 로그인 안내 → 로그인하면 초대 화면으로 되돌아와 반이 보임', async ({ page }) => {
+  const host = await apiSignup('h166')
+  const ch = await apiNewChallenge(host)
+  const me = await apiSignup('g166')
+  await page.goto(`/challenge/join?code=${ch.inviteCode}`)
+  await expect(page.getByText('회원가입하거나 로그인하면 참여할 수 있어요')).toBeVisible()
+  await page.screenshot({ path: H5('6-anon'), fullPage: true })
+  await page.getByRole('link', { name: '이미 계정이 있어요 · 로그인' }).click()
+  await page.getByLabel('아이디', { exact: true }).fill(me.loginId!)
+  await page.getByLabel('비밀번호', { exact: true }).fill(me.password!)
+  await page.getByRole('button', { name: /^로그인$/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/challenge/join\\?code=${ch.inviteCode}`), { timeout: 15_000 })
+  await expect(page.getByRole('button', { name: '참여하기' })).toBeVisible({ timeout: 15_000 })
 })
 
 /* ================================================================== 초대 번호·참여 */

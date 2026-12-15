@@ -1,6 +1,7 @@
 /**
  * 가입·로그인·체험판·로그아웃 동작 (01 · 23 · 24 · 21)
  * - 성공하면 토큰 세션을 바꾸고, 판 짜기 쪽 조회를 새로 받게 함
+ * - 체험판에서 다른 계정으로 로그인하면(H-5) 체험판 조회 값도 모두 비움
  * - 로그아웃은 조회 캐시를 모두 비움 (다른 계정으로 들어와도 앞 사람 값이 보이지 않게)
  * - 체험판 → 회원(P28): 같은 sub라 토큰은 그대로 두고 계정 정보만 바꿈. 같은 입력으로 다시 누르면 같은 멱등 키
  */
@@ -9,7 +10,7 @@ import { useCallback, useRef } from 'react'
 import { getRuntimeConfig } from '@/config/runtime'
 import { authService, type SignupRequest } from '@/services/api/authService'
 import { prepService } from '@/services/api/prepService'
-import { setSessionFromResponse, updateSessionAccount } from '@/services/auth/tokenSession'
+import { hasSession, setSessionFromResponse, updateSessionAccount } from '@/services/auth/tokenSession'
 import { signOut } from '@/services/auth/login'
 import { newIdempotencyKey } from '@/services/outbox/outboxStore'
 import { invalidatePlanState } from './planStateSync'
@@ -39,6 +40,7 @@ export function useAuthActions() {
   const login = useCallback(
     async (loginId: string, password: string) => {
       const res = await authService.login({ loginId: loginId.trim(), password })
+      if (hasSession()) queryClient.clear()
       setSessionFromResponse(res)
       invalidatePlanState(queryClient)
       return res.account
