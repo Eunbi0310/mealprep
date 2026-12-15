@@ -56,7 +56,7 @@ DIST_LINKS = {
     'href="#proto-flow" data-preview': 'href="https://prototype.16.176.230.108.nip.io/flow-script.html?from=landing" data-preview',
 }
 
-TITLE = "MealRoutine - 만든 도시락, 마지막 통까지"
+TITLE = "MealRoutine - 이번 주는 끝까지 다 먹어요"
 PAGES_DIR = HERE / "pages"
 BRAND_DIR = HERE.parent / "brand" / "mealroutine"
 # 쪽마다: (파일, 위 줄 이름, 제목, 고를 섹션). 섹션 이름은 id 또는 aria-labelledby 앞부분
@@ -83,7 +83,7 @@ OG = f"""  <meta property="og:type" content="website">
   <meta property="og:image" content="{SITE_URL}og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="MealRoutine 로고와 '만든 도시락, 마지막 통까지' 문구, 도시락 네 통 그림">
+  <meta property="og:image:alt" content="MealRoutine 로고와 '이번 주는 끝까지 다 먹어요' 문구, 도시락 네 통 그림">
   <meta name="twitter:card" content="summary_large_image">
 """
 FONT_CDN = "https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
