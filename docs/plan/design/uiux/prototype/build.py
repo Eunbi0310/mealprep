@@ -38,9 +38,6 @@ FOLDERS = ["fonts", "images", "screenshots"]
 INDEX = f"""<!doctype html>
 <html lang="ko">
 <head>
-  <!-- 방문 구분 쿠키를 우리 주소 안에만 둠. GTM에서 정하면 첫 기록에 안 먹혀서 GTM보다 먼저 정함 -->
-  <script>window.dataLayer=window.dataLayer||[];(function(){{if(location.hostname.endsWith('.16.176.230.108.nip.io'))
-  dataLayer.push(arguments)}})('set',{{cookie_domain:'16.176.230.108.nip.io'}});</script>
   <!-- Google Tag Manager -->
   <script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':
   new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],
