@@ -230,8 +230,7 @@
 
 /* 7. 흘러가는 메뉴 띠 */
 .lp-marquee { padding: var(--space-xxl) 0; border-block: 1px solid var(--line); overflow: hidden; background: var(--white); }
-.lp-marquee__row { display: flex; width: max-content; gap: var(--space-m); animation: lp-marq 40s linear infinite; }
-.lp-marquee__row + .lp-marquee__row { margin-top: var(--space-m); animation-direction: reverse; animation-duration: 46s; }
+.lp-marquee__row { display: flex; width: max-content; gap: var(--space-m); animation: lp-marq 120s linear infinite; }
 .lp-marquee:hover .lp-marquee__row { animation-play-state: paused; }
 @keyframes lp-marq { to { transform: translateX(-50%); } }
 .lp-pill { display: inline-flex; align-items: center; gap: 10px; height: 52px; padding: 0 22px 0 8px; border-radius: var(--radius-pill); background: var(--surface-card); font-size: 17px; font-weight: 700; white-space: nowrap; }
@@ -253,20 +252,10 @@
 .lp-pain__q { font-size: 19px; font-weight: 700; line-height: 1.45; }
 .lp-pain__a { margin-top: auto; display: flex; gap: 6px; align-items: flex-start; font-size: 14px; color: var(--ink); padding-top: var(--space-m); border-top: 1px solid var(--line); }
 .lp-pain__a svg { flex: none; width: 18px; height: 18px; margin-top: 1px; }
-/* 문제 그림 4개 (선 그림 + 작은 움직임) */
+/* 문제 그림 4개 (선 그림, 멈춰 둠: 제목에 먼저 눈이 가게) */
 .lp-art { width: 120px; height: 90px; overflow: visible; }
 .lp-art .ink { fill: var(--ink); } .lp-art .lime { fill: var(--lime); } .lp-art .gray { fill: var(--gray); } .lp-art .card { fill: var(--surface-card); }
 .lp-art .st { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.lp-art--same .b { animation: lp-same 2.4s ease-in-out infinite; }
-.lp-art--same .b:nth-of-type(2) { animation-delay: .2s; } .lp-art--same .b:nth-of-type(3) { animation-delay: .4s; }
-@keyframes lp-same { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-8px); } }
-.lp-art--think .q { animation: lp-wobble 2.6s ease-in-out infinite; transform-origin: 90px 28px; }
-@keyframes lp-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(10deg); } }
-.lp-art--fridge .door { transform-origin: 30px 45px; animation: lp-door 3.4s ease-in-out infinite; }
-@keyframes lp-door { 0%, 30%, 100% { transform: scaleX(1); } 55%, 75% { transform: scaleX(.35); } }
-.lp-art--count .t { stroke-dasharray: 40; stroke-dashoffset: 40; animation: lp-draw 3.6s ease-in-out infinite; }
-.lp-art--count .t:nth-of-type(2) { animation-delay: .3s; } .lp-art--count .t:nth-of-type(3) { animation-delay: .6s; } .lp-art--count .t:nth-of-type(4) { animation-delay: .9s; }
-@keyframes lp-draw { 0% { stroke-dashoffset: 40; } 30%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 40; opacity: 0; } }
 
 /* 근본 원인: "의지"에 줄이 그어지고 "기준"이 떠오름 */
 .lp-insight { margin-top: var(--space-4xl); border-radius: 32px; background: var(--ink); color: var(--white); padding: var(--space-4xl) var(--space-4xl); display: grid; grid-template-columns: auto 1fr; gap: var(--space-3xl); align-items: center; overflow: hidden; position: relative; }
@@ -277,9 +266,7 @@
 .lp-insight.is-in .lp-strike::after { transform: scaleX(1); }
 .lp-mark { position: relative; z-index: 1; display: inline; color: var(--ink); background: var(--lime); padding: 0 .2em; border-radius: 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .lp-insight__icon { position: relative; z-index: 1; width: 88px; height: 88px; border-radius: 28px; background: var(--lime); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 14px; }
-.lp-insight__icon span { border-radius: 6px; background: var(--ink); animation: lp-grid 2.8s ease-in-out infinite; }
-.lp-insight__icon span:nth-child(2) { animation-delay: .3s; } .lp-insight__icon span:nth-child(3) { animation-delay: .6s; } .lp-insight__icon span:nth-child(4) { animation-delay: .9s; }
-@keyframes lp-grid { 0%, 100% { opacity: 1; } 40% { opacity: .35; } }
+.lp-insight__icon span { border-radius: 6px; background: var(--ink); }
 
 /* 9. 이렇게 써요: 왼쪽 단계 + 오른쪽 고정 휴대폰 (스크롤하면 화면이 바뀜) */
 .lp-how { display: grid; grid-template-columns: 1fr 380px; gap: var(--space-5xl); margin-top: var(--space-4xl); }
@@ -520,7 +507,6 @@
   .lp *, .lp *::before, .lp *::after { animation: none !important; transition: none !important; }
   .lp-motion .rv, .lp-motion .lp-line > span { opacity: 1 !important; transform: none !important; }
   .lp-say .w { color: var(--ink); }
-  .lp-marquee__row { flex-wrap: wrap; width: auto; }
 }
 
 /* ---------- 미리 써 보기 (프로토타입 체험·시연) ---------- */

@@ -61,7 +61,7 @@ PAGES_DIR = HERE / "pages"
 BRAND_DIR = HERE.parent / "brand" / "mealroutine"
 # 쪽마다: (파일, 위 줄 이름, 제목, 고를 섹션). 섹션 이름은 id 또는 aria-labelledby 앞부분
 PAGES = {
-    "index": ("index.html", "홈", None, ["open", "intro", "marquee", "pain", "try", "start"]),
+    "index": ("index.html", "홈", None, ["open", "intro", "pain", "try", "marquee", "start"]),
     "service": ("service.html", "서비스", "서비스 | MealRoutine",
                 ["service-head", "how", "num", "result", "keep", "together", "promise", "start"]),
     "brand": ("brand.html", "브랜드", "브랜드 리소스 | MealRoutine", ["brand", "start"]),
