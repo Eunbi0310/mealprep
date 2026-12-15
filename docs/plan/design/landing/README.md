@@ -25,6 +25,7 @@
 | `favicon.svg` | 탭 아이콘. 위 메뉴의 임시 로고 그림 (정식 로고가 정해지면 바꿈) |
 | `build.py` | 원본으로 `index.html` · `service.html` · `brand.html`(저장소 안에서 여는 판)과 `dist/`(올리는 판)를 만듦. 쪽마다 고를 섹션은 `PAGES` 표 |
 | `signup.js` | 출시 알림 신청 코드. `dist/`에만 들어감 |
+| `analytics.js` | 행동 기록(본 섹션 · 누른 단추) 코드. `dist/`에만 들어감 (목록: `docs/develop/분석-이벤트목록.md`) |
 | `supabase.json` | 기록을 보낼 Supabase 주소와 공개 키 (비밀 키 아님) |
 | `dist/` | 실제로 올리는 폴더. 빌드할 때마다 새로 만들어지며 git에는 안 올라감 |
 | `배포.md` | 배포 설정 자세한 내용 (기록 표 규칙, 표 고치는 법, 알아 둘 점) |

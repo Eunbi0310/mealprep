@@ -8,7 +8,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClie
 import { useRef } from 'react'
 import { normalizeInviteCode, isInviteCodeShape } from '@/domain/challenge/challenge'
 import type { CreateChallengeRequest } from '@/domain/challenge/types'
+import { track } from '@/services/analytics/track'
 import { challengeService } from '@/services/api/challengeService'
+import { clearInviteCode } from '@/services/device/inviteCode'
 import { useSessionSub } from './useSession'
 
 export const challengeKeys = {
@@ -132,8 +134,9 @@ export function useCreateChallenge() {
   const key = useIdempotencyKey()
   return useMutation({
     mutationFn: (body: CreateChallengeRequest) => challengeService.create(body, key.current()),
-    onSuccess: () => {
+    onSuccess: (_data, { days }) => {
       key.reset()
+      track({ name: 'challenge_create', params: { days } })
       void queryClient.invalidateQueries({ queryKey: ['challenges'] })
       // 진행 중 판이 바로 연결됐을 수 있음: 오늘 화면이 안 떠 있어도 바로 다시 읽음 (읽히면 기기 사진 자동 올리기가 돎)
       void queryClient.refetchQueries({ queryKey: ['today'], type: 'all' })
@@ -150,6 +153,8 @@ export function useJoinChallenge() {
     mutationFn: (challengeId: number) => challengeService.join(challengeId, key.current()),
     onSuccess: () => {
       key.reset()
+      clearInviteCode()
+      track({ name: 'challenge_join', params: {} })
       invalidateChallengeViews(queryClient)
       void queryClient.invalidateQueries({ queryKey: ['challenges'] })
       void queryClient.refetchQueries({ queryKey: ['today'], type: 'all' })
@@ -163,6 +168,7 @@ export function useQuitChallenge() {
   return useMutation({
     mutationFn: (challengeId: number) => challengeService.quit(challengeId),
     onSuccess: () => {
+      track({ name: 'challenge_quit', params: {} })
       void queryClient.invalidateQueries({ queryKey: ['challenges'] })
       void queryClient.invalidateQueries({ queryKey: ['challengeBoard'] })
       void queryClient.invalidateQueries({ queryKey: ['challengeCalendar'] })

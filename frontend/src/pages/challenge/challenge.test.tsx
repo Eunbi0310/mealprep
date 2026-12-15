@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeedbackProvider } from '@/components/common/FeedbackProvider'
 import { createQueryClient } from '@/store'
+import { loadInviteCode } from '@/services/device/inviteCode'
 import { todayKst } from '@/utils/kstDate'
 import ChallengeBoardPage from './ChallengeBoardPage'
 import ChallengeJoinPage from './ChallengeJoinPage'
@@ -94,8 +95,17 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   delete window.__runtime_config__
+  delete window.dataLayer
 })
+
+/** 행동 이벤트 켜기 · 넣은 이벤트 보기 */
+const analyticsOn = () => {
+  window.__runtime_config__ = { ...window.__runtime_config__, GTM_ID: 'GTM-TEST1' }
+  window.dataLayer = []
+}
+const sent = () => (window.dataLayer ?? []).filter((x) => (x as { event?: string }).event)
 
 function renderAt(path: string, route: string, element: React.ReactElement) {
   const router = createMemoryRouter(
@@ -223,6 +233,33 @@ describe('26 초대 번호 넣기', () => {
     expect(post?.key).toMatch(/^[A-Za-z0-9-]{8,64}$/)
   })
 
+  it('주소에 번호가 없어도 이 탭에 둔 번호로 채워져 찾고, 참여하면 지움. 이벤트에는 번호 · 이름이 없음', async () => {
+    analyticsOn()
+    sessionStorage.setItem('mealprep.inviteCode', 'k7m-2qx')
+    responder = (url, method) => {
+      if (url.endsWith('/challenge-invites/K7M2QX')) return json(200, { ...summary, joined: false })
+      if (method === 'POST') return json(201, { challengeId: 31, countsFromNextPlan: true, alreadyApplied: false })
+      return null
+    }
+    renderAt('/challenge/join', '/challenge/join', <ChallengeJoinPage />)
+    fireEvent.click(await screen.findByRole('button', { name: '참여하기' }))
+    expect(await screen.findByText('반 화면 도착')).toBeTruthy()
+    expect(loadInviteCode()).toBe('')
+    expect(sent()).toEqual([{ event: 'challenge_join', event_params: { site: 'app' } }])
+  })
+
+  it('손으로 넣어 찾은 번호도 가입 · 로그인하고 돌아오거나 새로고침하면 남아 있음', async () => {
+    responder = (url) => (url.endsWith('/challenge-invites/K7M2QX') ? json(200, { ...summary, joined: false }) : null)
+    renderAt('/challenge/join', '/challenge/join', <ChallengeJoinPage />)
+    fireEvent.change(screen.getByLabelText('초대 번호'), { target: { value: 'k7m2qx' } })
+    fireEvent.click(screen.getByRole('button', { name: '찾기' }))
+    expect(await screen.findByRole('button', { name: '참여하기' })).toBeTruthy()
+    cleanup()
+    renderAt('/challenge/join', '/challenge/join', <ChallengeJoinPage />)
+    expect((screen.getByLabelText('초대 번호') as HTMLInputElement).value).toBe('K7M2QX')
+    expect(await screen.findByRole('button', { name: '참여하기' })).toBeTruthy()
+  })
+
   it('없는 번호는 서버 문구를 그대로 보임', async () => {
     responder = () => json(404, { code: 'CHALLENGE_NOT_FOUND', message: '반 안내를 다시 확인해 주세요', details: [], context: null })
     renderAt('/challenge/join', '/challenge/join', <ChallengeJoinPage />)
@@ -277,13 +314,15 @@ describe('25 챌린지 만들기', () => {
     expect(await screen.findByText('반 화면 도착')).toBeTruthy()
   })
 
-  it('반 이름을 적으면 앞뒤 빈칸을 뺀 이름으로 보내고, 만든 뒤 그 이름이 보임', async () => {
+  it('반 이름을 적으면 앞뒤 빈칸을 뺀 이름으로 보내고, 만든 뒤 그 이름이 보임. 이벤트에는 일수만', async () => {
+    analyticsOn()
     responder = (_url, method) => (method === 'POST' ? json(201, { challenge: { ...summary, name: '수요일 도시락반' }, countsFromNextPlan: false, alreadyApplied: false }) : null)
     renderAt('/challenge/new', '/challenge/new', <ChallengeNewPage />)
     fireEvent.change(screen.getByLabelText(/반 이름/), { target: { value: '  수요일 도시락반 ' } })
     fireEvent.click(screen.getByRole('button', { name: '챌린지 만들기' }))
     expect(await screen.findByText(/수요일 도시락반 · /)).toBeTruthy()
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ startDate: todayKst(), days: 7, name: '수요일 도시락반' })
+    expect(sent()).toEqual([{ event: 'challenge_create', event_params: { days: 7, site: 'app' } }])
   })
 
   it('반 이름이 40자를 넘으면 만들기가 눌리지 않고, 40자는 괜찮음', () => {

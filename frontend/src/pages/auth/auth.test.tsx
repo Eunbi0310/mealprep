@@ -68,8 +68,16 @@ afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve, 30)) // 화면을 닫은 뒤 늦게 끝나는 보낼 목록 비우기가 설정이 지워진 뒤 돌지 않게
   resetTokenSessionForTest()
   delete window.__runtime_config__
+  delete window.dataLayer
   vi.unstubAllGlobals()
 })
+
+/** 행동 이벤트 켜기 · 넣은 이벤트 보기 */
+const analyticsOn = () => {
+  window.__runtime_config__ = { ...window.__runtime_config__, GTM_ID: 'GTM-TEST1' }
+  window.dataLayer = []
+}
+const sent = () => (window.dataLayer ?? []).filter((x) => (x as { event?: string }).event)
 
 function renderApp(path: string) {
   const router = createMemoryRouter(
@@ -192,6 +200,7 @@ describe('23 회원가입 (A01 · P28)', () => {
   })
 
   it('가입 성공: A01에 아이디·비밀번호·닉네임·처리방침 판만 보내고 바로 로그인, 02로 (TC-101)', async () => {
+    analyticsOn()
     responder = (url) => (url.endsWith('/api/auth/signup') ? tokenRes('MEMBER', 201) : null)
     const router = renderApp(PATHS.signup)
     fill()
@@ -199,6 +208,8 @@ describe('23 회원가입 (A01 · P28)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.planDays))
     expect(authCalls()[0].body).toEqual({ loginId: 'Bab_Sim01', password: 'dosirak2027', nickname: '밥심', privacyPolicyVersion: '2026-12-15' })
     expect(hasLoginSession()).toBe(true)
+    // 이벤트는 방법만. 아이디 · 닉네임 · 회원 번호는 없음
+    expect(sent()).toEqual([{ event: 'sign_up', event_params: { method: 'member', site: 'app' } }])
   })
 
   it('체험판 세션이면 A01이 아니라 P28 (멱등 키 포함), 성공하면 10으로 (TC-106)', async () => {
@@ -341,7 +352,7 @@ describe('24 체험판에서 로그인 (H-5, TC-164 · TC-165)', () => {
   })
 
   it('돌아갈 곳은 챌린지 주소만 받음', () => {
-    expect(nextPathOf({ next: '/challenge/join?code=K7M2QX' })).toBe('/challenge/join?code=K7M2QX')
+    expect(nextPathOf({ next: '/challenge/join' })).toBe('/challenge/join')
     expect(nextPathOf({ next: 'https://evil.test' })).toBeNull()
     expect(nextPathOf({ next: '//evil.test' })).toBeNull()
     expect(nextPathOf(null)).toBeNull()
@@ -429,7 +440,10 @@ describe('21 내 정보 계정 칸 · 로그아웃 (P29 · A05)', () => {
 describe('05 개인정보 처리방침 (15-8)', () => {
   it('아이디·닉네임·비밀번호·챌린지 사진 줄, 14세 한 줄, 소셜 계정 문구 없음, 판 번호', () => {
     renderApp(PATHS.privacy)
-    expect(screen.getByText(/아이디·닉네임/)).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: /아이디·닉네임/ })).toBeTruthy()
+    expect(screen.getByRole('rowheader', { name: /이용 기록.*대략의 지역.*쿠키/ })).toBeTruthy()
+    expect(screen.getByTestId('usage-note').textContent).toMatch(/나라 밖 서버.*초대 번호는 보내지 않고/)
+    expect(screen.getByText(/정확한 위치\(GPS\)/)).toBeTruthy()
     expect(screen.getByText(/비밀번호 \(되돌릴 수 없게/)).toBeTruthy()
     expect(screen.getByText(/챌린지 먹음 사진/)).toBeTruthy()
     expect(screen.queryByText(/소셜 계정/)).toBeNull()

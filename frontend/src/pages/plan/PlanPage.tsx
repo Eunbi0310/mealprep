@@ -106,12 +106,12 @@ export default function PlanPage() {
     }
     const prev = box.status
     const planId = plan.planId
-    void changeStatus({ planId, containerId: box.containerId, newStatus: status, method: 'CORRECTION' })
+    void changeStatus({ planId, containerId: box.containerId, newStatus: status, method: 'CORRECTION', place: 'plan' })
     const next = statsOf(plan.containers.map((c) => (c.containerId === box.containerId ? { ...c, status } : c)))
     toast(checkedMessage(box.containerId, status), {
       actionText: '되돌리기',
       onAction: () =>
-        void changeStatus({ planId, containerId: box.containerId, newStatus: prev, method: 'CORRECTION' }).then(() => announce('되돌렸어요')),
+        void changeStatus({ planId, containerId: box.containerId, newStatus: prev, method: 'CORRECTION', place: 'plan', undo: true }).then(() => announce('되돌렸어요')),
     })
     announce(speakStats(next))
   }

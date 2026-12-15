@@ -15,6 +15,7 @@ import { prepService } from '@/services/api/prepService'
 import { reviewService } from '@/services/api/reviewService'
 import type {
   BlankFillResponse,
+  BulkStatusChangeResponse,
   ContainersResponse,
   ReflectionResponse,
   StatusChangeResponse,
@@ -24,7 +25,7 @@ import { OUTBOX_RETRY_BASE_MS, OUTBOX_RETRY_MAX_MS } from './config'
 import { getOutboxSnapshot, loadOutbox, removeOutboxItem } from './outboxStore'
 import type { OutboxItem } from './types'
 
-export type SentResponse = StatusChangeResponse | ContainersResponse | BlankFillResponse | ReflectionResponse
+export type SentResponse = StatusChangeResponse | ContainersResponse | BlankFillResponse | ReflectionResponse | BulkStatusChangeResponse
 
 export interface OutboxHandlers {
   /** 서버가 받음 (그 건은 이미 목록에서 빠지는 중) */
@@ -56,6 +57,8 @@ const defaultSender: OutboxSender = (item) => {
       return prepService.adjustContainerCount(item.planId, item.body, item.key)
     case 'recordContainers':
       return planCreationService.recordContainers(item.planId, item.body, item.key)
+    case 'bulkStatusChange':
+      return prepService.bulkChangeContainerStatus(item.planId, item.body, item.key)
     case 'blankFill':
       return reviewService.fillBlanks(item.planId, item.body, item.key)
     case 'reflection':

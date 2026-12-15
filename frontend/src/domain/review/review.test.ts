@@ -14,6 +14,7 @@ import {
   nextDaysRuleOf,
   nextPlanDateOf,
   reflectionBody,
+  hasReflectionAnswer,
   resultStatsOf,
   reviewListsOf,
   reviewStepText,
@@ -299,5 +300,16 @@ describe('P22 거절에서 최소 일수 읽기 (D-45)', () => {
     expect(minDaysFromError(normalizeHttpError(409, { code: 'PLAN_IN_PROGRESS', message: 'x', details: [], context: { minDays: 4 } }))).toBeNull()
     expect(minDaysFromError(normalizeHttpError(500, null))).toBeNull()
     expect(minDaysFromError(new Error('x'))).toBeNull()
+  })
+})
+
+describe('hasReflectionAnswer (review_complete 이벤트)', () => {
+  it('하나라도 답하면 true, 모두 넘어감 · 빈 요청이면 false', () => {
+    expect(hasReflectionAnswer({ portionAnswer: 'JUST_RIGHT' })).toBe(true)
+    expect(hasReflectionAnswer({ sameReasonForAll: 'BORED' })).toBe(true)
+    expect(hasReflectionAnswer({ containerAnswers: [{ containerId: 1, answer: 'SKIPPED' }, { containerId: 2, answer: 'BORED' }] })).toBe(true)
+    expect(hasReflectionAnswer({ containerAnswers: [{ containerId: 1, answer: 'SKIPPED' }] })).toBe(false)
+    expect(hasReflectionAnswer({ portionAnswer: 'SKIPPED' })).toBe(false)
+    expect(hasReflectionAnswer({})).toBe(false)
   })
 })

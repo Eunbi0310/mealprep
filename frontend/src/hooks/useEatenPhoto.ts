@@ -9,6 +9,7 @@ import { useCallback } from 'react'
 import { OFFLINE_PHOTO_MESSAGE } from '@/domain/challenge/challenge'
 import { overlayToday } from '@/domain/plan/planView'
 import type { TodayResponse } from '@/domain/plan/types'
+import { secondsToCheck, track } from '@/services/analytics/track'
 import { challengeService } from '@/services/api/challengeService'
 import { ApiError, type ApiErrorCode } from '@/services/api/errors'
 import { savePlanCopy } from '@/services/device/planCopy'
@@ -65,6 +66,20 @@ export function useEatenWithPhoto() {
 
       // 서버가 받음 → 같은 통을 자동 올리기가 또 올리지 않게 표시, 오늘 값에 먹음을 얹고 기기 사본에 씀
       markUploaded(sub, input.planId, input.containerId)
+      if (!input.attachOnly) {
+        const atTheTime = input.method === 'AT_THE_TIME'
+        track({
+          name: 'meal_check',
+          params: {
+            status: 'eaten',
+            check_method: atTheTime ? 'at_the_time' : 'correction',
+            with_photo: 'yes',
+            // 28은 10에서는 그때 체크, 13에서는 고침으로만 열림
+            place: atTheTime ? 'today' : 'plan',
+            ...secondsToCheck(input.screenOpenedAt, pressedAt),
+          },
+        })
+      }
       const key = queryKeys.today(sub)
       const current = queryClient.getQueryData<TodayResponse>(key)
       if (!input.attachOnly && current?.plan?.planId === input.planId) {

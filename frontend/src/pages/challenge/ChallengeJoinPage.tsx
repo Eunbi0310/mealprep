@@ -1,10 +1,11 @@
 /**
  * 26 초대 번호 넣기 (결정 C-1, P24 → P25, 프로토타입 24)
  * - 번호를 넣고 "찾기" → 챌린지 안내(이름 · 만든 사람 · 기간 · 참여 인원) → "참여하기"
- * - `?code=` 링크로 열면 번호가 채워져 바로 찾음
+ * - `?code=` 링크로 열면 번호가 채워져 바로 찾음. 번호는 앱이 열리자마자 주소에서 지우고 이 탭에만 둠 (services/device/inviteCode)
+ * - 가입 · 로그인하러 갔다 돌아오는 주소에도 번호를 넣지 않음. 참여에 성공하면 지움 (useJoinChallenge)
  * - 진행 중인 판이 챌린지 기간과 겹치면 참여 때 바로 묶임 (누르기 전 안내, H-1). 겹치지 않으면 다음 판부터. 체험판은 403이라 가입 안내
  */
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { AppHeader } from '@/components/common/AppHeader'
 import { useFeedback } from '@/components/common/feedbackContext'
@@ -16,6 +17,7 @@ import { useInviteLookup, useJoinChallenge } from '@/hooks/useChallenge'
 import { useTodayQuery } from '@/hooks/useToday'
 import { useSessionSub } from '@/hooks/useSession'
 import { PATHS } from '@/router/screens'
+import { loadInviteCode, saveInviteCode } from '@/services/device/inviteCode'
 import './challenge.css'
 
 export default function ChallengeJoinPage() {
@@ -23,14 +25,19 @@ export default function ChallengeJoinPage() {
   const navigate = useNavigate()
   const { toast, announce } = useFeedback()
   const inputId = useId()
-  const [text, setText] = useState(() => normalizeInviteCode(params.get('code') ?? ''))
+  const [linkCode] = useState(() => normalizeInviteCode(params.get('code') || loadInviteCode()))
+  const [text, setText] = useState(linkCode)
   // 링크로 온 번호는 바로 찾음
-  const [submitted, setSubmitted] = useState(() => normalizeInviteCode(params.get('code') ?? ''))
+  const [submitted, setSubmitted] = useState(linkCode)
   const loggedOut = useSessionSub() === null
-  const joinPath = `${PATHS.challengeJoin}?code=${encodeURIComponent(submitted)}`
   const lookup = useInviteLookup(submitted)
   const join = useJoinChallenge()
   const runningPlan = useTodayQuery().data?.status === 'IN_PROGRESS'
+
+  // 찾은 번호를 이 탭에 둠 (새로고침 · 가입이나 로그인 뒤에도 남게)
+  useEffect(() => {
+    if (submitted) saveInviteCode(submitted)
+  }, [submitted])
 
   const shapeOk = isInviteCodeShape(normalizeInviteCode(text))
   const found = lookup.data ?? null
@@ -139,8 +146,8 @@ export default function ChallengeJoinPage() {
           </section>
         )}
 
-        {loggedOut && isInviteCodeShape(submitted) && <MemberRequiredNotice loggedOut next={joinPath} />}
-        {isMemberRequired(joinError) && <MemberRequiredNotice next={joinPath} />}
+        {loggedOut && isInviteCodeShape(submitted) && <MemberRequiredNotice loggedOut next={PATHS.challengeJoin} />}
+        {isMemberRequired(joinError) && <MemberRequiredNotice next={PATHS.challengeJoin} />}
         {joinedId !== null && (
           <div className="card-guide" role="alert">
             <div className="card-guide__body stack-s">

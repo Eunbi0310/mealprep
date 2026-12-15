@@ -23,6 +23,10 @@ export type BlankFillRequest = PrepBody<'fillBlanks'>
 export type BlankFillResponse = PrepSchema<'BlankFillResponse'>
 export type ReflectionRequest = PrepBody<'recordReflection'>
 export type ReflectionResponse = PrepSchema<'ReflectionResponse'>
+export type BulkStatusChangeRequest = PrepBody<'bulkChangeContainerStatus'>
+export type BulkStatusChangeResponse = PrepSchema<'BulkStatusChangeResponse'>
+export type ResultCorrectionRequest = PrepBody<'correctPlanResult'>
+export type ResultCorrectionResponse = PrepSchema<'ResultCorrectionResponse'>
 
 /**
  * 기기에 먼저 남긴 바뀜 (보낼 목록 한 건의 내용). 보낼 목록(services/outbox)이 이 모양에 보낼 정보를 붙여 저장함
@@ -35,3 +39,5 @@ export type PendingChange =
   | { kind: 'recordContainers'; planId: number; body: RecordContainersRequest; containers: SnapshotContainer[] }
   | { kind: 'blankFill'; planId: number; body: BlankFillRequest }
   | { kind: 'reflection'; planId: number; body: ReflectionRequest }
+  /** P12 지난 통 몰아 체크 (돌아옴 카드, UFR-PREP-240) */
+  | { kind: 'bulkStatusChange'; planId: number; body: BulkStatusChangeRequest }

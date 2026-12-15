@@ -8,6 +8,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef } from 'react'
 import { getRuntimeConfig } from '@/config/runtime'
+import { track } from '@/services/analytics/track'
 import { authService, type SignupRequest } from '@/services/api/authService'
 import { prepService } from '@/services/api/prepService'
 import { hasSession, setSessionFromResponse, updateSessionAccount } from '@/services/auth/tokenSession'
@@ -30,6 +31,7 @@ export function useAuthActions() {
     async (fields: SignupFields) => {
       const res = await authService.signup({ ...fields, nickname: fields.nickname.trim(), privacyPolicyVersion: policyVersion() })
       setSessionFromResponse(res)
+      track({ name: 'sign_up', params: { method: 'member' } })
       invalidatePlanState(queryClient)
       return res.account
     },
@@ -42,6 +44,7 @@ export function useAuthActions() {
       const res = await authService.login({ loginId: loginId.trim(), password })
       if (hasSession()) queryClient.clear()
       setSessionFromResponse(res)
+      track({ name: 'login', params: { method: 'login_id' } })
       invalidatePlanState(queryClient)
       return res.account
     },
@@ -55,6 +58,7 @@ export function useAuthActions() {
   const startTrial = useCallback(async () => {
     const res = await authService.startTrial(policyVersion())
     setSessionFromResponse(res)
+    track({ name: 'trial_start', params: {} })
     invalidatePlanState(queryClient)
     return res.account
   }, [queryClient])
@@ -70,6 +74,7 @@ export function useAuthActions() {
       const res = await prepService.convertTrialToMember(body, convertAttempt.current.key)
       convertAttempt.current = null
       updateSessionAccount({ accountType: res.accountType, loginId: res.loginId, nickname: res.nickname })
+      track({ name: 'sign_up', params: { method: 'trial_convert' } })
       void queryClient.invalidateQueries({ queryKey: ['account'] })
       return res
     },
@@ -79,6 +84,7 @@ export function useAuthActions() {
   /** A05 로그아웃. 서버가 못 받으면 던짐 */
   const logout = useCallback(async () => {
     await signOut()
+    track({ name: 'logout', params: {} })
     queryClient.clear()
   }, [queryClient])
 

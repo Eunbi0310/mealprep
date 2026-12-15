@@ -9,8 +9,9 @@ import { useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { useFeedback } from '@/components/common/feedbackContext'
 import type { BlankFillRequest, ReflectionRequest } from '@/domain/plan/types'
-import { minDaysFromError, nextDaysRuleOf } from '@/domain/review/review'
+import { hasReflectionAnswer, minDaysFromError, nextDaysRuleOf } from '@/domain/review/review'
 import { PATHS } from '@/router/screens'
+import { track } from '@/services/analytics/track'
 import { ApiError } from '@/services/api/errors'
 import { reviewService } from '@/services/api/reviewService'
 import { addOutboxItem } from '@/services/outbox/outboxStore'
@@ -81,6 +82,8 @@ export function useReviewActions() {
     async (planId: number, body: ReflectionRequest) => {
       if (!sub) return null
       const item = await addOutboxItem(sub, { kind: 'reflection', planId, body })
+      // 넘어가기 · 물을 것 없는 판의 빈 답은 답을 보낸 것이 아님
+      if (hasReflectionAnswer(body)) track({ name: 'review_complete', params: {} })
       void flushOutbox()
       return item
     },
@@ -96,7 +99,8 @@ export function useSetNextSchedule() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ planId, days }: { planId: number; days: number }) => reviewService.setNextSchedule(planId, { days }),
-    onSuccess: (_data, { planId }) => {
+    onSuccess: (_data, { planId, days }) => {
+      track({ name: 'next_plan_set', params: { days } })
       void queryClient.invalidateQueries({ queryKey: queryKeys.today(sub) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.planResult(sub, planId) })
     },
@@ -109,13 +113,19 @@ export function useNotificationConsent() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: PrepBody<'setNotificationConsent'>) => reviewService.setNotificationConsent(body),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.today(sub) }),
+    onSuccess: (_data, { accepted }) => {
+      track({ name: 'notification_consent', params: { accepted: accepted ? 'yes' : 'no' } })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.today(sub) })
+    },
   })
 }
 
 /** P16 탈퇴 (204). 기기 정리는 부르는 쪽(22)이 함 */
 export function useWithdraw() {
-  return useMutation({ mutationFn: () => reviewService.withdrawMember() })
+  return useMutation({
+    mutationFn: () => reviewService.withdrawMember(),
+    onSuccess: () => track({ name: 'account_withdraw', params: {} }),
+  })
 }
 
 /**

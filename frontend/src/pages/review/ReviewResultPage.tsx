@@ -41,6 +41,7 @@ import { usePlanResult, usePlanReview, useSetNextSchedule } from '@/hooks/useRev
 import { useKstToday } from '@/hooks/useSession'
 import { useReviewPlan } from '@/hooks/useReviewPlan'
 import { PATHS } from '@/router/screens'
+import { trackPlanResultOnce } from '@/services/analytics/track'
 import { ApiError } from '@/services/api/errors'
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from '@/services/device/reviewDraft'
 import { addDays, diffDays, formatDate } from '@/utils/kstDate'
@@ -124,6 +125,19 @@ export default function ReviewResultPage() {
     announced.current = data.planId
     announce(`이번 판 결과, ${speakStats({ ...stats, undecided: 0 })}`)
   })
+
+  // 이벤트: 서버가 확정한 숫자가 보일 때만 (기기 숫자 · 다시 받는 중인 옛 값은 빼고)
+  const settled = data && !result.isFetching && !result.waitingForPending ? data : null
+  useEffect(() => {
+    if (!settled) return
+    const { made, eaten, rate } = resultStatsOf(settled.numbers)
+    trackPlanResultOnce(settled.planId, {
+      made_count: made,
+      eaten_count: eaten,
+      ...(settled.noContainerRecord || rate === null ? {} : { completion_rate: rate }),
+      opened_from: flow ? 'flow' : 'history',
+    })
+  }, [settled, flow])
 
   const defaultDays = data?.nextSchedule.defaultDays ?? null
   const decidedDays = scheduled?.currentDays ?? data?.nextSchedule.firstDays ?? null

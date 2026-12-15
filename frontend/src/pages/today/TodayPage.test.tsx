@@ -86,7 +86,15 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   delete window.__runtime_config__
+  delete window.dataLayer
 })
+
+/** 행동 이벤트 켜기 · 넣은 이벤트 보기 */
+const analyticsOn = () => {
+  window.__runtime_config__ = { ...window.__runtime_config__, GTM_ID: 'GTM-TEST1' }
+  window.dataLayer = []
+}
+const sent = () => (window.dataLayer ?? []).filter((x) => (x as { event?: string }).event)
 
 function renderToday() {
   const router = createMemoryRouter([{ path: '/today', element: <TodayPage /> }], { initialEntries: ['/today'] })
@@ -124,6 +132,21 @@ describe('10 오늘', () => {
     await waitFor(() => expect(posts).toHaveLength(2))
     expect(posts[1].body).toMatchObject({ newStatus: 'UNDECIDED', method: 'CORRECTION' })
     expect(posts[1].key).not.toBe(posts[0].key)
+  })
+
+  it('이벤트: 먹음은 meal_check 한 번, 되돌리기는 meal_check_undo로만. 메뉴 이름은 없음', async () => {
+    analyticsOn()
+    renderToday()
+    fireEvent.click(await screen.findByRole('button', { name: /먹음으로 남기기/ }))
+    await waitFor(() => expect(sent()).toHaveLength(1))
+    expect(sent()[0]).toEqual({
+      event: 'meal_check',
+      event_params: { status: 'eaten', check_method: 'at_the_time', with_photo: 'no', place: 'today', seconds_to_check: expect.any(Number), site: 'app' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '되돌리기' }))
+    await waitFor(() => expect(posts).toHaveLength(2))
+    expect(sent().slice(1)).toEqual([{ event: 'meal_check_undo', event_params: { place: 'today', site: 'app' } }])
+    expect(JSON.stringify(window.dataLayer)).not.toContain('제육')
   })
 
   it('빠르게 두 번 누르면 한 번만 남김', async () => {

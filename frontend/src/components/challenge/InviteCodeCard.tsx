@@ -8,6 +8,7 @@ import { useFeedback } from '@/components/common/feedbackContext'
 import { Icon } from '@/components/common/Icon'
 import { inviteLink, inviteShareBody, inviteShareText, spacedInviteCode } from '@/domain/challenge/challenge'
 import type { ChallengeSummary } from '@/domain/challenge/types'
+import { track } from '@/services/analytics/track'
 
 export type InviteShareChallenge = Pick<ChallengeSummary, 'name' | 'inviteCode' | 'startDate' | 'endDate'>
 
@@ -34,6 +35,7 @@ export function InviteCodeCard({ challenge }: { challenge: InviteShareChallenge 
     if (canNativeShare()) {
       try {
         await navigator.share({ title: challenge.name, text: inviteShareBody(challenge), url: inviteLink(origin, challenge.inviteCode) })
+        track({ name: 'invite_share', params: { share_method: 'share_sheet' } })
         return
       } catch (e) {
         // 공유 창을 닫은 것은 아무 일 없음. 그 밖의 실패만 복사로 넘어감
@@ -41,6 +43,7 @@ export function InviteCodeCard({ challenge }: { challenge: InviteShareChallenge 
       }
     }
     const ok = await copyText(inviteShareText(challenge, origin))
+    if (ok) track({ name: 'invite_share', params: { share_method: 'copy' } })
     const message = ok ? '초대 글을 복사했어요. 대화방에 붙여 넣어 주세요' : '복사하지 못했어요. 초대 번호를 알려 주세요'
     toast(message)
     announce(message)
@@ -48,6 +51,7 @@ export function InviteCodeCard({ challenge }: { challenge: InviteShareChallenge 
 
   const copyCode = async () => {
     const ok = await copyText(challenge.inviteCode)
+    if (ok) track({ name: 'invite_share', params: { share_method: 'copy' } })
     const message = ok ? '초대 번호를 복사했어요' : '복사하지 못했어요. 번호를 눌러 직접 복사해 주세요'
     toast(message)
     announce(message)

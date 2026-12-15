@@ -1,10 +1,12 @@
 import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'react-router'
 import { GuideCoach } from '@/components/guide/GuideCoach'
+import { useScreenView } from '@/hooks/useScreenView'
 import StepLayout from '@/layouts/StepLayout'
 import TabLayout from '@/layouts/TabLayout'
 import type { ReactElement } from 'react'
 import LoginPage from '@/pages/auth/LoginPage'
 import SignupPage from '@/pages/auth/SignupPage'
+import CatchUpPage from '@/pages/today/CatchUpPage'
 import ChallengeBoardPage from '@/pages/challenge/ChallengeBoardPage'
 import ChallengeJoinPage from '@/pages/challenge/ChallengeJoinPage'
 import ChallengeNewPage from '@/pages/challenge/ChallengeNewPage'
@@ -49,6 +51,7 @@ const SCREEN_ELEMENTS: Partial<Record<RouteScreenName, () => ReactElement>> = {
   challengeNew: () => <ChallengeNewPage />,
   challengeJoin: () => <ChallengeJoinPage />,
   challengeBoard: () => <ChallengeBoardPage />,
+  catchUp: () => <CatchUpPage />,
 }
 
 function screenRoutes(layout: ScreenLayout): RouteObject[] {
@@ -60,6 +63,7 @@ function screenRoutes(layout: ScreenLayout): RouteObject[] {
 
 /** 모든 화면 위에 따라하기 말풍선(G-6)을 얹는 뿌리 틀 */
 function RootLayout() {
+  useScreenView(() => router.state.location.pathname)
   return (
     <>
       <Outlet />

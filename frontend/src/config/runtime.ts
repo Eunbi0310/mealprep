@@ -22,6 +22,8 @@ export interface RuntimeConfig {
   FIREBASE_MESSAGING_SENDER_ID: string
   FIREBASE_VAPID_KEY: string
   PRIVACY_POLICY_VERSION: string
+  /** 구글 태그 관리자 번호 (GTM-…). 비우면 분석을 켜지 않음 */
+  GTM_ID: string
 }
 
 declare global {

@@ -84,7 +84,8 @@ window.__runtime_config__ = {
   FIREBASE_APP_ID: $(js_str "$(get_env FIREBASE_APP_ID "")"),
   FIREBASE_MESSAGING_SENDER_ID: $(js_str "$(get_env FIREBASE_MESSAGING_SENDER_ID "")"),
   FIREBASE_VAPID_KEY: $(js_str "$(get_env FIREBASE_VAPID_KEY "")"),
-  PRIVACY_POLICY_VERSION: $(js_str "$(get_env PRIVACY_POLICY_VERSION "2026-12-15")"),
+  PRIVACY_POLICY_VERSION: $(js_str "$(get_env PRIVACY_POLICY_VERSION "2026-12-15-2")"),
+  GTM_ID: $(js_str "$(get_env GTM_ID "")"),
 };
 EOF
 

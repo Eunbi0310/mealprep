@@ -92,7 +92,7 @@ export default function TodayPage() {
 
   const undo = (planId: number, containerId: number, prev: ContainerStatus, was: ContainerStatus) => {
     if (was === 'EATEN') void dropPhoto(containerId, `${containerId}번째 통`, { undo: false })
-    void changeStatus({ planId, containerId, newStatus: prev, method: 'CORRECTION' }).then(() => announce('되돌렸어요'))
+    void changeStatus({ planId, containerId, newStatus: prev, method: 'CORRECTION', place: 'today', undo: true }).then(() => announce('되돌렸어요'))
   }
 
   /** 체크 뒤: 알림 띠 + 되돌리기 5초 + 화면 읽기. 마지막 통이면 0.8초 "n통 모두 정했어요" 뒤 상태 G */
@@ -123,7 +123,7 @@ export default function TodayPage() {
     }
     vibrateTap()
     replayClass(eatBtn.current, 'is-tok', MOTION_MS.tok)
-    void changeStatus({ planId: today.plan.planId, containerId: todayBox.containerId, newStatus: 'EATEN', method: 'AT_THE_TIME', screenOpenedAt })
+    void changeStatus({ planId: today.plan.planId, containerId: todayBox.containerId, newStatus: 'EATEN', method: 'AT_THE_TIME', screenOpenedAt, place: 'today' })
     afterCheck(today, todayBox.containerId, 'EATEN')
   }
 
@@ -139,7 +139,7 @@ export default function TodayPage() {
   const onPickMiss = (status: MissStatus) => {
     setMissOpen(false)
     if (!today?.plan || !missBox || !canCheck(today, missBox.containerId)) return
-    void changeStatus({ planId: today.plan.planId, containerId: missBox.containerId, newStatus: status, method: 'AT_THE_TIME', screenOpenedAt })
+    void changeStatus({ planId: today.plan.planId, containerId: missBox.containerId, newStatus: status, method: 'AT_THE_TIME', screenOpenedAt, place: 'today' })
     afterCheck(today, missBox.containerId, status)
   }
 

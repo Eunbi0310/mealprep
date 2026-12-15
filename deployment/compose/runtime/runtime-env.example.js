@@ -21,5 +21,6 @@ window.__runtime_config__ = {
   FIREBASE_APP_ID: "",
   FIREBASE_MESSAGING_SENDER_ID: "",
   FIREBASE_VAPID_KEY: "",
-  PRIVACY_POLICY_VERSION: "2026-12-15",
+  PRIVACY_POLICY_VERSION: "2026-12-15-2",
+  GTM_ID: "", // 구글 태그 관리자 번호 (GTM-…). 비우면 분석을 켜지 않음
 };

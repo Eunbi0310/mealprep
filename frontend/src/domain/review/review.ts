@@ -100,6 +100,13 @@ export function reflectionBody(lists: ReviewLists, draft: ReflectionDraft, skip 
   }
 }
 
+/** 까닭이나 양을 하나라도 답했는지 (모두 넘어감 · 빈 요청이면 false) */
+export function hasReflectionAnswer(body: ReflectionRequest): boolean {
+  if (body.sameReasonForAll) return true
+  if (body.portionAnswer && body.portionAnswer !== 'SKIPPED') return true
+  return (body.containerAnswers ?? []).some((a) => a.answer !== 'SKIPPED')
+}
+
 /** 16 줄 제목에 보일 상태: 못 먹음 통에 "상함이 보임"을 고르면 "상해서 버림" (FR-07-3) */
 export function shownStatusOf(status: ContainerStatus, reason: Reason | null | undefined): ContainerStatus {
   return status === 'NOT_EATEN' && reason === 'LOOKED_SPOILED' ? 'DISCARDED_SPOILED' : status

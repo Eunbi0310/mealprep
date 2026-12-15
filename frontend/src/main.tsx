@@ -1,6 +1,8 @@
+import '@/services/device/hideInviteCode' // 맨 먼저: 라우터 · GTM이 주소를 읽기 전에 초대 번호를 지움
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@/styles/global.css'
+import { startGtm } from '@/services/analytics/gtm'
 import { restoreLogin } from '@/services/auth/login'
 import { registerServiceWorker } from '@/services/device/serviceWorker'
 import App from './App'
@@ -15,6 +17,7 @@ void restoreLogin().finally(() => {
       <App />
     </StrictMode>,
   )
+  startGtm()
 })
 
 registerServiceWorker()

@@ -1,0 +1,1442 @@
+{
+  "exportFormatVersion": 2,
+  "exportTime": "2026-12-15 00:00:00",
+  "containerVersion": {
+    "path": "accounts/6436659220/containers/327040525/versions/0",
+    "accountId": "6436659220",
+    "containerId": "327040525",
+    "containerVersionId": "0",
+    "container": {
+      "path": "accounts/6436659220/containers/327040525",
+      "accountId": "6436659220",
+      "containerId": "327040525",
+      "name": "mealprep-trainer.netlify.app/",
+      "publicId": "GTM-KJ9C27CZ",
+      "usageContext": [
+        "WEB"
+      ],
+      "tagIds": [
+        "GTM-KJ9C27CZ"
+      ]
+    },
+    "tag": [
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "tagId": "134",
+        "name": "mealprep_1210",
+        "type": "googtag",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "tagId",
+            "value": "{{GA4 측정 ID}}"
+          },
+          {
+            "type": "LIST",
+            "key": "configSettingsTable",
+            "list": [
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "cookie_domain"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "16.176.230.108.nip.io"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "page_location"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{번호를 지운 주소}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "page_referrer"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{번호를 지운 이전 주소}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "allow_google_signals"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "allow_ad_personalization_signals"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "false"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "firingTriggerId": [
+          "2147479573"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "monitoringMetadata": {
+          "type": "MAP"
+        },
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "tagId": "135",
+        "name": "GA4 - 행동 이벤트",
+        "type": "gaawe",
+        "parameter": [
+          {
+            "type": "BOOLEAN",
+            "key": "sendEcommerceData",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "eventName",
+            "value": "{{Event}}"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "measurementIdOverride",
+            "value": "{{GA4 측정 ID}}"
+          },
+          {
+            "type": "LIST",
+            "key": "eventSettingsTable",
+            "list": [
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "page_location"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{번호를 지운 주소}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "accepted"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - accepted}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "check_method"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - check_method}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "completion_rate"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - completion_rate}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "container_count"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - container_count}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "cta"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - cta}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "days"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - days}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "eaten_count"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - eaten_count}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "file_name"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - file_name}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "followed_guide"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - followed_guide}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "made_count"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - made_count}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "meal_count"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - meal_count}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "method"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - method}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "opened_from"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - opened_from}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "place"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - place}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "question_no"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - question_no}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "screen_name"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - screen_name}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "seconds_to_check"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - seconds_to_check}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "section"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - section}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "share_method"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - share_method}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "site"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - site}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "status"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - status}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "suggested_count"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - suggested_count}}"
+                  }
+                ]
+              },
+              {
+                "type": "MAP",
+                "map": [
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameter",
+                    "value": "with_photo"
+                  },
+                  {
+                    "type": "TEMPLATE",
+                    "key": "parameterValue",
+                    "value": "{{이벤트 값 - with_photo}}"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "firingTriggerId": [
+          "130"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "monitoringMetadata": {
+          "type": "MAP"
+        },
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "tagId": "136",
+        "name": "Amplitude - 시작",
+        "type": "html",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "html",
+            "value": "<script>\n(function () {\n  // 앱·랜딩 공통. 화면 글자를 긁어 가는 자동 수집은 끄고 방문(세션)·유입 경로만 켬\n  var q = window.__mrAmp = window.__mrAmp || [];\n  var s = document.createElement('script');\n  s.async = true;\n  s.src = 'https://cdn.amplitude.com/libs/analytics-browser-2.55.1-min.js.gz';\n  s.onload = function () {\n    window.amplitude.init({{Amplitude API 키}}, {\n      autocapture: { attribution: true, sessions: true, pageViews: false, formInteractions: false, fileDownloads: false,\n        elementInteractions: false, frustrationInteractions: false, networkTracking: false, webVitals: false, pageUrlEnrichment: false },\n      fetchRemoteConfig: false,\n      remoteConfig: { fetchRemoteConfig: false },\n      transport: 'beacon',\n      cookieOptions: { domain: '.16.176.230.108.nip.io' }\n    });\n    while (q.length) { var x = q.shift(); window.amplitude.track(x[0], x[1]); }\n    q.push = function (x) { window.amplitude.track(x[0], x[1]); return 0; };\n  };\n  document.head.appendChild(s);\n})();\n</script>"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "supportDocumentWrite",
+            "value": "false"
+          }
+        ],
+        "firingTriggerId": [
+          "132"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "monitoringMetadata": {
+          "type": "MAP"
+        },
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "tagId": "137",
+        "name": "Amplitude - 행동 이벤트",
+        "type": "html",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "html",
+            "value": "<script>\n(window.__mrAmp = window.__mrAmp || []).push([{{Event}}, {{이벤트 값 전체}}]);\n</script>"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "supportDocumentWrite",
+            "value": "false"
+          }
+        ],
+        "firingTriggerId": [
+          "131"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "monitoringMetadata": {
+          "type": "MAP"
+        },
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "tagId": "138",
+        "name": "Clarity - 랜딩 화면 기록",
+        "type": "html",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "html",
+            "value": "<script>\n(function (c, l, a, r, i, t, y) {\n  c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };\n  t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;\n  y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);\n})(window, document, 'clarity', 'script', {{Clarity 프로젝트 ID}});\n</script>"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "supportDocumentWrite",
+            "value": "false"
+          }
+        ],
+        "firingTriggerId": [
+          "133"
+        ],
+        "tagFiringOption": "ONCE_PER_EVENT",
+        "monitoringMetadata": {
+          "type": "MAP"
+        },
+        "consentSettings": {
+          "consentStatus": "NOT_SET"
+        }
+      }
+    ],
+    "trigger": [
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "triggerId": "130",
+        "name": "행동 이벤트",
+        "type": "CUSTOM_EVENT",
+        "customEventFilter": [
+          {
+            "type": "MATCH_REGEX",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "^(landing_cta_click|landing_section_view|landing_faq_open|brand_download|prelaunch_signup|app_screen_view|trial_start|sign_up|login|logout|plan_start|containers_record|meal_check|meal_check_undo|review_complete|plan_result_view|next_plan_set|challenge_create|challenge_join|challenge_quit|invite_share|notification_consent|account_withdraw)$"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "triggerId": "131",
+        "name": "행동 이벤트 (Amplitude 키가 있을 때)",
+        "type": "CUSTOM_EVENT",
+        "customEventFilter": [
+          {
+            "type": "MATCH_REGEX",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "^(landing_cta_click|landing_section_view|landing_faq_open|brand_download|prelaunch_signup|app_screen_view|trial_start|sign_up|login|logout|plan_start|containers_record|meal_check|meal_check_undo|review_complete|plan_result_view|next_plan_set|challenge_create|challenge_join|challenge_quit|invite_share|notification_consent|account_withdraw)$"
+              }
+            ]
+          }
+        ],
+        "filter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Amplitude API 키}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "나중에"
+              },
+              {
+                "type": "BOOLEAN",
+                "key": "negate",
+                "value": "true"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "triggerId": "132",
+        "name": "초기화 (Amplitude 키가 있을 때)",
+        "type": "INIT",
+        "filter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Amplitude API 키}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "나중에"
+              },
+              {
+                "type": "BOOLEAN",
+                "key": "negate",
+                "value": "true"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "triggerId": "133",
+        "name": "랜딩 페이지 열림 (Clarity ID가 있을 때)",
+        "type": "PAGEVIEW",
+        "filter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Page Hostname}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "mealroutine.16.176.230.108.nip.io"
+              }
+            ]
+          },
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{Clarity 프로젝트 ID}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "나중에"
+              },
+              {
+                "type": "BOOLEAN",
+                "key": "negate",
+                "value": "true"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "variable": [
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "101",
+        "name": "GA4 측정 ID",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "G-912C278941"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "102",
+        "name": "Amplitude API 키",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "나중에"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "103",
+        "name": "Clarity 프로젝트 ID",
+        "type": "c",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "value",
+            "value": "나중에"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "104",
+        "name": "이벤트 값 전체",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "105",
+        "name": "번호를 지운 주소",
+        "type": "jsm",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "javascript",
+            "value": "function () {\n  var raw = document.location.href;\n  if (!raw) return undefined;\n  var m = /^(https?:\\/\\/[^\\/?#]+)([^?#]*)(?:\\?([^#]*))?/.exec(raw);\n  if (!m) return undefined;\n  var keep = (m[3] || '').split('&').filter(function (x) { return /^(utm_[a-z_]+|gclid|dclid|srsltid)=/.test(x); });\n  return m[1] + m[2].replace(/\\/[0-9]+(?=\\/|$)/g, '/0') + (keep.length ? '?' + keep.join('&') : '');\n}"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "106",
+        "name": "번호를 지운 이전 주소",
+        "type": "jsm",
+        "parameter": [
+          {
+            "type": "TEMPLATE",
+            "key": "javascript",
+            "value": "function () {\n  var raw = document.referrer;\n  if (!raw) return undefined;\n  var m = /^(https?:\\/\\/[^\\/?#]+)([^?#]*)(?:\\?([^#]*))?/.exec(raw);\n  if (!m) return undefined;\n  var keep = (m[3] || '').split('&').filter(function (x) { return /^(utm_[a-z_]+|gclid|dclid|srsltid)=/.test(x); });\n  return m[1] + m[2].replace(/\\/[0-9]+(?=\\/|$)/g, '/0') + (keep.length ? '?' + keep.join('&') : '');\n}"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "107",
+        "name": "이벤트 값 - accepted",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.accepted"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "108",
+        "name": "이벤트 값 - check_method",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.check_method"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "109",
+        "name": "이벤트 값 - completion_rate",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.completion_rate"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "110",
+        "name": "이벤트 값 - container_count",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.container_count"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "111",
+        "name": "이벤트 값 - cta",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.cta"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "112",
+        "name": "이벤트 값 - days",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.days"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "113",
+        "name": "이벤트 값 - eaten_count",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.eaten_count"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "114",
+        "name": "이벤트 값 - file_name",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.file_name"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "115",
+        "name": "이벤트 값 - followed_guide",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.followed_guide"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "116",
+        "name": "이벤트 값 - made_count",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.made_count"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "117",
+        "name": "이벤트 값 - meal_count",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.meal_count"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "118",
+        "name": "이벤트 값 - method",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.method"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "119",
+        "name": "이벤트 값 - opened_from",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.opened_from"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "120",
+        "name": "이벤트 값 - place",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.place"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "121",
+        "name": "이벤트 값 - question_no",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.question_no"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "122",
+        "name": "이벤트 값 - screen_name",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.screen_name"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "123",
+        "name": "이벤트 값 - seconds_to_check",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.seconds_to_check"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "124",
+        "name": "이벤트 값 - section",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.section"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "125",
+        "name": "이벤트 값 - share_method",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.share_method"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "126",
+        "name": "이벤트 값 - site",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.site"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "127",
+        "name": "이벤트 값 - status",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.status"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "128",
+        "name": "이벤트 값 - suggested_count",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.suggested_count"
+          }
+        ]
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "variableId": "129",
+        "name": "이벤트 값 - with_photo",
+        "type": "v",
+        "parameter": [
+          {
+            "type": "INTEGER",
+            "key": "dataLayerVersion",
+            "value": "2"
+          },
+          {
+            "type": "BOOLEAN",
+            "key": "setDefaultValue",
+            "value": "false"
+          },
+          {
+            "type": "TEMPLATE",
+            "key": "name",
+            "value": "event_params.with_photo"
+          }
+        ]
+      }
+    ],
+    "builtInVariable": [
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "type": "PAGE_URL",
+        "name": "Page URL"
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "type": "PAGE_HOSTNAME",
+        "name": "Page Hostname"
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "type": "PAGE_PATH",
+        "name": "Page Path"
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "type": "REFERRER",
+        "name": "Referrer"
+      },
+      {
+        "accountId": "6436659220",
+        "containerId": "327040525",
+        "type": "EVENT",
+        "name": "Event"
+      }
+    ]
+  }
+}

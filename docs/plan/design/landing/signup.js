@@ -68,7 +68,7 @@
       }).then(function (r) {
         if (r.status === 201 || r.status === 409) {
           if (dlg.open) showDone(); else form.reset();
-          (window.dataLayer = window.dataLayer || []).push({ event: "prelaunch_signup", signup_place: place });
+          if (window.mrTrack) window.mrTrack("prelaunch_signup", { place: place });
         } else {
           say("지금은 신청이 안 돼요. 잠시 뒤 다시 눌러 주세요", true);
         }

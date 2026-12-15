@@ -148,6 +148,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   delete window.__runtime_config__
+  delete window.dataLayer
 })
 
 function Where() {
@@ -192,6 +193,22 @@ function expectServerRule(days: number) {
   expect(days).toBeGreaterThanOrEqual(minDays)
   expect(addDays(addDays(t, -elapsed), days) >= t).toBe(true)
 }
+
+describe('이벤트', () => {
+  it('판 결과는 다시 들어와도 한 번만, 다음 판은 서버로 보낸 일수. 판 번호 · 날짜는 없음', async () => {
+    window.__runtime_config__ = { ...window.__runtime_config__, GTM_ID: 'GTM-TEST1' }
+    window.dataLayer = []
+    const sent = () => (window.dataLayer ?? []).filter((x) => (x as { event?: string }).event)
+    const resultView = { event: 'plan_result_view', event_params: { made_count: 2, eaten_count: 1, completion_rate: 50, opened_from: 'flow', site: 'app' } }
+    renderResult()
+    await waitFor(() => expect(sent()).toEqual([resultView]))
+    cleanup()
+    renderResult()
+    dismiss(await openSheet())
+    await waitFor(() => expect(puts).toHaveLength(1))
+    await waitFor(() => expect(sent()).toEqual([resultView, { event: 'next_plan_set', event_params: { days: puts[0].days, site: 'app' } }]))
+  })
+})
 
 describe('18 다음 판 날짜: 화면은 오늘부터, 서버로는 판 끝난 날부터 (M2)', () => {
   it('지난 날 0 (오늘 끝남): 화면 1 ~ 60, 처음 7일 뒤 = 오늘 + 7, 닫으면 P22 7일', async () => {

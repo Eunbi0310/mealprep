@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { FIRST_PLAN_DEFAULTS, type PlanRangesDefault } from '@/config/planDefaults'
 import type { MyMenuSummary, PlanGuideResponse, SnapshotContainer, TodayResponse } from '@/domain/plan/types'
+import { track } from '@/services/analytics/track'
 import { planCreationService } from '@/services/api/planCreation'
 import { prepService } from '@/services/api/prepService'
 import { ApiError } from '@/services/api/errors'
@@ -156,6 +157,15 @@ export function useStartPlan() {
     },
     onSuccess: (res, input) => {
       attempt.current = null
+      track({
+        name: 'plan_start',
+        params: {
+          meal_count: input.mealDates.length,
+          container_count: input.confirmedContainerCount,
+          suggested_count: input.suggestedContainerCount,
+          followed_guide: input.confirmedContainerCount === input.suggestedContainerCount ? 'yes' : 'no',
+        },
+      })
       clearPlanDraft()
       clearContainersForm()
       if (sub) {
@@ -256,6 +266,7 @@ export function useRecordContainers() {
     async (planId: number, body: PrepBody<'recordContainers'>, containers: SnapshotContainer[]) => {
       if (!sub) return null
       const item = await addOutboxItem(sub, { kind: 'recordContainers', planId, body, containers })
+      track({ name: 'containers_record', params: { container_count: body.containerCount } })
       clearStartedPlan()
       clearContainersForm()
       void flushOutbox()

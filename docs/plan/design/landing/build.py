@@ -51,7 +51,8 @@ LINKS = {
 DIST_LINKS = {
     # 첫 판 둘러보기 → 실제 앱 첫 화면
     'href="#start" data-cta': f'href="{APP_URL}" data-cta',
-    'href="#privacy" data-privacy': 'href="#top" data-privacy',
+    # 처리방침: 앱의 처리방침 화면 (이용 기록 안내가 거기 있음. 2026-12-15 전에는 맨 위로만 감)
+    'href="#privacy" data-privacy': f'href="{APP_URL}privacy" data-privacy',
     # 미리 써 보기: 체험(실제 앱) · 시연(프로토타입 흐름 발표 화면)
     'href="#proto-app" data-preview': f'href="{APP_URL}" data-preview',
     'href="#proto-flow" data-preview': 'href="https://prototype.16.176.230.108.nip.io/flow-script.html?from=landing" data-preview',
@@ -126,6 +127,12 @@ def head(extra: str, title: str = TITLE, url: str = SITE_URL) -> str:
   height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- End Google Tag Manager (noscript) -->
 """
+
+
+def analytics() -> str:
+    """행동 태그 (공유용만). 누른 단추 · 본 섹션을 GTM에 넣음"""
+    js = (HERE / "analytics.js").read_text(encoding="utf-8").replace("__APP_URL__", APP_URL)
+    return f"<script>\n{js}</script>\n"
 
 
 def signup() -> str:
@@ -267,7 +274,7 @@ def build_dist() -> None:
     for key, page in pages.items():
         file, _, title, _ = PAGES[key]
         (DIST / file).write_text(head(extra, title or TITLE, SITE_URL + ("" if key == "index" else file))
-                                 + page + signup() + "</body>\n</html>\n", encoding="utf-8")
+                                 + page + analytics() + signup() + "</body>\n</html>\n", encoding="utf-8")
     used = set(re.findall(r'(?:src|href)="((?:images|brand)/[^"]+)"', allhtml))
     missing = [u for u in used if not (DIST / u).exists()]
     if missing:

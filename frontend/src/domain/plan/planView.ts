@@ -80,6 +80,16 @@ export function applyChange(plan: PlanSnapshot, change: PendingChange): PlanSnap
       ),
     }
   }
+  if (change.kind === 'bulkStatusChange') {
+    const picked = new Map(change.body.changes.map((c) => [c.containerId, c]))
+    return {
+      ...plan,
+      containers: plan.containers.map((c) => {
+        const p = picked.get(c.containerId)
+        return p ? { ...c, status: p.newStatus, checkedDate: kstDateOf(p.pressedAt) } : c
+      }),
+    }
+  }
   if (change.kind === 'blankFill' || change.kind === 'reflection') return { ...plan, containers: applyReviewChange(plan.containers, change) }
   if (change.kind === 'recordContainers') {
     // 통 기록 전 판에만 얹음 (이미 기록한 판이면 서버가 409로 거절함)
@@ -147,6 +157,11 @@ export function applyPending(plan: PlanSnapshot, changes: readonly PendingChange
  * P01 응답 위에 못 보낸 바뀜을 얹음. 사본이 있으면 진행 현황·오늘의 통도 사본에서 다시 셈 (서버 규칙과 같은 식)
  */
 export function overlayToday(today: TodayResponse, changes: readonly PendingChange[]): TodayResponse {
+  // 돌아옴 카드의 통은 몰아 체크를 기기에 남기면 바로 빠짐 (서버 응답 전)
+  const decided = new Set(changes.flatMap((c) => (c.kind === 'bulkStatusChange' ? c.body.changes.map((x) => x.containerId) : [])))
+  if (decided.size > 0 && today.returnContainers.length > 0) {
+    today = { ...today, returnContainers: today.returnContainers.filter((c) => !decided.has(c.containerId)) }
+  }
   if (!today.plan) return today
   const plan = applyPending(today.plan, changes)
   if (plan.containers.length === 0) return { ...today, plan }
