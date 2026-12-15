@@ -1,4 +1,4 @@
-"""PlanEndRouter: P17 판 돌아보기, P18 빈칸 메우기, P19 까닭·양 답, P20 판 결과 (P21 판 결과 고치기는 v1.1)."""
+"""PlanEndRouter: P17 판 돌아보기, P18 빈칸 메우기, P19 까닭·양 답, P20 판 결과, P21 판 결과 고치기."""
 
 from typing import Annotated
 
@@ -13,11 +13,14 @@ from mealprep.prep.plan.controller.dto import (
     PlanReviewResponse,
     ReflectionRequest,
     ReflectionResponse,
+    ResultCorrectionRequest,
+    ResultCorrectionResponse,
 )
 from mealprep.prep.plan.controller.params import PlanIdPath
 from mealprep.prep.plan.domain.portion_guide_policy import PortionAnswer
 from mealprep.prep.plan.domain.reflection import Reason, ReasonAnswer
 from mealprep.prep.plan.domain.values import ContainerStatus
+from mealprep.prep.plan.usecase.correct_plan_result import CorrectPlanResultCommand, CorrectPlanResultUseCase
 from mealprep.prep.plan.usecase.fill_blanks import FillBlanksCommand, FillBlanksUseCase
 from mealprep.prep.plan.usecase.get_plan_result import GetPlanResultUseCase
 from mealprep.prep.plan.usecase.get_plan_review import GetPlanReviewUseCase
@@ -97,5 +100,25 @@ def build_plan_end_router(wiring: PrepWiring) -> APIRouter:
         use_case: Annotated[GetPlanResultUseCase, Depends(wiring.get_plan_result)],
     ) -> PlanResultResponse:
         return PlanResultResponse.of(use_case.execute(user.sub, plan_id))
+
+    @router.patch("/plans/{planId}/result", operation_id="correctPlanResult", response_model=ResultCorrectionResponse)
+    def correct_plan_result(
+        plan_id: PlanIdPath,
+        body: ResultCorrectionRequest,
+        user: user_dep,
+        key: key_dep,
+        use_case: Annotated[CorrectPlanResultUseCase, Depends(wiring.correct_plan_result)],
+    ) -> JSONResponse:
+        outcome = use_case.execute(
+            CorrectPlanResultCommand(
+                sub=user.sub,
+                idempotency_key=key,
+                plan_id=plan_id,
+                container_id=body.container_id,
+                new_status=ContainerStatus(body.new_status),
+            )
+        )
+        response = ResultCorrectionResponse.of(outcome.value, outcome.already_applied)
+        return JSONResponse(response.model_dump(mode="json"), status_code=outcome.status_code)
 
     return router

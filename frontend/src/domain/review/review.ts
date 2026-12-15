@@ -31,6 +31,9 @@ export const PORTIONS: ReadonlyArray<{ value: Extract<PortionAnswer, 'JUST_RIGHT
 ]
 
 /** 15 빈칸 고르기 세 칸 */
+/** 챌린지 판에서 먹음은 사진과 함께 (밀린 체크 · 결과 고치기 안내, 서버 409 PHOTO_REQUIRED도 같은 말) */
+export const PHOTO_ON_REVIEW_NOTE = '먹은 통은 이번 판에서 사진과 함께 남겨요'
+
 export const BLANK_CHOICES: readonly DecidedStatus[] = ['EATEN', 'NOT_EATEN', 'DISCARDED_SPOILED']
 
 export interface ReviewLists {

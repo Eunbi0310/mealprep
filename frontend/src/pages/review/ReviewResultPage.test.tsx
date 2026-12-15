@@ -467,3 +467,63 @@ describe('17 챌린지 완주 표시 (UFR-PREP-380)', () => {
     expect(screen.queryByTestId('challenge-notice')).toBeNull()
   })
 })
+
+describe('17 판 결과 고치기 (P21, UFR-PREP-350)', () => {
+  let patches: Array<{ key: string | null; body: { containerId: number; newStatus: string } }>
+  let patchReply: (() => Response) | null
+
+  beforeEach(() => {
+    patches = []
+    patchReply = null
+    const base = vi.mocked(fetch).getMockImplementation() as (url: string, init: RequestInit) => Promise<Response>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url.endsWith('/api/prep/plans/7/result') && init?.method === 'PATCH') {
+          patches.push({ key: new Headers(init.headers).get('Idempotency-Key'), body: JSON.parse(String(init.body)) })
+          if (patchReply) return patchReply()
+          return json(200, {
+            numbers: { madeCount: 2, eatenCount: 2, notEatenCount: 0, safeDiscardCount: 0, blankCount: 0, completionRate: 1 },
+            personalStandard: null,
+            challengeCompleted: null,
+            alreadyApplied: false,
+          })
+        }
+        return base(url, init)
+      }),
+    )
+  })
+
+  function renderResult() {
+    const router = createMemoryRouter([{ path: PATHS.reviewResult, element: <ReviewResultPage /> }], { initialEntries: [PATHS.reviewResult] })
+    return render(
+      <QueryClientProvider client={createQueryClient()}>
+        <FeedbackProvider>
+          <OutboxSyncBridge />
+          <RouterProvider router={router} />
+        </FeedbackProvider>
+      </QueryClientProvider>,
+    )
+  }
+
+  it('통을 골라 새 상태로 고치면 멱등 키와 함께 P21을 부르고 새 숫자가 보임', async () => {
+    renderResult()
+    fireEvent.click(await screen.findByRole('button', { name: /판 결과 고치기/ }))
+    const eaten = await screen.findAllByRole('radio', { name: '먹음' })
+    fireEvent.click(eaten[1])
+    fireEvent.click(screen.getByRole('button', { name: '이렇게 고치기' }))
+    await waitFor(() => expect(patches).toHaveLength(1))
+    expect(patches[0].key).toBeTruthy()
+    expect(patches[0].body).toEqual({ containerId: 2, newStatus: 'EATEN' })
+    expect(await screen.findByText('판 결과를 고쳤어요')).toBeTruthy()
+  })
+
+  it('다음 판을 이미 시작해 409가 오면 탓하지 않는 말로 안내하고 창은 그대로', async () => {
+    patchReply = () => json(409, { code: 'NEXT_PLAN_STARTED', message: '서버 문구', details: [], context: null })
+    renderResult()
+    fireEvent.click(await screen.findByRole('button', { name: /판 결과 고치기/ }))
+    fireEvent.click((await screen.findAllByRole('radio', { name: '먹음' }))[1])
+    fireEvent.click(screen.getByRole('button', { name: '이렇게 고치기' }))
+    expect(await screen.findByText(/다음 판을 이미 시작해서 이 판 결과는 더 고칠 수 없어요/)).toBeTruthy()
+  })
+})

@@ -6,6 +6,7 @@ import TabLayout from '@/layouts/TabLayout'
 import type { ReactElement } from 'react'
 import LoginPage from '@/pages/auth/LoginPage'
 import SignupPage from '@/pages/auth/SignupPage'
+import CatchUpPage from '@/pages/today/CatchUpPage'
 import ChallengeBoardPage from '@/pages/challenge/ChallengeBoardPage'
 import ChallengeJoinPage from '@/pages/challenge/ChallengeJoinPage'
 import ChallengeNewPage from '@/pages/challenge/ChallengeNewPage'
@@ -50,6 +51,7 @@ const SCREEN_ELEMENTS: Partial<Record<RouteScreenName, () => ReactElement>> = {
   challengeNew: () => <ChallengeNewPage />,
   challengeJoin: () => <ChallengeJoinPage />,
   challengeBoard: () => <ChallengeBoardPage />,
+  catchUp: () => <CatchUpPage />,
 }
 
 function screenRoutes(layout: ScreenLayout): RouteObject[] {

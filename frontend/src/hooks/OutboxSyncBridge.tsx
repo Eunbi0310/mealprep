@@ -113,7 +113,7 @@ export function OutboxSyncBridge() {
         // 서버 판 상태가 바뀌었을 수 있음 (마지막 통 체크 → 판 끝, 돌아보기 → 나만의 기준). 다음에 열 때 새로 받음
         invalidatePlanState(queryClient, { refetchType: 'none' })
         // 먹음 · 되돌림은 반 화면 · 사진 · 달력에도 닿음 (H-1)
-        if (item.kind === 'statusChange') invalidateChallengeViews(queryClient)
+        if (item.kind === 'statusChange' || item.kind === 'bulkStatusChange') invalidateChallengeViews(queryClient)
         // 판 끝 돌아보기를 서버가 받으면 돌아보기·결과(P17 · P20)를 서버 값으로 다시 받음
         if (item.kind === 'blankFill' || item.kind === 'reflection') {
           // 까닭 · 양 답의 응답(정해짐·고쳐짐)은 17 나만의 기준 카드 제목에 씀 (m-7). P20에는 없는 값

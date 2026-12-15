@@ -59,7 +59,8 @@ services:
     volumes:
       # 챌린지 먹음 사진 (PHOTO_STORAGE_DIR=/data/photos). 같은 볼륨을 아침 작업(탈퇴 뒷정리)도 씀
       - photo-data:/data/photos
-    mem_limit: 512m
+    # 비밀번호 해시(argon2id)가 한 번에 64MB를 씀. 요청 스레드 40개가 동시에 계산해도 넘지 않게 (40 x 64MB + 여유)
+    mem_limit: 3g
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)\""]
       interval: 10s
@@ -71,6 +72,34 @@ services:
         condition: service_healthy
       prep-service-migrate:
         condition: service_completed_successfully
+    logging: *default-logging
+    restart: unless-stopped
+
+  # 매일 백업: 03:30 KST에 DB + 사진을 VM의 ~/backup/daily 에 둠 (backup/*.sh, NFR-A5)
+  backup:
+    image: postgres:18
+    entrypoint: ["sh", "/opt/backup/backup-loop.sh"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB:-prep}
+      PGUSER: ${POSTGRES_USER:?POSTGRES_USER를 .env에 넣어 주세요}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD를 .env에 넣어 주세요}
+    volumes:
+      - ./backup:/opt/backup:ro
+      - photo-data:/data/photos:ro
+      - ${BACKUP_DIR:-${HOME}/backup/daily}:/backup
+    init: true
+    mem_limit: 256m
+    healthcheck:
+      # 마지막 성공이 26시간 안이어야 정상
+      test: ["CMD-SHELL", "test -n \"$$(find /backup/.last-success -mmin -1560)\""]
+      interval: 5m
+      timeout: 5s
+      start_period: 2m
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
     logging: *default-logging
     restart: unless-stopped
 

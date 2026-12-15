@@ -8,6 +8,8 @@ from fastapi.responses import JSONResponse
 from mealprep.common.web import AuthenticatedUser
 from mealprep.prep.plan.controller.dto import (
     AdjustContainerCountRequest,
+    BulkStatusChangeRequest,
+    BulkStatusChangeResponse,
     ContainersResponse,
     MyMenuInput,
     RecordContainersRequest,
@@ -18,8 +20,13 @@ from mealprep.prep.plan.controller.dto import (
 from mealprep.prep.plan.controller.params import ContainerIdPath, PlanIdPath
 from mealprep.prep.plan.domain.container import ContainerSpec
 from mealprep.prep.plan.domain.errors import ContainersAlreadyRecordedError
-from mealprep.prep.plan.domain.values import ChangeMethod
+from mealprep.prep.plan.domain.values import ChangeMethod, ContainerStatus
 from mealprep.prep.plan.usecase.adjust_container_count import AdjustContainerCountCommand, AdjustContainerCountUseCase
+from mealprep.prep.plan.usecase.bulk_change_container_status import (
+    BulkChange,
+    BulkChangeCommand,
+    BulkChangeContainerStatusUseCase,
+)
 from mealprep.prep.plan.usecase.change_container_status import (
     ChangeContainerStatusCommand,
     ChangeContainerStatusUseCase,
@@ -118,6 +125,30 @@ def build_container_router(wiring: PrepWiring) -> APIRouter:
             )
         )
         response = StatusChangeResponse.of(outcome.value, outcome.already_applied)
+        return JSONResponse(response.model_dump(mode="json"), status_code=outcome.status_code)
+
+    @router.post(
+        "/plans/{planId}/containers/bulk-status-changes",
+        operation_id="bulkChangeContainerStatus",
+        response_model=BulkStatusChangeResponse,
+    )
+    def bulk_change_container_status(
+        plan_id: PlanIdPath,
+        body: BulkStatusChangeRequest,
+        user: user_dep,
+        key: key_dep,
+        use_case: Annotated[BulkChangeContainerStatusUseCase, Depends(wiring.bulk_change_container_status)],
+    ) -> JSONResponse:
+        changes = tuple(
+            BulkChange(
+                container_id=item.container_id, new_status=ContainerStatus(item.new_status), pressed_at=item.pressed_at
+            )
+            for item in body.changes
+        )
+        outcome = use_case.execute(
+            BulkChangeCommand(sub=user.sub, idempotency_key=key, plan_id=plan_id, changes=changes)
+        )
+        response = BulkStatusChangeResponse.of(outcome.value, outcome.already_applied)
         return JSONResponse(response.model_dump(mode="json"), status_code=outcome.status_code)
 
     return router

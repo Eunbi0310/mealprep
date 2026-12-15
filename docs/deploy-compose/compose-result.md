@@ -126,6 +126,18 @@
 - 판이 끝난 뒤 첫 08:00에 결과를 확정하고, 알림 처리, 탈퇴 뒷정리, 오래된 중복 방지 기록 정리를 함
 - 작업이 실패해도 반복은 계속하며, 종료 코드는 로그에 남음
 
+## 매일 백업 (backup 서비스, 2026-12-15 로컬 확인, 공개 서버에는 아직 안 올림)
+- 매일 03:30 한국 시간에 DB 전체와 챌린지·프로필 사진을 VM의 `~/backup/daily/{날짜_시각}/`에 둠. 처음 켤 때 바로 한 번 만듦
+- 다 만들고 읽히는지 본 뒤에만 정식 이름을 붙임. 마지막 성공이 26시간을 넘으면 `docker compose ps`에 unhealthy로 보임
+- 아직 정하지 않은 것: 14일 지난 백업 지우기(지금은 지우지 않고 쌓임. NFR-A5·NFR-S4와 처리방침은 14일),
+  VM이 통째로 고장 날 때를 위한 바깥 저장소
+- 되살리기 연습(한 달 1번, 사람이 실행). 네트워크 없는 임시 컨테이너에서만 되살리므로 쓰는 DB는 건드리지 않음
+```
+cd ~/workspace/mealprep/deployment/compose && docker run --rm --network none \
+  -v ~/backup/daily:/backup:ro -v ./backup:/opt/backup:ro --entrypoint sh postgres:18 /opt/backup/restore-check.sh
+```
+- 로컬 확인: 백업 → 되살림에서 표 25개 줄 수가 모두 같음. DB에 못 붙으면 실패로 남기고 반복은 계속함
+
 ## 남은 것
 - 카카오·구글 로그인: Cognito 준비 후 위 "되돌리는 법"대로 다시 연결
 - 휴대폰 알림: 현재 로그만 남김. Firebase 키를 받으면 `FCM_BACKEND`를 바꿔야 함

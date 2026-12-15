@@ -35,6 +35,9 @@ import { usePlanPhotos } from '@/hooks/usePhotos'
 import { reviewEntryText, useStartReview } from '@/hooks/useStartReview'
 import { useTodayView } from '@/hooks/useToday'
 import { PATHS } from '@/router/screens'
+import { isCatchUpDismissed, dismissCatchUp } from '@/services/device/catchUpDismiss'
+import { PHOTO_ON_REVIEW_NOTE } from '@/domain/review/review'
+import { useSessionSub } from '@/hooks/useSession'
 import { onOutboxRejected } from '@/services/outbox/rejections'
 import { formatDate, kstDateTime } from '@/utils/kstDate'
 import { MOTION_MS, replayClass, useAppear, useLargeText, vibrateTap } from '@/utils/motion'
@@ -65,6 +68,12 @@ export default function TodayPage() {
   const eatBtn = useRef<HTMLButtonElement>(null)
   const cardRef = useRef<HTMLElement>(null)
 
+  const sub = useSessionSub()
+  // 돌아옴 카드 (UFR-PREP-240): 지난 통이 있고 오늘 "나중에"를 누르지 않았을 때만
+  const [laterDone, setLaterDone] = useState(false)
+  const returnCount = today?.returnContainers.length ?? 0
+  const showCatchUp = phase === 'active' && returnCount > 0 && !laterDone && !isCatchUpDismissed(sub, view.todayIso)
+
   const plan = today?.plan ?? null
   const photoRequired = today?.challengePhotoRequired === true
   const { photos, addPhoto, dropPhoto } = usePlanPhotos(plan?.planId ?? null)
@@ -79,6 +88,16 @@ export default function TodayPage() {
         return true
       }),
     [],
+  )
+  // 몰아 체크가 챌린지 판 사진 규칙으로 거절됨 → 탓하지 않는 말로 (같은 말을 15 · 결과 고치기도 씀)
+  useEffect(
+    () =>
+      onOutboxRejected((item, error) => {
+        if (item.kind !== 'bulkStatusChange' || error.code !== 'PHOTO_REQUIRED') return false
+        toast(`${PHOTO_ON_REVIEW_NOTE}. 못 먹음 · 상해서 버림만 여기서 정할 수 있어요`)
+        return true
+      }),
+    [toast],
   )
   const todayBox = phase === 'active' ? (today?.todayContainer ?? null) : null
   const todayId = todayBox?.containerId ?? null
@@ -237,6 +256,16 @@ export default function TodayPage() {
 
         {phase === 'active' && (
           <div className="stack-xxl" data-appear={appearing} key="A">
+            {showCatchUp && (
+              <CatchUpCard
+                count={returnCount}
+                onStart={() => navigate(PATHS.catchUp, { state: { navDir: 'forward' } })}
+                onLater={() => {
+                  dismissCatchUp(sub, view.todayIso)
+                  setLaterDone(true)
+                }}
+              />
+            )}
             {largeText ? [todayGroup, summary, storageRow] : [summary, todayGroup, storageRow]}
           </div>
         )}
@@ -291,6 +320,27 @@ export default function TodayPage() {
         onClose={() => setCountMode(null)}
       />
     </>
+  )
+}
+
+/** 돌아옴 카드 (v1.1, UFR-PREP-240): 오늘의 통 위. 저절로 열리는 창이 아니라 카드 */
+function CatchUpCard({ count, onStart, onLater }: { count: number; onStart: () => void; onLater: () => void }) {
+  return (
+    <section className="card-guide stack-s catch-up-card" aria-labelledby="catchUpTitle">
+      <div className="stack-s">
+        <p className="t-h3" id="catchUpTitle">
+          돌아왔네요. 지난 통 {count}개를 한 번에 정할까요?
+        </p>
+        <div className="btn-pair">
+          <button type="button" className="btn btn-primary" onClick={onStart}>
+            정하기
+          </button>
+          <button type="button" className="btn btn-text is-sub" onClick={onLater}>
+            나중에
+          </button>
+        </div>
+      </div>
+    </section>
   )
 }
 

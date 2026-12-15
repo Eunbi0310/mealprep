@@ -3,7 +3,7 @@
 # ${AUTH_VERIFIER_UPSTREAM}만 바꿈
 #
 # v1.1: 배포 진입점(deployment/compose/snippets/gateway-locations.conf)과 같은 규칙
-# /api/auth/**    토큰 없이 prep-service로 (A01 ~ A06, 요청 수 제한). 사용자 머리글은 비움
+# /api/auth/**    토큰 없이 prep-service로 (A01 ~ A07, 요청 수 제한). 사용자 머리글은 비움
 # /api/prep/**    서버가 서명한 접근 토큰 필수: auth_request -> auth-verifier(local-token) -> 통과하면
 #                 X-Mealprep-User-Sub를 토큰의 sub로 덮어씀. 들어온 사용자 머리글은 버림, X-Request-Id 넣음
 #                 토큰 없음·틀림·만료 -> 401 {"message":"Unauthorized"} (운영 진입점과 같은 모양, ADR-011)
@@ -29,9 +29,10 @@ upstream auth_verifier_upstream {
     server ${AUTH_VERIFIER_UPSTREAM};
 }
 
-# 요청 수 제한 (배포와 같은 값): /api/auth/ IP당 분당 30(버스트 20), 초대 번호 IP당 분당 30(버스트 10)
-limit_req_zone $binary_remote_addr zone=auth:10m rate=30r/m;
-limit_req_zone $binary_remote_addr zone=invite:10m rate=30r/m;
+# 요청 수 제한 (배포와 같은 값): 가입·로그인 IP당 분당 180(버스트 60), 토큰 갱신·로그아웃 600(버스트 120), 초대 번호 180(버스트 60)
+limit_req_zone $binary_remote_addr zone=auth:10m rate=180r/m;
+limit_req_zone $binary_remote_addr zone=session:10m rate=600r/m;
+limit_req_zone $binary_remote_addr zone=invite:10m rate=180r/m;
 limit_req_status 429;
 
 server {
@@ -96,10 +97,22 @@ server {
     }
 
     # ---------------------------------------------------
-    # 인증 경로 A01 ~ A06 (토큰 없이, 쿠키·본문만)
+    # 인증 경로 A01 ~ A07 (토큰 없이, 쿠키·본문만)
     # ---------------------------------------------------
     location /api/auth/ {
-        limit_req zone=auth burst=20 nodelay;
+        limit_req zone=auth burst=60 nodelay;
+        proxy_set_header Host $host;
+        proxy_set_header X-Mealprep-User-Sub "";
+        proxy_set_header X-Mealprep-User-Groups "";
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://prep_upstream;
+    }
+
+    # 앱을 열 때마다 부르는 토큰 갱신·로그아웃은 따로 셈 (H-2, 반 전체가 함께 열어도 로그인 한도를 쓰지 않게)
+    location ~ ^/api/auth/(token/refresh|logout)$ {
+        limit_req zone=session burst=120 nodelay;
         proxy_set_header Host $host;
         proxy_set_header X-Mealprep-User-Sub "";
         proxy_set_header X-Mealprep-User-Groups "";
@@ -128,7 +141,7 @@ server {
 
     # 초대 번호 조회·참여: 번호 대입을 막으려고 요청 수 제한
     location ~ ^/api/prep/challenge-invites/ {
-        limit_req zone=invite burst=10 nodelay;
+        limit_req zone=invite burst=60 nodelay;
         auth_request /_auth_verify;
         auth_request_set $auth_sub $upstream_http_x_auth_sub;
         proxy_set_header Host $host;

@@ -812,7 +812,7 @@ graph LR
 | D-51 | 비밀 키 | `AUTH_TOKEN_SECRET` 하나를 prep-service(서명)·auth-verifier(확인)가 나눔 (32바이트 이상). 비대칭 키는 VM 1대라 실익 작아 안 씀 | 단순 |
 | D-52 | 비밀번호 저장 | argon2id (`argon2-cffi`, 기본 값 time 3·memory 64MiB·parallel 1). 3.15용 wheel이 없으면 `hashlib.scrypt`(n=2^15, r=8, p=1) | OWASP 권장 1순위, 확인 필요 |
 | D-53 | 아이디·비밀번호·닉네임 | 아이디 `^[A-Za-z0-9_]{4,20}$`(소문자로 저장, 고유), 비밀번호 8 ~ 64자·영문+숫자·아이디와 다름, 닉네임 `^[가-힣A-Za-z0-9]{2,10}$`(겹쳐도 됨) | 가정 값 |
-| D-54 | 로그인 실패 제한 | 같은 아이디 5번 연속 실패 → 10분 잠금 (429 `LOGIN_LOCKED`), 진입점 IP당 `/api/auth/` 분당 30회(버스트 20) | 반 30명이 한 IP로 들어와도 막히지 않는 값 |
+| D-54 | 로그인 실패 제한 | 같은 아이디 5번 연속 실패 → 10분 잠금 (429 `LOGIN_LOCKED`), 진입점 IP당 `/api/auth/` 분당 180회(버스트 60), 토큰 갱신·로그아웃은 따로 600회(버스트 120) (H-2, 2026-12-15 늘림) | 반 30명이 한 IP로 들어와도 막히지 않는 값 |
 | D-55 | 체험판 | `account_type` TRIAL (아이디·비밀번호·닉네임 NULL). 갱신 쿠키가 유일한 열쇠 → 로그아웃·쿠키 지우기 뒤 못 들어옴 (화면이 미리 알림). 반 챌린지 만들기·참여는 회원만 (403 `MEMBER_ACCOUNT_REQUIRED`, 가입하면 기록 이어 감) | 서버 사진은 되찾을 수 있는 계정에만 |
 | D-56 | v1.0 체험 계정 | 0002가 줄을 지우지 않음 (모두 TRIAL). `trial-{UUID}` 줄은 A06으로 한 번만 새 토큰으로 옮김 (`LEGACY_TRIAL_CLAIM_ENABLED`, 옮김 기간 뒤 false) | 배포 DB 데이터 보존 |
 | D-57 | `dev-` 토큰 | 배포·로컬 진입점 모두 폐지. `AUTH_MODE=dev`는 화면이 Prism(목업)만 쓸 때만 남김 | A-4 |
@@ -860,10 +860,10 @@ graph LR
 
 | location | 처리 |
 |---------|-----|
-| `/api/auth/` | `limit_req zone=auth`(IP 분당 30, 버스트 20), `X-Mealprep-User-Sub`·Groups 비움, prep-service로 |
+| `/api/auth/` | `limit_req zone=auth`(IP 분당 180, 버스트 60. 토큰 갱신·로그아웃만 `zone=session` 600·120), `X-Mealprep-User-Sub`·Groups 비움, prep-service로 |
 | `= /_auth_verify` (internal) | auth-verifier `/verify`, 본문 안 넘김, 2초·5초 시간 제한 (지금 주석 그대로) |
 | `~ ^/api/prep/plans/\d+/containers/\d+/eaten-photo$` | auth_request + `client_max_body_size 2m` (전체 1m 그대로) |
-| `~ ^/api/prep/challenge-invites/` | auth_request + `limit_req zone=invite`(IP 분당 30, 버스트 10) |
+| `~ ^/api/prep/challenge-invites/` | auth_request + `limit_req zone=invite`(IP 분당 180, 버스트 60) |
 | `/api/prep/` | auth_request, `X-Mealprep-User-Sub $auth_sub`, Groups 비움 |
 | 로컬만 | CORS 허용 출처 하나 + `Access-Control-Allow-Credentials: true` (쿠키). 배포는 같은 출처라 CORS 없음 |
 
@@ -1081,7 +1081,7 @@ graph LR
 - 규칙 숫자(챌린지 일수 1 ~ 14·기본 7, 시작일 +30일, 초대 번호 6자, 사진 목록 30장)는 `RuleConfig`(지금처럼)  
 - 지우는 값 (Cognito·소셜 안 씀): `COGNITO_BACKEND`·`COGNITO_USER_POOL_ID`(prep·worker는 `local` 고정으로 남겨도 됨, 백A가  
   정리), 화면 `COGNITO_*`·`OAUTH_REDIRECT_URI`·`DEV_LOGIN_PROVIDER`, `KAKAO_*`·`GOOGLE_*`  
-- 진입점 요청 수 제한 값(분당 30 등)은 nginx 설정 파일 값 (시크릿·주소·포트 아님)
+- 진입점 요청 수 제한 값(분당 180 등)은 nginx 설정 파일 값 (시크릿·주소·포트 아님)
 
 **화면 (`runtime-env.js`)**
 
@@ -1127,7 +1127,7 @@ graph LR
 | V-4 | 체험판 오래 안 쓴 계정 지우기·사진 보관 기한(챌린지 끝난 뒤) | 둘 다 안 지움 (탈퇴 때만) | 법률 검토 때 |
 | V-5 | 닉네임 바꾸기 | 만들지 않음 | 다음 판 |
 | V-6 | 처리방침 문구 전체 | 15-8 목록으로 프론트A가 씀, 법률 검토 전 | 사용자 팀 |
-| V-7 | 사진 볼륨 백업 | 없음 (DB 백업만) | 파이프 배포 때 |
+| V-7 | 사진 볼륨 백업 | 매일 백업에 사진도 넣음 (`deployment/compose/backup/`, 2026-12-15 로컬 확인, 배포 전) | 파이프 배포 때 |
 
 ### 15-11. 두 번째 피드백 (G-1 ~ G-6)
 
@@ -1158,6 +1158,8 @@ graph LR
 | D-88 | 묶을 판이 그만둔(QUIT) 참가에 묶여 있으면 그 줄의 `plan_id`를 비우고 새 참가로 옮김. 참여 중(JOINED) 다른 참가(기간 끝난 챌린지 포함)에 묶인 판, 이미 다른 판이 묶인 참가는 묶지 않음 | `uq_challenge_participations_plan`(판은 한 참가에만). 반 화면은 JOINED만 읽고 묶인 판에서만 찾으므로(D-81) 옛 챌린지 사람에게 새 기록이 안 보임 |
 | D-89 | 연결 전에 먹은 통은 사진 없이도 먹은 통·완료율·달력에 셈. 이미 EATEN인 통의 P11 "먹음"은 사진 검사 없이 그대로 무시(IGNORE_SAME). EATEN으로 바뀌는 먹음만 사진 필수 | 먹은 통 수는 통 상태에서 세므로 사진과 무관. 사진 검사를 상태가 바뀔 때만 |
 | D-90 | P32를 이미 EATEN인 통에 보내면 사진만 올리고 처음 누른 시각·날짜·이력은 그대로 (`alreadyApplied` true). P01 통마다 `challengePhotoId`(`ChallengePlanQuery.photo_ids`, 챌린지 밖 판은 null) | 화면이 "아직 반에 안 올린 통"을 앎. 동작은 원래 그랬고 시험으로 못 박음 |
+| D-91 | 돌아옴 카드 통 수(P01 `returnContainers`) = min(지난 먹을 날 중 체크 0개인 날 수, 지난 먹을 날 수 − 체크된 통 수). 몰아 체크의 누른 날은 오늘이라, 날 수만 보면 정한 뒤에도 카드가 다시 뜸 (UFR-PREP-240) |
+| D-92 | 판 결과 고치기(P21)는 최신 값·완주만 바뀜. 나만의 기준은 만든 통 수와 돌아보기 답으로만 정해져 그대로임 (UFR-PREP-350) |
 
 - 바뀐 원칙: NFR-S6 "내 메뉴는 본인에게만" → 챌린지에 묶인 판만 같은 반 참여자에게도 보임. 묶이지 않은 판은 그대로 본인만  
 - D-77 대안 "먹을 날 순서": 앞당겨·미뤄 먹으면 날짜가 틀려 안 씀. 대신 기간 밖 날짜가 올 수 있음 →  
@@ -1283,6 +1285,10 @@ graph LR
 | TC-164 | 기록 있는 체험판에서 기존 계정 로그인 (H-5) | 아이디·비밀번호 확인(A07 `POST /api/auth/login/check`, 204, 세션·쿠키 그대로, 틀린 횟수·잠금은 A02와 함께 셈) → 틀리면 오류만, 맞으면 옮겨지지 않는다는 확인 창. 닫으면 체험판 그대로. 로그인 뒤 그 계정 기록만 보임. 기록 없는 체험판은 확인 없이 로그인, 비밀번호가 틀리면 체험판 그대로 |
 | TC-165 | 초대 링크 → 체험판으로 참여 → 로그인 (H-5) | 초대 화면으로 되돌아와 참여됨 |
 | TC-166 | 로그인 전에 초대 링크 열기 (H-5) | 가입·로그인 안내, 로그인하면 초대 화면으로 되돌아와 반이 보임 |
+| TC-167 | 지난 이틀 비운 판 → 돌아옴 카드 → 모두 먹음 (UFR-PREP-240) | P12 200, 2통 먹음, 오늘로 돌아오고 새로 열어도 카드 없음 |
+| TC-168 | 돌아옴 카드에서 "나중에" | 그날은 다시 안 뜸, 통은 안 정함 그대로 |
+| TC-169 | 반 챌린지 판의 밀린 체크 | "먹음"·"모두 먹음" 없음, 못 먹음만 남김 |
+| TC-170 | 끝난 판 결과 고치기 → 다음 판 시작 뒤 (UFR-PREP-350) | 완료율 새 값, 확정 값 그대로 / 409 |
 
 **검증 기록 (실제 실행, 2026-12-15)**
 

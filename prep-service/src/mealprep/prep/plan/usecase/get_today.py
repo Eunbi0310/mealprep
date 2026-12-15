@@ -6,7 +6,9 @@
 - 판 사본(`plan`)은 통 기록 전·진행 중·판 끝남일 때. 진행 현황은 진행 중·판 끝남(지금 통 상태, 남은 = 빈칸)
 - 앱 안내(`appNotices`): 오늘 날짜 알림 기록 중 닿지 않은 것 (끝내 실패·받을 수 없음·응답 없음·앱 안내, NFR-A4)
 - 외부 호출 0개. v1.1 칸 중 챌린지(`challengeId`·`challengePhotoRequired`)만 채움 (참여 중 챌린지, 판이 묶였으면
-  사진 필수). 도시락 싼 날 수·몇 판째·돌아옴 대상·맛 바꾸기 링크는 채우지 않음
+  사진 필수). 도시락 싼 날 수·몇 판째·맛 바꾸기 링크는 채우지 않음.
+  돌아옴 대상 지난 통(`returnContainers`)은 진행 중 판만 채움
+  (오늘 앞 먹을 날 중 체크 0개인 날 수만큼 "안 정함" 통을 앞 번호부터)
 """
 
 from collections.abc import Mapping
@@ -19,7 +21,7 @@ from mealprep.prep.challenge.usecase.plan_query import ChallengePlanQuery, NoCha
 from mealprep.prep.member.domain.member import ConsentStatus
 from mealprep.prep.member.usecase.interfaces import MemberRepository
 from mealprep.prep.plan.domain.container import Container
-from mealprep.prep.plan.domain.plan import Plan
+from mealprep.prep.plan.domain.plan import Plan, ReturnGuidePolicy
 from mealprep.prep.plan.domain.plan_result import PlanEndSummary, PlanResult
 from mealprep.prep.plan.domain.values import PlanStatus, Progress
 from mealprep.prep.plan.usecase.interfaces import (
@@ -95,6 +97,7 @@ class TodayResult:
         challenge_id: 참여 중 챌린지 번호 (끝난 뒤 설정 일수까지, 없으면 None)
         challenge_photo_required: 마지막 판이 참여 중 챌린지에 묶였는지 (먹음에 사진 필수)
         challenge_bound: 마지막 판이 챌린지에 묶였는지 (그만둔 챌린지 포함, 09 메뉴 이름 안내 글용)
+        return_containers: 돌아옴 대상 지난 통 (진행 중 판만, 없으면 빈 값, UFR-PREP-240)
     """
 
     status: TodayStatus
@@ -110,6 +113,7 @@ class TodayResult:
     challenge_id: int | None = None
     challenge_photo_required: bool = False
     challenge_bound: bool = False
+    return_containers: tuple[Container, ...] = ()
 
 
 class GetTodayUseCase:
@@ -179,7 +183,7 @@ class GetTodayUseCase:
                 )
             plan = self._plans.lock(latest_id, member.id)
             judgement = self._judge.execute(plan, now)
-            today = self._build(plan, judgement.result, member.notification_status, member.id)
+            today = self._build(plan, judgement.result, member.notification_status, member.id, kst_date(now))
             self._uow.commit()
             return replace(
                 today,
@@ -189,7 +193,9 @@ class GetTodayUseCase:
                 challenge_bound=self._challenge.is_bound(plan.id),
             )
 
-    def _build(self, plan: Plan, result: PlanResult | None, consent: ConsentStatus, member_id: int) -> TodayResult:
+    def _build(
+        self, plan: Plan, result: PlanResult | None, consent: ConsentStatus, member_id: int, today: date
+    ) -> TodayResult:
         last_plan_id = self._lifecycle.find_last_ended_plan_id(member_id)
         if plan.status is PlanStatus.ENDED and result is not None:
             schedule = self._schedules.find_by_plan(plan.id)
@@ -207,6 +213,7 @@ class GetTodayUseCase:
                 plan=self._snapshot(plan),
             )
         in_progress = plan.status is PlanStatus.IN_PROGRESS
+        snapshot = self._snapshot(plan)
         return TodayResult(
             status=TodayStatus(plan.status.value),
             plan_id=plan.id,
@@ -216,7 +223,8 @@ class GetTodayUseCase:
             next_plan_date=None,
             last_plan_id=last_plan_id,
             notification_status=consent,
-            plan=self._snapshot(plan),
+            plan=snapshot,
+            return_containers=self._return_containers(plan, snapshot, today),
         )
 
     @staticmethod
@@ -232,6 +240,11 @@ class GetTodayUseCase:
             notification_status=consent,
             plan=None,
         )
+
+    @staticmethod
+    def _return_containers(plan: Plan, snapshot: PlanSnapshot, today: date) -> tuple[Container, ...]:
+        checked = {c.container.container_id: c.checked_date for c in snapshot.containers if c.checked_date is not None}
+        return tuple(ReturnGuidePolicy.pick(plan, today, checked))
 
     def _snapshot(self, plan: Plan) -> PlanSnapshot:
         checked: Mapping[int, date] = self._histories.find_checked_dates(plan.id)

@@ -5,19 +5,20 @@
  * - P22 · P15 · P16은 응답을 기다림 (보낼 목록 7개 경로 밖)
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { useFeedback } from '@/components/common/feedbackContext'
-import type { BlankFillRequest, ReflectionRequest } from '@/domain/plan/types'
+import type { BlankFillRequest, ReflectionRequest, ResultCorrectionRequest } from '@/domain/plan/types'
 import { hasReflectionAnswer, minDaysFromError, nextDaysRuleOf } from '@/domain/review/review'
 import { PATHS } from '@/router/screens'
 import { track } from '@/services/analytics/track'
 import { ApiError } from '@/services/api/errors'
 import { reviewService } from '@/services/api/reviewService'
-import { addOutboxItem } from '@/services/outbox/outboxStore'
+import { addOutboxItem, newIdempotencyKey } from '@/services/outbox/outboxStore'
 import { flushOutbox } from '@/services/outbox/outboxSync'
-import type { PrepBody } from '@/types/api'
+import type { PrepBody, PrepJson } from '@/types/api'
 import { formatDate } from '@/utils/kstDate'
+import { invalidateChallengeViews } from './useChallenge'
 import { queryKeys } from './queryKeys'
 import { useOutboxItems } from './useOutbox'
 import { useSessionSub } from './useSession'
@@ -91,6 +92,35 @@ export function useReviewActions() {
   )
 
   return { fillBlanks, recordReflection }
+}
+
+/**
+ * P21 판 결과 고치기 (응답을 기다림, 보낼 목록 아님). 멱등 키는 같은 고침이 끝날 때까지 그대로 (끊겨서 다시 눌러도 한 번만 반영)
+ * - 받으면 결과(P20)에 새 숫자·기준·완주를 바로 얹고, 오늘 값(P01)·돌아보기(P17)는 다시 받게 함
+ */
+export function useCorrectPlanResult() {
+  const sub = useSessionSub()
+  const queryClient = useQueryClient()
+  const keyRef = useRef<{ sig: string; key: string } | null>(null)
+  return useMutation({
+    mutationFn: ({ planId, body }: { planId: number; body: ResultCorrectionRequest }) => {
+      const sig = `${planId}:${body.containerId}:${body.newStatus}`
+      if (keyRef.current?.sig !== sig) keyRef.current = { sig, key: newIdempotencyKey() }
+      return reviewService.correctPlanResult(planId, body, keyRef.current.key)
+    },
+    onSuccess: (res, { planId }) => {
+      keyRef.current = null
+      queryClient.setQueryData(queryKeys.planResult(sub, planId), (old: PrepJson<'getPlanResult'> | undefined) =>
+        old ? { ...old, numbers: res.numbers, personalStandard: res.personalStandard, challengeCompleted: res.challengeCompleted ?? null } : old,
+      )
+      void queryClient.invalidateQueries({ queryKey: queryKeys.planResult(sub, planId) })
+      void queryClient.invalidateQueries({ queryKey: ['planReview'] })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.today(sub) })
+      void queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['calendarDay'] })
+      invalidateChallengeViews(queryClient)
+    },
+  })
 }
 
 /** P22 다음 판까지 일수. 받은 뒤 오늘 값(P01)을 다시 받음 (10 상태 C 예정일) */

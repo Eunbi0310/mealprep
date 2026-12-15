@@ -545,6 +545,30 @@ class Plan:
             remaining_blank_count=self.progress().remaining_count,
         )
 
+    def correct_container_status(
+        self, container_id: int, new_status: ContainerStatus, at: datetime
+    ) -> StatusHistory | None:
+        """끝난 판의 통 하나를 고침 (P21, 방법 "판 결과 고침"). 같은 상태면 바꾸지 않음.
+
+        Args:
+            container_id: 통 번호
+            new_status: 새 상태
+            at: 고친 시각 (누른 시각 = 받은 시각)
+
+        Returns:
+            남길 상태 이력 (바뀌지 않았으면 None)
+
+        Raises:
+            ContainerNotFoundError: 이 판에 없는 통 번호
+        """
+        current = self.find_container(container_id)
+        if current is None:
+            raise ContainerNotFoundError([container_id])
+        if current.status is new_status:
+            return None
+        self._set_status(current, new_status)
+        return self._history(current, new_status, ChangeMethod.RESULT_CORRECTION, at)
+
     def mark_spoiled(self, container_ids: Iterable[int], at: datetime) -> list[StatusHistory]:
         """돌아보기에서 "상함이 보임"을 고른 못 먹음 통을 "상해서 버림"으로 바꿈 (방법 REVIEW, FR-07-3).
 
@@ -581,3 +605,35 @@ class Plan:
             pressed_at=at,
             received_at=at,
         )
+
+
+class ReturnGuidePolicy:
+    """돌아옴 대상 지난 통을 고름 (P01, UFR-PREP-240).
+
+    지난 먹을 날(오늘은 빼고) 중 체크가 0개인 날 수만큼 "안 정함" 통을 앞 번호부터 고름. 진행 중 판만.
+    """
+
+    @staticmethod
+    def pick(plan: Plan, today: date, checked_dates: Mapping[int, date]) -> list[Container]:
+        """돌아옴 대상 통.
+
+        Args:
+            plan: 판
+            today: 오늘 (한국 날짜)
+            checked_dates: 지금 체크된 통의 누른 날 (통 번호 → 한국 날짜)
+
+        Returns:
+            통 목록 (통 번호 오름차순, 없으면 빈 목록)
+        """
+        if plan.status is not PlanStatus.IN_PROGRESS:
+            return []
+        past_days = [day for day in plan.meal_dates if day < today]
+        pressed_days = {
+            checked_dates[c.container_id] for c in plan.containers if c.is_checked and c.container_id in checked_dates
+        }
+        empty_days = sum(1 for day in past_days if day not in pressed_days)
+        # 몰아 체크의 누른 날은 오늘이라 지난 날이 계속 빈 날로 남음 → 지난 날 수에서 이미 체크한 통 수를 빼 상한을 둠
+        checked_count = sum(1 for c in plan.containers if c.is_checked)
+        count = max(0, min(empty_days, len(past_days) - checked_count))
+        undecided = [c for c in plan.sorted_containers() if not c.is_checked]
+        return undecided[:count]

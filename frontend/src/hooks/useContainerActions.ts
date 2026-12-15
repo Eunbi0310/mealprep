@@ -85,5 +85,27 @@ export function useContainerActions() {
     [sub],
   )
 
-  return { changeStatus, adjustCount }
+  /** 밀린 체크 한 번에 하기 (P12): 요청 하나 = 보낼 목록 한 건. 방법은 늘 "그때" (서버 규칙) */
+  const bulkChange = useCallback(
+    async (planId: number, picks: ReadonlyArray<{ containerId: number; newStatus: Exclude<ContainerStatus, 'UNDECIDED'> }>): Promise<OutboxItem | null> => {
+      if (!sub || picks.length === 0) return null
+      const pressedAt = kstDateTime()
+      const item = await addOutboxItem(sub, {
+        kind: 'bulkStatusChange',
+        planId,
+        body: { changes: picks.map((p) => ({ containerId: p.containerId, newStatus: p.newStatus, pressedAt })) },
+      })
+      for (const p of picks) {
+        track({
+          name: 'meal_check',
+          params: { status: CHECK_STATUS[p.newStatus], check_method: 'correction', with_photo: 'no', place: 'today' },
+        })
+      }
+      void flushOutbox()
+      return item
+    },
+    [sub],
+  )
+
+  return { changeStatus, adjustCount, bulkChange }
 }

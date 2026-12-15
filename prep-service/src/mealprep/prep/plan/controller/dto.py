@@ -32,8 +32,10 @@ from mealprep.prep.plan.domain.plan_result import PlanEndSummary
 from mealprep.prep.plan.domain.portion_guide_policy import PortionAnswer
 from mealprep.prep.plan.domain.reflection import Reason, ReasonAnswer
 from mealprep.prep.plan.domain.values import ContainerStatus, MenuKind, PlanStatus, Progress
+from mealprep.prep.plan.usecase.bulk_change_container_status import BulkChangeResult
 from mealprep.prep.plan.usecase.change_container_status import StatusChangeResult
 from mealprep.prep.plan.usecase.containers_result import ContainersResult
+from mealprep.prep.plan.usecase.correct_plan_result import CorrectionResult
 from mealprep.prep.plan.usecase.fill_blanks import BlankFillResult
 from mealprep.prep.plan.usecase.get_calendar import CalendarDayResult
 from mealprep.prep.plan.usecase.get_plan_guide import PlanGuideResult
@@ -528,7 +530,7 @@ class TodayResponse(CamelModel):
             progress=ProgressDto.of(result.progress) if result.progress else None,
             lunchbox_days=None,
             plan_ordinal=None,
-            return_containers=[],
+            return_containers=[ContainerDto.of(c) for c in result.return_containers],
             show_flavor_link=None,
             plan_end_summary=PlanEndSummaryDto.of(result.plan_end_summary) if result.plan_end_summary else None,
             next_plan_date=result.next_plan_date,
@@ -588,6 +590,57 @@ class StatusChangeResponse(CamelModel):
             lunchbox_days=None,
             late_check=result.late_check,
             already_applied=already_applied or not result.changed,
+        )
+
+
+# ---------------------------------------------------------------- P12
+
+
+class BulkStatusChangeItem(RequestModel):
+    """`BulkStatusChangeItem`."""
+
+    container_id: ContainerIdInput
+    new_status: DecidedStatus
+    pressed_at: IsoDateTime
+
+
+class BulkStatusChangeRequest(RequestModel):
+    """`BulkStatusChangeRequest` (통 번호 겹침 없음)."""
+
+    changes: list[BulkStatusChangeItem] = Field(min_length=1, max_length=28)
+
+    @model_validator(mode="after")
+    def _unique_containers(self) -> BulkStatusChangeRequest:
+        _unique_container_ids([item.container_id for item in self.changes])
+        return self
+
+
+class BulkStatusResultItemDto(CamelModel):
+    """`BulkStatusChangeResponse.results` 한 줄."""
+
+    container_id: int
+    result: Literal["APPLIED", "ALREADY_APPLIED"]
+
+
+class BulkStatusChangeResponse(CamelModel):
+    """`BulkStatusChangeResponse`."""
+
+    results: list[BulkStatusResultItemDto]
+    progress: ProgressDto
+    lunchbox_days: int | None
+    already_applied: bool
+
+    @classmethod
+    def of(cls, result: BulkChangeResult, already_applied: bool) -> BulkStatusChangeResponse:
+        """결과에서 만듦."""
+        return cls(
+            results=[
+                BulkStatusResultItemDto(container_id=cid, result="APPLIED" if changed else "ALREADY_APPLIED")
+                for cid, changed in result.results
+            ],
+            progress=ProgressDto.of(result.progress),
+            lunchbox_days=result.lunchbox_days,
+            already_applied=already_applied,
         )
 
 
@@ -828,6 +881,40 @@ class PlanResultResponse(CamelModel):
                 first_days=view.next_schedule.first_days,
             ),
             challenge_completed=view.challenge_completed,
+        )
+
+
+class ResultCorrectionRequest(RequestModel):
+    """`ResultCorrectionRequest`."""
+
+    container_id: ContainerIdInput
+    new_status: DecidedStatus
+
+
+class ResultCorrectionResponse(CamelModel):
+    """`ResultCorrectionResponse`."""
+
+    numbers: ResultNumbersDto
+    personal_standard: PersonalStandardDto | None
+    challenge_completed: bool | None
+    already_applied: bool
+
+    @classmethod
+    def of(cls, result: CorrectionResult, already_applied: bool) -> ResultCorrectionResponse:
+        """결과에서 만듦."""
+        numbers = result.numbers
+        return cls(
+            numbers=ResultNumbersDto(
+                made_count=numbers.made_count,
+                eaten_count=numbers.eaten_count,
+                not_eaten_count=numbers.not_eaten_count,
+                safe_discard_count=numbers.safe_discard_count,
+                blank_count=numbers.blank_count,
+                completion_rate=numbers.completion_rate,
+            ),
+            personal_standard=PersonalStandardDto.of(result.standard) if result.standard is not None else None,
+            challenge_completed=result.challenge_completed,
+            already_applied=already_applied,
         )
 
 

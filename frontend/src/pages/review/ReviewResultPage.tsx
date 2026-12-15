@@ -17,6 +17,7 @@ import { useFeedback } from '@/components/common/feedbackContext'
 import { Icon, IconMark } from '@/components/common/Icon'
 import { MenuStack } from '@/components/common/MenuThumb'
 import { SummaryCard } from '@/components/common/SummaryCard'
+import { ResultCorrectSheet } from '@/components/review/ResultCorrectSheet'
 import { NextPlanSheet } from '@/components/review/NextPlanSheet'
 import { NotificationConsentSheet } from '@/components/review/NotificationConsentSheet'
 import { ReviewNotice, ReviewSkeleton } from '@/components/review/ReviewNotice'
@@ -26,10 +27,12 @@ import {
   cellsFromNumbers,
   cheerTextOf,
   daysSinceEnd,
+  type DecidedStatus,
   minDaysFromError,
   NEXT_SCHEDULE_DAYS,
   nextDaysRuleOf,
   resultStatsOf,
+  PHOTO_ON_REVIEW_NOTE,
   reviewStepText,
   sameCounts,
   screenDaysText,
@@ -37,7 +40,7 @@ import {
   tooMuchCountOf,
   toServerDays,
 } from '@/domain/review/review'
-import { usePlanResult, usePlanReview, useSetNextSchedule } from '@/hooks/useReview'
+import { useCorrectPlanResult, usePlanResult, usePlanReview, useSetNextSchedule } from '@/hooks/useReview'
 import { useKstToday } from '@/hooks/useSession'
 import { useReviewPlan } from '@/hooks/useReviewPlan'
 import { PATHS } from '@/router/screens'
@@ -61,6 +64,8 @@ function challengeNoticeOf(completed: boolean | null | undefined, noRecord: bool
 
 /** 다음 판 정하기가 끊김으로 안 될 때 (서버 문구가 없을 때만) */
 const SCHEDULE_OFFLINE_TEXT = '연결을 확인한 뒤 다시 눌러 주세요'
+/** 다음 판을 이미 시작해 결과를 고칠 수 없을 때 (409, 탓하지 않는 말) */
+const CORRECT_LOCKED_TEXT = '다음 판을 이미 시작해서 이 판 결과는 더 고칠 수 없어요. 기록은 그대로 남아 있어요'
 
 export default function ReviewResultPage() {
   const [params] = useSearchParams()
@@ -93,6 +98,9 @@ export default function ReviewResultPage() {
   }, [flow, flowPlanId])
 
   const [sheet, setSheet] = useState<'flow' | 'change' | null>(null)
+  const [correctOpen, setCorrectOpen] = useState(false)
+  const [correctError, setCorrectError] = useState<string | null>(null)
+  const correct = useCorrectPlanResult()
   const [consentFor, setConsentFor] = useState<string | null>(null)
   const [scheduled, setScheduled] = useState<NextScheduleResponse | null>(null)
   const [scheduleError, setScheduleError] = useState<string | null>(null)
@@ -204,6 +212,27 @@ export default function ReviewResultPage() {
   /** 18 "그날 시작할게요": 화면 일수(오늘부터) → 서버 일수(판 끝난 날부터) */
   const onDecideScreen = (screenDays: number) => decide(toServerDays(screenDays, elapsed))
 
+  /** 판 결과 고치기 (P21): 응답을 기다림. 다음 판을 이미 시작했으면(409) 탓하지 않는 말로 */
+  const onCorrect = (containerId: number, newStatus: DecidedStatus) => {
+    if (planId === null) return
+    setCorrectError(null)
+    correct.mutate(
+      { planId, body: { containerId, newStatus } },
+      {
+        onSuccess: () => {
+          setCorrectOpen(false)
+          toast('판 결과를 고쳤어요')
+          announce('판 결과를 고쳤어요. 완료율이 새로 계산됐어요')
+        },
+        onError: (e) => {
+          if (e instanceof ApiError && e.code === 'PHOTO_REQUIRED') setCorrectError(`${PHOTO_ON_REVIEW_NOTE}. 사진이 없는 통은 먹음으로 고칠 수 없어요`)
+          else if (e instanceof ApiError && e.status === 409) setCorrectError(CORRECT_LOCKED_TEXT)
+          else setCorrectError(e instanceof ApiError && e.status !== 0 ? e.message : SCHEDULE_OFFLINE_TEXT)
+        },
+      },
+    )
+  }
+
   const onNewPlan = () => {
     clearReviewDraft(flowPlanId)
     setSheet(null)
@@ -212,6 +241,8 @@ export default function ReviewResultPage() {
     })
   }
 
+  // 이 판의 통 목록을 아는 때만 (오늘 값의 판 사본). 다른 지난 판을 보기만 할 때는 통 목록이 없어 숨김
+  const canCorrect = !noRecord && !!data && !result.waitingForPending && !!copyPlan && copyPlan.planId === planId && copyPlan.containers.length > 0
   const steps = draft.steps ?? 2
   const header = flow ? (
     <AppHeader title="판 돌아보기" step={copyPlan && copyPlan.containers.length > 0 ? reviewStepText(17, steps) : undefined} back={PATHS.today} />
@@ -322,6 +353,13 @@ export default function ReviewResultPage() {
             </section>
           )}
 
+          {canCorrect && (
+            <button type="button" className="btn btn-text" onClick={() => { setCorrectError(null); setCorrectOpen(true) }}>
+              판 결과 고치기
+              <Icon name="chevronRight" />
+            </button>
+          )}
+
           {shownDays !== null && (
             <div className="row-between next-row">
               <p className="t-body1 with-icon">
@@ -367,6 +405,17 @@ export default function ReviewResultPage() {
           onNewPlan={onNewPlan}
           onDecide={onDecideScreen}
           onDismiss={onDismissSheet}
+        />
+      )}
+      {canCorrect && copyPlan && (
+        <ResultCorrectSheet
+          open={correctOpen}
+          containers={copyPlan.containers}
+          photoRequired={view.today?.challengePhotoRequired === true}
+          busy={correct.isPending}
+          error={correctError}
+          onSubmit={onCorrect}
+          onClose={() => setCorrectOpen(false)}
         />
       )}
       <NotificationConsentSheet open={consentFor !== null} scheduledDate={consentFor} onDone={() => goToday(consentFor)} />

@@ -40,7 +40,9 @@ from mealprep.prep.plan.gateway.reflection_repository import (
 from mealprep.prep.plan.gateway.rule_config import RuleConfigNextScheduleRulesSource, RuleConfigPlanRulesSource
 from mealprep.prep.plan.usecase.add_my_menu import AddMyMenuUseCase
 from mealprep.prep.plan.usecase.adjust_container_count import AdjustContainerCountUseCase
+from mealprep.prep.plan.usecase.bulk_change_container_status import BulkChangeContainerStatusUseCase
 from mealprep.prep.plan.usecase.change_container_status import ChangeContainerStatusUseCase
+from mealprep.prep.plan.usecase.correct_plan_result import CorrectPlanResultUseCase
 from mealprep.prep.plan.usecase.end_due_plans import EndDuePlansUseCase, PlanEndScope
 from mealprep.prep.plan.usecase.fill_blanks import FillBlanksUseCase
 from mealprep.prep.plan.usecase.get_calendar import GetCalendarUseCase
@@ -272,6 +274,36 @@ class PrepWiring:
             self._judge(uow),
             self._status_policy,
             self._end_policy,
+            self._clock,
+            challenge=self._challenge(uow),
+        )
+
+    def bulk_change_container_status(self) -> BulkChangeContainerStatusUseCase:
+        """P12 UseCase (통마다 P11 UseCase를 같은 트랜잭션에서 씀)."""
+        uow = self._uow()
+        return BulkChangeContainerStatusUseCase(
+            self._executor(uow),
+            SqlAlchemyMemberRepository(uow),
+            SqlAlchemyPlanRepository(uow),
+            self._judge(uow),
+            self.change_container_status_on(uow),
+            self._clock,
+            challenge=self._challenge(uow),
+        )
+
+    def correct_plan_result(self) -> CorrectPlanResultUseCase:
+        """P21 UseCase."""
+        uow = self._uow()
+        plans = SqlAlchemyPlanRepository(uow)
+        return CorrectPlanResultUseCase(
+            self._executor(uow),
+            SqlAlchemyMemberRepository(uow),
+            plans,
+            plans,
+            plans,
+            SqlAlchemyPlanResultRepository(uow),
+            SqlAlchemyPersonalStandardRepository(uow),
+            self._judge(uow),
             self._clock,
             challenge=self._challenge(uow),
         )
