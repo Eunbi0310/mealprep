@@ -29,10 +29,9 @@ upstream auth_verifier_upstream {
     server ${AUTH_VERIFIER_UPSTREAM};
 }
 
-# 요청 수 제한 (배포와 같은 값): 가입·로그인 IP당 분당 180(버스트 60), 토큰 갱신·로그아웃 600(버스트 120), 초대 번호 180(버스트 60)
-limit_req_zone $binary_remote_addr zone=auth:10m rate=180r/m;
-limit_req_zone $binary_remote_addr zone=session:10m rate=600r/m;
-limit_req_zone $binary_remote_addr zone=invite:10m rate=180r/m;
+# 요청 수 제한 (배포와 같은 값): /api/auth/ IP당 분당 30(버스트 20), 초대 번호 IP당 분당 30(버스트 10)
+limit_req_zone $binary_remote_addr zone=auth:10m rate=30r/m;
+limit_req_zone $binary_remote_addr zone=invite:10m rate=30r/m;
 limit_req_status 429;
 
 server {

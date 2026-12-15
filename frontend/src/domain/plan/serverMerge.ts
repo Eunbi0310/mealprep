@@ -7,7 +7,6 @@
 import { overlayToday } from './planView'
 import type {
   BlankFillResponse,
-  BulkStatusChangeResponse,
   ContainersResponse,
   PendingChange,
   ReflectionResponse,
@@ -23,7 +22,7 @@ export interface MergeResult {
 export function mergeApplied(
   today: TodayResponse,
   change: PendingChange,
-  response: StatusChangeResponse | ContainersResponse | BlankFillResponse | ReflectionResponse | BulkStatusChangeResponse,
+  response: StatusChangeResponse | ContainersResponse | BlankFillResponse | ReflectionResponse,
 ): MergeResult {
   if (!today.plan || today.plan.planId !== change.planId || response.alreadyApplied) return { today, refetch: true }
   if (change.kind !== 'adjustCount') return { today: overlayToday(today, [change]), refetch: false }

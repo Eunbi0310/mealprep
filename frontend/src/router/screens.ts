@@ -42,7 +42,6 @@ export const ROUTE_SCREENS = [
   { id: '29', name: 'guide', title: '사용 방법 보기', path: '/me/guide', layout: 'step' },
   { id: '25', name: 'challengeNew', title: '챌린지 만들기', path: '/challenge/new', layout: 'step' },
   { id: '26', name: 'challengeJoin', title: '초대 번호 넣기', path: '/challenge/join', layout: 'step' },
-  { id: '30', name: 'catchUp', title: '밀린 체크 한 번에 하기', path: '/catch-up', layout: 'step' },
   { id: '27', name: 'challengeBoard', title: '반 화면', path: '/challenge/:challengeId', layout: 'step' },
 ] as const satisfies readonly RouteScreen[]
 

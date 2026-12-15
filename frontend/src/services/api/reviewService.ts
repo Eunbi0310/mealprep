@@ -32,14 +32,6 @@ export const reviewService = {
   getPlanResult: (planId: number, signal?: AbortSignal) =>
     apiRequest<PrepJson<'getPlanResult'>>('prep', `/api/prep/plans/${planId}/result`, { signal }),
 
-  /** P21 판 결과 고치기 (판 끝 뒤 통 상태 하나, 응답을 기다림 · 보낼 목록 아님) */
-  correctPlanResult: (planId: number, body: PrepBody<'correctPlanResult'>, idempotencyKey: string) =>
-    apiRequest<PrepJson<'correctPlanResult'>>('prep', `/api/prep/plans/${planId}/result`, {
-      method: 'PATCH',
-      body,
-      idempotencyKey,
-    }),
-
   /** P22 다음 판까지 일수 정하기 (PUT, 같은 값 다시 와도 바뀜 없음) */
   setNextSchedule: (planId: number, body: PrepBody<'setNextSchedule'>) =>
     apiRequest<PrepJson<'setNextSchedule'>>('prep', `/api/prep/plans/${planId}/next-schedule`, { method: 'PUT', body }),

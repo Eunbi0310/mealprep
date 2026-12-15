@@ -44,14 +44,6 @@ export const prepService = {
       { method: 'POST', body, idempotencyKey },
     ),
 
-  /** P12 지난 통 몰아 체크 (돌아옴 카드, 보낼 목록 경로) */
-  bulkChangeContainerStatus: (planId: number, body: PrepBody<'bulkChangeContainerStatus'>, idempotencyKey: string) =>
-    apiRequest<PrepJson<'bulkChangeContainerStatus'>>('prep', `/api/prep/plans/${planId}/containers/bulk-status-changes`, {
-      method: 'POST',
-      body,
-      idempotencyKey,
-    }),
-
   /** P28 체험판을 회원으로 바꾸기 (같은 sub, 기록 그대로 이어 감, v1.1) */
   convertTrialToMember: (body: PrepBody<'convertTrialToMember'>, idempotencyKey: string) =>
     apiRequest<PrepJson<'convertTrialToMember'>>('prep', '/api/prep/members/me/account', {
