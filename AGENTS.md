@@ -323,7 +323,7 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
   남은 것(사용자가 화면에서): GA4 설정 2개 끄기 → GTM 가져오기·게시, Amplitude·Clarity 계정 값
 - v1.1 로그인 제한 늘리기·매일 백업·밀린 체크(P12)·판 결과 고치기(P21) 공개 서버 배포, 커밋 8ca0ee2. dev-plan D-91·D-92
 - v1.1 남은 것: 옛 e2e scenarios.spec.ts 인증 부분 새로 맞추기, 챌린지 판 빈칸 메우기 규칙,  
-  백업 14일 뒤 지우기·바깥 저장소 정하기
+  백업 바깥 저장소 정하기, 손으로 만든 VM 백업(~/backup/20261215-v1.0) 지울 때
 ### deploy-compose: Done (2026-12-14)
 - 진행 모드: 자동 진행
 - BACKEND_STACK: PYTHON
