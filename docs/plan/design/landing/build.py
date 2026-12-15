@@ -1,7 +1,11 @@
 """project/components/LandingPage/preview.html 로 랜딩페이지 파일 두 벌을 만듦.
 
-1. index.html      저장소 안에서 바로 여는 파일 (글꼴·그림은 저장소 파일, 버튼은 프로토타입 첫 화면으로)
-2. dist/index.html 공유용 아티팩트로 올리는 파일 (스타일을 안에 넣음, 그림은 dist/images, 글꼴은 jsDelivr)
+1. index.html · service.html · brand.html       저장소 안에서 바로 여는 파일
+2. dist/index.html · service.html · brand.html  공개 주소에 올리는 파일 (스타일을 안에 넣음, 그림은 dist/images,
+   브랜드 파일은 dist/brand, 글꼴은 jsDelivr)
+
+2026-12-15 한 쪽짜리를 홈 · 서비스 · 브랜드 세 쪽으로 나눔 (사용자 결정).
+preview.html(디자인 시스템과 같은 본문)을 섹션 단위로 잘라 쪽마다 고르고, pages/ 의 조각을 더함.
 
 디자인 시스템 미리보기와 같은 본문을 쓰고, 그림·버튼 주소만 바꿈.
 쓰는 법: python docs/plan/design/landing/build.py
@@ -53,6 +57,18 @@ DIST_LINKS = {
 }
 
 TITLE = "MealRoutine - 만든 도시락, 마지막 통까지"
+PAGES_DIR = HERE / "pages"
+BRAND_DIR = HERE.parent / "brand" / "mealroutine"
+# 쪽마다: (파일, 위 줄 이름, 제목, 고를 섹션). 섹션 이름은 id 또는 aria-labelledby 앞부분
+PAGES = {
+    "index": ("index.html", "홈", None, ["open", "intro", "marquee", "pain", "try", "start"]),
+    "service": ("service.html", "서비스", "서비스 | MealRoutine",
+                ["service-head", "how", "num", "result", "keep", "together", "promise", "start"]),
+    "brand": ("brand.html", "브랜드", "브랜드 리소스 | MealRoutine", ["brand", "start"]),
+}
+LOCAL_PROTO = "../uiux/prototype/01-첫화면.html"
+OUT_ICON = ('<svg class="sp-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" '
+            'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
 DESC = "먹을 날을 고르면 몇 통 만들지 알려 드려요. 끼니마다 한 번, 먹은 통만 누르며 끝까지 이어 가는 도시락 완주 챌린지."
 SEARCH = ("도시락을 싸는 자취생·교육생을 위한 도시락 완주 챌린지 MealRoutine(밀루틴)의 홍보 랜딩페이지. "
           "흰 바탕에 라임 강조색, 떠다니는 도시락 그림과 저절로 움직이는 앱 화면 예시로 사용법을 보여 줌. "
@@ -84,7 +100,8 @@ def swap(text: str, table: dict) -> str:
     return text
 
 
-def head(extra: str) -> str:
+def head(extra: str, title: str = TITLE, url: str = SITE_URL) -> str:
+    og = OG.replace(f'content="{SITE_URL}"', f'content="{url}"', 1).replace(f'content="{TITLE}"', f'content="{title}"', 1)
     return f"""<!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -97,11 +114,11 @@ def head(extra: str) -> str:
   <!-- End Google Tag Manager -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{TITLE}</title>
+  <title>{title}</title>
   <meta name="claude:search" content="{SEARCH}">
   <meta name="description" content="{DESC}">
   <meta name="color-scheme" content="light">
-{OG}  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+{og}  <link rel="icon" href="favicon.svg" type="image/svg+xml">
 {extra}</head>
 <body>
   <!-- Google Tag Manager (noscript) -->
@@ -126,14 +143,97 @@ def signup() -> str:
     return f"<script>\n{js}</script>\n"
 
 
+def split_main(html: str):
+    """본문을 main 앞 · 섹션들 · main 뒤로 자름. 섹션 바로 앞 주석은 같은 덩어리에 붙임"""
+    pre, rest = html.split('  <main id="top">\n', 1)
+    mid, post = rest.split('  </main>\n', 1)
+    parts = re.split(r'\n(?=    (?:<!--|<section|<div class="lp-marquee"))', mid)
+    chunks, buf = [], ""
+    for part in parts:
+        buf += ("\n" if buf else "") + part
+        if "<section" in part or "lp-marquee" in part:
+            chunks.append(buf)
+            buf = ""
+    if buf:
+        chunks[-1] += "\n" + buf
+    named = {}
+    for c in chunks:
+        if "lp-marquee" in c and "<section" not in c:
+            named["marquee"] = c
+            continue
+        m = re.search(r'<section[^>]*?(?:id="([\w-]+)"|aria-labelledby="([\w-]+)-title")', c)
+        named[m.group(1) or m.group(2)] = c
+    return pre, named, post
+
+
+def nav_links(cur: str, proto: str) -> str:
+    out = []
+    for key, (file, label, _, _) in PAGES.items():
+        cur_attr = ' aria-current="page"' if key == cur else ""
+        out.append(f'<a href="{file}"{cur_attr}>{label}</a>')
+    out.append(f'<a href="{proto}" target="_blank" rel="noopener" aria-label="미리 써 보기 (새 탭에서 열림)">'
+               f'미리 써 보기 {OUT_ICON}</a>')
+    return "".join(out)
+
+
+def make_pages(html: str, proto: str, brand: str) -> dict:
+    """한 쪽짜리 본문 → {쪽 이름: 본문}. proto = 미리 써 보기 주소, brand = 브랜드 파일 폴더 주소"""
+    pre, named, post = split_main(html)
+    named["service-head"] = (PAGES_DIR / "service-head.html").read_text(encoding="utf-8")
+    named["brand"] = (PAGES_DIR / "brand.html").read_text(encoding="utf-8").replace("{{BRAND}}", brand)
+    # 서비스에서는 '이렇게 써요' 큰 제목 대신 작은 연결 (첫 섹션 문구와 겹침)
+    bridge = (PAGES_DIR / "service-bridge.html").read_text(encoding="utf-8").split("-->\n", 1)[1].rstrip("\n")
+    how = re.sub(r'\n        <div class="lp-head">\n          <h2 id="how-title".*?</h2>\n        </div>',
+                 "\n" + bridge, named["how"], count=1, flags=re.S)
+    how = how.replace('aria-labelledby="how-title"', 'aria-label="이렇게 써요"')
+    if "how-title" in how:
+        raise SystemExit("서비스 쪽 '이렇게 써요' 제목을 빼지 못함")
+    named["service-how"] = how
+    scripts = {k: (PAGES_DIR / f"{k}.js").read_text(encoding="utf-8") for k in ("service", "brand")}
+    pages = {}
+    for key, (file, _, _, picks) in PAGES.items():
+        missing = [k for k in picks if k not in named]
+        if missing:
+            raise SystemExit(f"{file}: 섹션 없음 {missing}")
+        main = "\n".join(named["service-how" if (key == "service" and k == "how") else k] for k in picks)
+        p = re.sub(r'<nav class="lp-nav__links" aria-label="페이지 안 이동">.*?</nav>',
+                   f'<nav class="lp-nav__links" aria-label="주 메뉴">{nav_links(key, proto)}</nav>', pre, count=1, flags=re.S)
+        p = p.replace('href="#top" aria-label="MealRoutine 처음으로"', 'href="index.html" aria-label="MealRoutine 홈"')
+        p = p.replace("  </header>", f'  <nav class="sp-subnav" aria-label="주 메뉴">{nav_links(key, proto)}</nav>\n  </header>', 1)
+        foot = post.replace('<a href="#top">맨 위로</a>', '<a href="brand.html">브랜드</a>\n        <a href="#top">맨 위로</a>')
+        if key in scripts:
+            foot = foot.rstrip("\n") + f"\n<script>\n{scripts[key]}</script>\n"
+        pages[key] = p + '  <main id="top">\n' + main + "\n  </main>\n" + foot
+    # 다른 쪽에 있는 섹션으로 가는 #링크는 그 쪽 주소로
+    ids = {k: set(re.findall(r'\bid="([\w-]+)"', v)) for k, v in pages.items()}
+    for key in pages:
+        def fix(m):
+            target = m.group(1)
+            if target in ids[key] or target == "top":
+                return m.group(0)
+            for other, found in ids.items():
+                if target in found:
+                    return f'href="{PAGES[other][0]}#{target}"'
+            return m.group(0)
+        pages[key] = re.sub(r'href="#([\w-]+)"', fix, pages[key])
+    # 프로토타입으로 가는 단추는 새 탭 (랜딩은 그대로 남아 돌아오기 쉬움)
+    for key in pages:
+        pages[key] = pages[key].replace(f'href="{proto}" data-cta', f'href="{proto}" data-cta target="_blank" rel="noopener"')
+    return pages
+
+
 def build_local() -> None:
     html = swap(body(), {**IMAGES, **LINKS})
     if "/_blob/" in html:
         raise SystemExit("바꾸지 못한 그림 주소가 남아 있음")
     extra = ('  <link rel="stylesheet" href="tokens.local.css">\n'
              '  <link rel="stylesheet" href="project/components/bundle.css">\n')
-    OUT.write_text(head(extra) + html + "</body>\n</html>\n", encoding="utf-8")
-    print(f"만듦: {OUT}")
+    for key, page in make_pages(html, LOCAL_PROTO, "../brand/mealroutine/").items():
+        file, _, title, _ = PAGES[key]
+        out = HERE / file
+        out.write_text(head(extra, title or TITLE, SITE_URL + ("" if key == "index" else file)) + page
+                       + "</body>\n</html>\n", encoding="utf-8")
+        print(f"만듦: {out}")
 
 
 def build_dist() -> None:
@@ -150,24 +250,32 @@ def build_dist() -> None:
         sources[f"images/{name}"] = (HERE / path).resolve()
         table[blob] = f"images/{name}"
     html = swap(body(), {**table, **DIST_LINKS})
+    pages = {k: swap(v, table) for k, v in make_pages(html, PROTOTYPE_URL, "brand/").items()}
+    allhtml = "\n".join(pages.values())
     # 본문에서 실제로 쓰는 그림만 담음 (안 쓰는 옛 그림은 올리지 않음)
-    for used_path in set(re.findall(r'src="(images/[^"]+)"', html)):
+    for used_path in set(re.findall(r'src="(images/[^"]+)"', allhtml)):
         src = sources.get(used_path)
         if src and src.exists():
             shutil.copy2(src, DIST / used_path)
+    # 브랜드 쪽에서 쓰는 로고 · 아이콘 파일 (brand/mealroutine → dist/brand)
+    for rel in set(re.findall(r'(?:src|href)="brand/([^"]+)"', allhtml)):
+        (DIST / "brand" / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(BRAND_DIR / rel, DIST / "brand" / rel)
     tokens = (HERE / "tokens.local.css").read_text(encoding="utf-8")
     tokens = re.sub(r"@font-face[^}]*}\s*", "", tokens)
     tokens = tokens.replace("--font-sans: Pretendard,", '--font-sans: "Pretendard Variable", Pretendard,')
     css = tokens + (HERE / "project" / "components" / "bundle.css").read_text(encoding="utf-8")
-    css = css.replace('url("../../fonts/', 'url("fonts/')  # 공유용은 css가 index.html 안에 들어감
+    css = css.replace('url("../../fonts/', 'url("fonts/')  # 공유용은 css가 html 안에 들어감
     extra = f'  <link rel="stylesheet" href="{FONT_CDN}">\n  <style>\n{css}\n  </style>\n'
-    (DIST / "index.html").write_text(head(extra) + html + signup() + "</body>\n</html>\n", encoding="utf-8")
-    used = set(re.findall(r'src="(images/[^"]+)"', html))
+    for key, page in pages.items():
+        file, _, title, _ = PAGES[key]
+        (DIST / file).write_text(head(extra, title or TITLE, SITE_URL + ("" if key == "index" else file))
+                                 + page + signup() + "</body>\n</html>\n", encoding="utf-8")
+    used = set(re.findall(r'(?:src|href)="((?:images|brand)/[^"]+)"', allhtml))
     missing = [u for u in used if not (DIST / u).exists()]
     if missing:
         raise SystemExit(f"공유용 그림 빠짐: {missing}")
-    print(f"만듦: {DIST / 'index.html'} (그림 {len(used)}개)")
-
+    print(f"만듦: {DIST} 쪽 {len(pages)}개 (그림 · 브랜드 파일 {len(used)}개)")
 
 if __name__ == "__main__":
     build_local()

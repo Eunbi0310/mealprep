@@ -17,10 +17,12 @@
 | 파일 · 폴더 | 하는 일 |
 |-------------|---------|
 | `project/components/LandingPage/preview.html` | 본문 원본. 글 · 구성을 고칠 때는 이 파일을 고침 |
+| `pages/` | 홈 밖의 쪽 조각. `service-head.html`(서비스 첫 섹션) · `service-bridge.html`(이렇게 써요 연결 한 줄) · `brand.html`(브랜드 리소스 본문) · 각 쪽 움직임 `.js` |
+| `fonts/` | 포인트 글꼴 G마켓 산스(제목 글자만 담은 판). 제목 문구를 고치면 `point_font.py`를 다시 실행 |
 | `project/components/bundle.css`, `tokens.local.css` | 모양 (색 · 글꼴 · 움직임) |
 | `images/` | 평면 그림(`flat/`, prototype/flat_art.py가 만듦)과 미리 써 보기 카드 그림 |
 | `favicon.svg` | 탭 아이콘. 위 메뉴의 임시 로고 그림 (정식 로고가 정해지면 바꿈) |
-| `build.py` | 원본으로 `index.html`(저장소 안에서 여는 판)과 `dist/`(올리는 판)를 만듦 |
+| `build.py` | 원본으로 `index.html` · `service.html` · `brand.html`(저장소 안에서 여는 판)과 `dist/`(올리는 판)를 만듦. 쪽마다 고를 섹션은 `PAGES` 표 |
 | `signup.js` | 출시 알림 신청 코드. `dist/`에만 들어감 |
 | `supabase.json` | 기록을 보낼 Supabase 주소와 공개 키 (비밀 키 아님) |
 | `dist/` | 실제로 올리는 폴더. 빌드할 때마다 새로 만들어지며 git에는 안 올라감 |

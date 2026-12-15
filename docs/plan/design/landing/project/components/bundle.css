@@ -3,8 +3,9 @@
    색 규칙: 라임 위 글자는 늘 --ink, 흰 바탕 위 라임 글자 금지 (style-guide.md 1-2)
    움직임 규칙: 저절로 뜨는 창·색종이 없음, 움직임 줄이기 설정이면 모두 멈춤 (style-guide.md 7장) */
 /* 포인트 글꼴: 에이투지체 (큰 제목에만, 쓰인 글자만 남긴 파일. 만들기: ../../point_font.py) */
-@font-face { font-family: "A2Z Point"; font-weight: 400; font-display: swap; src: url("../../fonts/a2z-400.woff") format("woff"); }
-@font-face { font-family: "A2Z Point"; font-weight: 800; font-display: swap; src: url("../../fonts/a2z-800.woff") format("woff"); }
+/* 포인트 글꼴: G마켓 산스 (2026-12-15 에이투지체에서 바꿈). 제목에 쓰인 글자만 담은 판 (point_font.py가 만듦) */
+@font-face { font-family: "Gmarket Sans"; font-weight: 300; font-display: swap; src: url("../../fonts/gmarket-300.woff") format("woff"); }
+@font-face { font-family: "Gmarket Sans"; font-weight: 700; font-display: swap; src: url("../../fonts/gmarket-700.woff") format("woff"); }
 
 /* 0. 초기화 (우선순위 0) */
 :where(.lp, .lp *, .lp *::before, .lp *::after) { box-sizing: border-box; }
@@ -42,11 +43,11 @@
 .lp-eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
 .lp-dark .lp-eyebrow { color: var(--gray); }
 .lp-dark .lp-eyebrow::before { background: var(--lime); }
-.lp-display, .lp-title, .lp-say { font-family: "A2Z Point", var(--font-sans); }
+.lp-display, .lp-title, .lp-say { font-family: "Gmarket Sans", var(--font-sans); }
 .lp-display { font-size: 76px; font-weight: 400; line-height: 1.1; letter-spacing: -0.035em; }
 .lp-display strong { font-weight: 800; }
-.lp-title { font-size: 48px; font-weight: 800; line-height: 1.2; letter-spacing: -0.03em; }
-.lp-title em { font-style: normal; font-weight: 400; }
+.lp-title { font-size: 48px; font-weight: 700; line-height: 1.2; letter-spacing: -0.03em; }
+.lp-title em { font-style: normal; font-weight: 300; }
 .lp-lead { font-size: 19px; line-height: 1.65; color: var(--text-sub); }
 .lp-dark .lp-lead { color: var(--gray); }
 .lp-h3 { font-size: 21px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; }
@@ -240,7 +241,7 @@
 .lp-pill--lime { background: var(--lime); }
 
 /* 8. 이런 적 있죠: 스크롤하면 글자가 차례로 진해짐 */
-.lp-say { font-size: 46px; font-weight: 800; line-height: 1.35; letter-spacing: -0.03em; max-width: 980px; }
+.lp-say { font-size: 46px; font-weight: 700; line-height: 1.35; letter-spacing: -0.03em; max-width: 980px; }
 .lp-say .w { color: rgba(31, 77, 58, .16); transition: color .3s; }
 .lp-say .w.is-lit { color: var(--ink); }
 .lp-say .w--hl.is-lit { background: linear-gradient(transparent 62%, var(--lime) 62%); }
@@ -593,3 +594,103 @@
   .lp-box__ck { box-shadow: 0 0 0 2px var(--white); }
 }
 @media (prefers-reduced-motion: reduce) { .lp-open__ln, .lp-open__set { transition: none; } .lp-box__ck { transition: none; } .lp-open__cue svg { animation: none; } }
+
+/* ===== 페이지 나누기 (2026-12-15): 위 줄 메뉴 · 서비스 · 브랜드 쪽 ===== */
+.lp-nav__links a[aria-current="page"] { color: var(--ink); font-weight: 700; }
+.lp-nav__links a[aria-current="page"]::after { transform: scaleX(1); }
+.sp-out { width: 14px; height: 14px; margin-left: 2px; }
+.sp-subnav { display: none; }
+@media (max-width: 900px) {
+  .sp-subnav { display: flex; gap: 22px; padding: 0 var(--space-xl); height: 44px; align-items: center; font-size: 15px; color: var(--text-sub); border-top: 1px solid var(--line); background: rgba(255,255,255,.92); }
+  .lp-open__stick { top: 116px; height: calc(100svh - 116px); }
+  .sp-subnav a { display: inline-flex; align-items: center; min-height: 44px; }
+  .sp-subnav a[aria-current="page"] { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--ink); }
+}
+.sp-pagehead { padding: clamp(72px, 10vw, 128px) 0 clamp(48px, 6vw, 80px); background: #F2F3EE; position: relative; overflow: hidden; }
+.sp-pagehead .lp-wrap { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center; }
+.sp-pagehead__kicker { font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.sp-pagehead h1 { margin-top: 18px; font-size: clamp(40px, 5.4vw, 72px); line-height: 1.12; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); }
+.sp-pagehead p.lp-lead { margin-top: 24px; max-width: 30em; }
+.sp-pagehead__art img { width: 100%; display: block; }
+@media (max-width: 760px) { .sp-pagehead .lp-wrap { grid-template-columns: 1fr; } .sp-pagehead__art { max-width: 420px; } }
+
+/* 서비스: 첫 섹션 → 단계 섹션 잇는 작은 다리 */
+.sv-bridge { margin-bottom: clamp(40px, 5vw, 64px); }
+.sv-bridge__k { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.sv-bridge__k::before { content: ""; width: 18px; height: 3px; border-radius: 2px; background: var(--lime); }
+.sv-bridge__t { margin-top: 10px; font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; }
+/* 브랜드 첫 띠: 회색 바탕 + 제목만 (카카오뱅크 브랜드 리소스 짜임) */
+.br-head { padding: clamp(96px, 12vw, 176px) 0 clamp(48px, 5vw, 72px); background: var(--surface-card); }
+.br-head h1 { font-size: clamp(36px, 4.4vw, 56px); font-weight: 800; letter-spacing: -0.03em; color: var(--ink); }
+.br-eq { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 24px clamp(20px, 3vw, 44px); padding: clamp(32px, 5vw, 64px); border-radius: 24px; background: #F2FADC; }
+.br-eq span { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--ink-2); }
+.br-eq b { font-size: clamp(24px, 3vw, 40px); font-weight: 800; letter-spacing: -0.02em; color: var(--ink); }
+.br-eq > span { align-items: center; text-align: center; }
+.br-eq__art { height: clamp(96px, 11vw, 150px); display: flex; align-items: center; justify-content: center; margin-bottom: 18px; }
+.br-eq__art img { height: 100%; width: auto; display: block; }
+.br-eq__art .lp-box { height: 82%; aspect-ratio: 1.2; }
+.br-eq__art .lp-box img { width: 100%; height: 100%; }
+.br-eq__art:not(.br-eq__art--wide) > img { height: 62%; }
+.br-eq i { margin-bottom: 30px; font-style: normal; font-size: 28px; font-weight: 300; color: var(--ink-2); }
+/* 재료(Meal · Routine · 기호)는 회색, 결과 MealRoutine만 숲 초록으로 대비 */
+.br-eq b { color: #A7B0AA; } .br-eq i { color: #A7B0AA; } .br-eq__r b { color: var(--ink); }
+/* 서비스 첫 섹션: 줄이 차례로 올라오고, 그림은 둥둥 + 스크롤 따라 떠오름. 제목 크기 · 굵기는 브랜드 리소스와 같게 */
+.sv2 h1 { display: block; margin-top: 18px; font-size: clamp(36px, 4.4vw, 56px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; }
+
+.sv2-ln { display: block; overflow: hidden; padding-bottom: .04em; }
+.sv2-ln > span { display: inline-block; animation: sv2-rise .9s var(--ease-out) both; animation-delay: calc(var(--k) * .12s); }
+.sv2-in { animation: sv2-fade .8s var(--ease-out) both; animation-delay: calc(var(--k) * .12s); }
+@keyframes sv2-rise { from { transform: translateY(105%); } }
+@keyframes sv2-fade { from { opacity: 0; transform: translateY(14px); } }
+.sv2-art { transform: translateY(var(--sy, 0)) rotate(var(--sr, 0)); }
+.sv2-art img { animation: sv2-pop 1s .35s var(--ease-out) both, sv2-bob 5s 1.4s ease-in-out infinite; }
+@keyframes sv2-pop { from { opacity: 0; transform: translateY(40px) scale(.94) rotate(-3deg); } }
+@keyframes sv2-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-10px) rotate(-1deg); } }
+@media (prefers-reduced-motion: reduce) { .sv2-ln > span, .sv2-in, .sv2-art img { animation: none; } }
+/* 브랜드 섹션 */
+.sp-b--first { border-top: 0; }
+.sp-b { padding: clamp(72px, 9vw, 120px) 0; border-top: 1px solid var(--line); }
+.sp-b__head { display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px 48px; align-items: start; }
+.sp-b__head h2 { font-size: clamp(28px, 3.2vw, 40px); font-weight: 800; letter-spacing: -0.02em; color: var(--ink); line-height: 1.25; }
+.sp-b__head p { font-size: 17px; line-height: 1.75; color: var(--ink-2); }
+.sp-b__body { margin-top: 48px; }
+.sp-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.sp-tile { border-radius: 24px; background: var(--surface-card); aspect-ratio: 4 / 3; display: grid; place-items: center; padding: 14%; position: relative; }
+.sp-tile img { max-width: 100%; max-height: 100%; }
+.sp-tile--ink { background: var(--ink); } .sp-tile--lime { background: #F2FADC; }
+.sp-tile figcaption { position: absolute; left: 20px; bottom: 16px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
+.sp-tile--ink figcaption { color: #A9C2B5; }
+.sp-wide { grid-column: span 3; aspect-ratio: auto; padding: 72px 10%; }
+.sp-mark { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; width: min(360px, 70vw); }
+.sp-mark i { aspect-ratio: 1; border-radius: 32%; background: #DCE8DF; transition: background-color .5s var(--ease-out), transform .5s var(--ease-spring); }
+.sp-mark i.on { background: var(--ink); } .sp-mark i.now { background: var(--lime); transform: scale(1.08); }
+.sp-legend { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 15px; color: var(--ink-2); justify-content: center; }
+.sp-legend span::before { content: ""; display: inline-block; width: 14px; height: 14px; border-radius: 5px; margin-right: 8px; vertical-align: -2px; background: var(--c); }
+.sp-icons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.sp-icons figure { border-radius: 24px; background: var(--surface-card); padding: 32px 16px 20px; text-align: center; }
+.sp-icons img { display: block; margin: 0 auto; }
+.sp-icons figcaption { margin-top: 16px; font-size: 13px; font-weight: 700; color: var(--text-sub); }
+.sp-phone-home { width: 100%; max-width: 220px; margin: 0 auto; aspect-ratio: 9 / 16; border-radius: 28px; background: #2B5E48; padding: 22px 16px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; align-content: start; }
+.sp-phone-home span { aspect-ratio: 1; border-radius: 26%; background: rgba(255,255,255,.18); }
+.sp-phone-home img { width: 100%; border-radius: 26%; box-shadow: 0 0 0 2px var(--lime); }
+.sp-colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.sp-color { border-radius: 24px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.sp-color div { height: 180px; background: var(--c); }
+.sp-color dl { padding: 20px; font-size: 14px; color: var(--ink-2); }
+.sp-color dt { font-size: 17px; font-weight: 800; color: var(--ink); }
+.sp-color dd { margin-top: 6px; } .sp-color dd.hex { font-family: ui-monospace, monospace; font-size: 13px; color: var(--text-sub); }
+.sp-art { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.sp-art figure { border-radius: 24px; background: #F2F3EE; display: grid; place-items: center; padding: 18px; }
+.sp-art figure.big { grid-column: span 3; padding: 28px; }
+.sp-art img { width: 100%; display: block; border-radius: 14px; }
+.sp-dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.sp-dl a { display: flex; justify-content: space-between; align-items: center; padding: 22px 24px; border-radius: 20px; background: var(--surface-card); font-weight: 700; color: var(--ink); }
+.sp-dl a small { display: block; font-weight: 500; font-size: 13px; color: var(--text-sub); margin-top: 4px; }
+.sp-dl a:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.sp-dl svg { width: 22px; height: 22px; flex: none; }
+@media (max-width: 900px) {
+  .sp-b__head { grid-template-columns: 1fr; } .sp-tiles, .sp-dl { grid-template-columns: 1fr 1fr; } .sp-wide { grid-column: span 2; }
+  .sp-icons, .sp-colors { grid-template-columns: 1fr 1fr; } .sp-art { grid-template-columns: repeat(3, 1fr); } .sp-art figure.big { grid-column: span 3; }
+}
+@media (max-width: 520px) { .sp-tiles, .sp-dl { grid-template-columns: 1fr; } .sp-wide { grid-column: span 1; padding: 48px 8%; } .sp-color div { height: 120px; } }
+@media (prefers-reduced-motion: reduce) { .sp-mark i { transition: none; } }
