@@ -1,8 +1,8 @@
 """회원과 가입 동의 (members 표, 데이터 설계 3-1).
 
-- 회원은 첫 판 시작(P06) 때만 만들어짐 (결정 3). 이름·이메일·전화번호는 받지 않음 (SC2)
-- 만 14세 이상 확인이 참이고 처리방침 판 번호가 있어야 가입됨 (SC3)
-- 로그인 방법(카카오·구글)마다 sub가 달라 두 방법 가입은 다른 회원 (ADR-023)
+- v1.1: 회원은 `prep/auth`(A01·A03)가 만듦. sub는 서버가 만든 값이고 계정 종류는 체험판(TRIAL)·회원(MEMBER). 이메일·
+  전화번호는 받지 않음 (SC2)
+- 만 14세 확인은 받지 않음 (K-1). 처리방침 판 번호만 있으면 됨. 옛 `over14Confirmed` 값은 보내도 무시 (D-59)
 - 알림 동의·기기 토큰은 회원 단위 한 곳 (P15). 안 받음이면 기기 토큰을 지우고 "물어봄" 표시는 늘 남김
 """
 
@@ -10,7 +10,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from mealprep.prep.member.domain.errors import ConsentRequiredError
+
+class AccountType(StrEnum):
+    """계정 종류 (members.account_type)."""
+
+    TRIAL = "TRIAL"
+    MEMBER = "MEMBER"
 
 
 class ConsentStatus(StrEnum):
@@ -60,37 +65,24 @@ class NotificationConsent:
 
 
 @dataclass(frozen=True)
-class SignupConsentRecord:
-    """가입 때 받은 동의 값.
-
-    Attributes:
-        over14_confirmed: 만 14세 이상 확인
-        privacy_policy_version: 본 개인정보 처리방침 판 번호
-    """
-
-    over14_confirmed: bool
-    privacy_policy_version: str
-
-
-@dataclass(frozen=True)
 class Member:
     """회원.
 
     Attributes:
         member_id: 회원 번호 (저장 전 None)
-        sub: 로그인 서비스 사용자 번호
-        over14_confirmed: 만 14세 이상 확인
+        sub: 서버가 만든 사용자 번호
         privacy_policy_version: 동의한 처리방침 판 번호
         agreed_at: 동의한 때 (UTC)
         notification_status: 예정일 알림 동의 상태
+        account_type: 계정 종류 (체험판·회원)
     """
 
     member_id: int | None
     sub: str
-    over14_confirmed: bool
     privacy_policy_version: str
     agreed_at: datetime
     notification_status: ConsentStatus = ConsentStatus.NOT_ASKED
+    account_type: AccountType = AccountType.TRIAL
 
     @property
     def id(self) -> int:
@@ -102,28 +94,3 @@ class Member:
         if self.member_id is None:
             raise ValueError("저장 전 회원")
         return self.member_id
-
-    @classmethod
-    def sign_up(cls, sub: str, consent: SignupConsentRecord | None, now: datetime) -> Member:
-        """처음 보는 sub로 회원을 만듦.
-
-        Args:
-            sub: 사용자 번호
-            consent: 요청에 온 동의 값
-            now: 지금 시각 (동의한 때)
-
-        Returns:
-            저장 전 회원 (member_id None)
-
-        Raises:
-            ConsentRequiredError: 동의 값이 없거나 만 14세 확인이 거짓·처리방침 판 번호가 빔
-        """
-        if consent is None or not consent.over14_confirmed or not consent.privacy_policy_version.strip():
-            raise ConsentRequiredError()
-        return cls(
-            member_id=None,
-            sub=sub,
-            over14_confirmed=True,
-            privacy_policy_version=consent.privacy_policy_version,
-            agreed_at=now,
-        )

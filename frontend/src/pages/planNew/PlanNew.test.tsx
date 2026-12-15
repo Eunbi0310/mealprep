@@ -8,6 +8,8 @@ import { FeedbackProvider } from '@/components/common/FeedbackProvider'
 import { MyMenuSheet } from '@/components/plan/MyMenuSheet'
 import { queryKeys } from '@/hooks/queryKeys'
 import { PATHS } from '@/router/screens'
+import { hasLoginSession } from '@/services/auth/login'
+import { resetTokenSessionForTest, setSessionFromResponse } from '@/services/auth/tokenSession'
 import { closeDeviceDb } from '@/services/device/db'
 import { loadPlanDraft, loadStartedPlan, savePlanDraft } from '@/services/device/planDraft'
 import { createQueryClient } from '@/store'
@@ -45,7 +47,7 @@ beforeEach(async () => {
     AUTH_MODE: 'dev',
     DEV_USER_SUB: 'tester-a',
     APP_VERSION: '0.1.0',
-    PRIVACY_POLICY_VERSION: '2026-12-01',
+    PRIVACY_POLICY_VERSION: '2026-12-15',
   }
   calls = []
   startStatus = 201
@@ -83,6 +85,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  resetTokenSessionForTest()
   onlineManager.setOnline(true)
   delete window.__runtime_config__
   vi.unstubAllGlobals()
@@ -113,6 +116,16 @@ function renderAt(path: string, client: QueryClient = createQueryClient()) {
 function StartProbe() {
   const state = useLocation().state as { relogin?: boolean } | null
   return <p>01 화면{state?.relogin ? ' · 다시 로그인' : ''}</p>
+}
+
+/** 로그인한 상태로 만듦 (v1.1: 가입·체험판은 01에서. 03 이후 화면은 로그인 상태에서만 판 시작) */
+function signIn() {
+  setSessionFromResponse({
+    accessToken: 'e30.e30.sig',
+    tokenType: 'Bearer',
+    expiresIn: 1800,
+    account: { accountType: 'TRIAL', loginId: null, nickname: null },
+  })
 }
 
 const prepCalls = () => calls.filter((c) => c.url.includes('/api/prep/'))
@@ -152,50 +165,36 @@ describe('02 먹을 날 고르기 (가입 전)', () => {
   })
 })
 
-describe('03 통 수 → 04 가입 안내 → 판 시작', () => {
+describe('03 통 수 → 판 시작 (v1.1: 가입·체험판은 01에서)', () => {
   const draftDays = [addDays(t, 1), addDays(t, 2), addDays(t, 3), addDays(t, 4), addDays(t, 5)]
 
-  it('가입 전 판 시작은 가입 안내. 만 14세 확인 전 버튼은 막힘, 로그인하면 동의 값과 함께 P06 → 08', async () => {
+  it('로그인 전 판 시작은 서버를 부르지 않고 01로 보냄. 고른 날·통 수는 기기에 그대로', async () => {
+    savePlanDraft({ mealDates: draftDays, containerCount: 3 })
+    const router = renderAt(PATHS.planCount)
+    fireEvent.click(await screen.findByRole('button', { name: '판 시작' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.start))
+    expect(prepCalls().filter((c) => c.url.endsWith('/api/prep/plans'))).toHaveLength(0)
+    expect(loadPlanDraft()?.containerCount).toBe(3)
+  })
+
+  it('로그인 상태: 14세·동의 값 없이 P06 → 08, 판 시작이 회원을 만들지 않으므로 consent는 null (TC-114)', async () => {
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: null })
     const router = renderAt(PATHS.planCount)
     expect(await screen.findByText('첫 판이라 고른 날 수만큼 안내해요.')).toBeTruthy()
+    expect(screen.queryByText(/만 14세/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '판 시작' }))
-    expect(await screen.findByText('고른 먹을 날 5일 · 5통은 그대로 이어져요.')).toBeTruthy()
-
-    const kakao = screen.getByRole('button', { name: '카카오 로그인' })
-    expect(kakao.getAttribute('aria-disabled')).toBe('true')
-    fireEvent.click(kakao)
-    expect(prepCalls()).toHaveLength(0)
-
-    fireEvent.click(screen.getByRole('checkbox', { name: '만 14세 이상이에요 (필수)' }))
-    fireEvent.click(kakao)
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/api/prep/plans'))).toBe(true))
     const start = calls.find((c) => c.url.endsWith('/api/prep/plans'))
     expect(start?.key).toMatch(/^[A-Za-z0-9-]{8,64}$/)
-    expect(start?.body).toMatchObject({
-      mealDates: draftDays,
-      confirmedContainerCount: 5,
-      suggestedContainerCount: 5,
-      guideRuleNo: 1,
-      consent: { over14Confirmed: true, privacyPolicyVersion: '2026-12-01' },
-    })
+    expect(start?.body).toMatchObject({ mealDates: draftDays, confirmedContainerCount: 5, suggestedContainerCount: 5, guideRuleNo: 1, consent: null })
     await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.containers), { timeout: 3000 })
     expect(loadStartedPlan('tester-a')?.planId).toBe(1043)
     expect(loadPlanDraft()).toBeNull()
   })
 
-  it('만 14세 미만: 창 내용이 바뀌고 닫기만', async () => {
-    savePlanDraft({ mealDates: draftDays, containerCount: 3 })
-    renderAt(PATHS.planCount)
-    fireEvent.click(await screen.findByRole('button', { name: '판 시작' }))
-    fireEvent.click(await screen.findByRole('button', { name: '만 14세 미만이에요' }))
-    expect(await screen.findByText('만 14세 미만은 가입하고 이용할 수 없어요')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '카카오 로그인' })).toBeNull()
-    expect(screen.getByRole('button', { name: '닫기' })).toBeTruthy()
-  })
-
   it('판 시작 5xx: 문구, 다시 누르면 같은 멱등 키', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: 4 })
     startStatus = 503
     renderAt(PATHS.planCount)
@@ -215,7 +214,7 @@ describe('03 끊긴 채 판 시작 · 로그인 풀림 (제품 검증 1차 M1 ·
   const draftDays = [addDays(t, 1), addDays(t, 2)]
 
   it('끊긴 채 판 시작: "•••"만 보이지 않고 회색 안내 한 줄, 다시 연결되면 저절로 저장 · 08 (판 1개)', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: 2 })
     const router = renderAt(PATHS.planCount)
     await screen.findByText('첫 판이라 고른 날 수만큼 안내해요.')
@@ -232,7 +231,7 @@ describe('03 끊긴 채 판 시작 · 로그인 풀림 (제품 검증 1차 M1 ·
   })
 
   it('판 시작이 401(로그인 풀림 · 탈퇴 뒤 남은 로그인): 알림 띠에 "다시 로그인" → 01 다시 로그인, 둘러본 값은 그대로', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: 2 })
     startStatus = 401
     const router = renderAt(PATHS.planCount)
@@ -242,7 +241,7 @@ describe('03 끊긴 채 판 시작 · 로그인 풀림 (제품 검증 1차 M1 ·
     fireEvent.click(screen.getByRole('button', { name: '다시 로그인' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.start))
     expect(await screen.findByText('01 화면 · 다시 로그인')).toBeTruthy()
-    expect(window.localStorage.getItem('mealprep.devLogin')).toBeNull()
+    expect(hasLoginSession()).toBe(false)
     expect(loadPlanDraft()?.containerCount).toBe(2)
   })
 })
@@ -253,7 +252,7 @@ describe('03 판 시작 가능 여부는 들어올 때 최신 P03으로 (GAP-13,
   const guideCalls = () => calls.filter((c) => c.url.endsWith('/api/prep/plan-guide'))
 
   it('지난 판이 진행 중일 때 받아 둔 P03(10분 안)이 남아 있어도, 03에 들어오면 다시 받아 판 시작을 보여 줌', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: null })
     const client = createQueryClient()
     // 같은 세션에서 앞 판 진행 중에 받아 둔 안내 (방금 받음 = 10분 캐시 안)
@@ -265,7 +264,7 @@ describe('03 판 시작 가능 여부는 들어올 때 최신 P03으로 (GAP-13,
   })
 
   it('받아 둔 P03이 오래된 값이면 새 값이 오기 전에는 막지 않고, 그사이 누른 판 시작은 새 P03을 받은 뒤 보냄', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: null })
     const client = createQueryClient()
     client.setQueryData(queryKeys.planGuide('tester-a'), { guideRuleNo: 1, baseContainerCount: null, ranges, inProgressPlanId: 77 })
@@ -281,7 +280,7 @@ describe('03 판 시작 가능 여부는 들어올 때 최신 P03으로 (GAP-13,
   })
 
   it('받는 중에 판 시작을 눌렀는데 새 P03이 진행 중 판이 있다고 하면 P06을 보내지 않고 안내만', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: null })
     guideInProgress = 88
     const client = createQueryClient()
@@ -294,7 +293,7 @@ describe('03 판 시작 가능 여부는 들어올 때 최신 P03으로 (GAP-13,
   })
 
   it('서버가 정말 진행 중인 판이 있다고 하면 그대로 막음 (지금처럼)', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: null })
     guideInProgress = 88
     renderAt(PATHS.planCount)
@@ -303,7 +302,7 @@ describe('03 판 시작 가능 여부는 들어올 때 최신 P03으로 (GAP-13,
   })
 
   it('판 시작 성공 뒤 08로 넘어가기 전 "진행 중인 판이 있어요"가 깜빡이지 않음 (방금 시작한 내 판)', async () => {
-    window.localStorage.setItem('mealprep.devLogin', 'tester-a')
+    signIn()
     savePlanDraft({ mealDates: draftDays, containerCount: null })
     const router = renderAt(PATHS.planCount)
     fireEvent.click(await screen.findByRole('button', { name: '판 시작' }))
@@ -354,7 +353,7 @@ describe('09 내 메뉴 이름 적기', () => {
     expect(input.value).toBe('  엄마표 제육 ')
     myMenuStatus = 200
     fireEvent.click(screen.getByRole('button', { name: '저장' }))
-    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ myMenuId: 91, name: '엄마표 제육' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ myMenuId: 91, name: '엄마표 제육', imageKey: null }))
     const sent = calls.filter((c) => c.url.endsWith('/my-menus'))
     expect(sent).toHaveLength(2)
     expect(sent[0].url).toBe('http://prep.test/api/prep/plans/1043/my-menus')

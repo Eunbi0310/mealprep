@@ -13,6 +13,7 @@
 - D-35 ~ D-40은 B3·B4 구현 중 드러난 명세 어긋남을 아키가 정함 (2026-12-12, 11장 아래 "B3·B4 뒤 보완")  
 - D-41은 데브-프론트 프로토타입 대조에서 드러난 P20 빈 칸을 아키가 정함 (2026-12-12, 11-1-1)  
 - D-42 ~ D-47은 가디언 API 시험 "확인 필요" 6건(`api-test-result.md` 8장)을 아키가 정함 (2026-12-14, 11-2)  
+- D-48 ~ D-70은 v1.1 추가 개발(반 챌린지·회원가입·14세 빼기) 결정, 15장 15-1에 따로 둠 (2026-12-15)  
 - 원 번호: 백 = 데브-백 초안 11장, 프 = 데브-프론트 초안 9장, AI = 마법사 초안 4-6장
 
 | 번호 | 쟁점 (원 번호) | 결정 | 근거 | 영향 |
@@ -790,3 +791,515 @@ graph LR
 | 9 | 섹션 8 모든 서비스 완성 | 충족 | 8장 5행 |
 | 10 | 섹션 9 Must 전체 커버 | 충족 | 9장 TC-001 ~ 039 |
 | 11 | 섹션 10에 공통 모듈·백킹·보안·AI | 충족 | 10-1 ~ 10-4 (+ 10-5·10-6) |
+
+## 15. v1.1 추가 개발 (2026-12-15)
+
+- 작성: 아키 / 2026-12-15. 입력: `docs/develop/v1.1-사용자팀결정-20261215.md`(이하 "결정", 번호 R·A·C·K)  
+- 범위: 반 챌린지(360·370·380·390 + 만들기), 회원가입·로그인·체험판, 14세 확인 빼기. 1통 지름길(120)·판 결과 고치기(350,  
+  P21)·지난 통 몰아 체크(P12)는 만들지 않음 (명세에 사진 규칙만 적음)  
+- 사용자 지시(2026-12-15): 가장 단순한 방식, 챌린지 사진은 연결됐을 때만 올림(보낼 목록에 넣지 않음), 시험은 새 기능만,  
+  제품 검증 없이 4갈래 동시 개발  
+- 고친 설계: `docs/design/api/prep-service-api.yaml`(1.1.0, 경로 27 → 40), `docs/design/database/prep-service.md`·  
+  `prep-service-schema.md` 9장·`prep-service-erd.puml`. 기획 문서(docs/plan)는 고치지 않음
+
+### 15-1. 결정 표
+
+| 번호 | 쟁점 | 결정 | 근거 |
+|-----|-----|-----|-----|
+| D-48 | 토큰 발급 | prep-service가 발급 (회원 표 주인, 체험판 → 회원 전환이 같은 줄 고치기로 끝남). 새 서비스 안 만듦 | A-1 ~ A-4, 서비스 사이 호출 0 유지 |
+| D-49 | 토큰 확인 | nginx `auth_request` → auth-verifier에 `local-token` 방식 더함 (DB 없이 서명·만료만 봄). 서비스는 지금처럼 `X-Mealprep-User-Sub`만 믿음 | 주석으로 남은 auth_request 연결 재사용, prep-service 코드의 인증 0줄 |
+| D-50 | 토큰 모양 | 접근 토큰 JWT HS256 (sub·iss·aud·iat·exp·typ=access, 30분). 갱신 토큰 = 무작위 32바이트, HttpOnly 쿠키 (Path=/api/auth, SameSite=Strict, 90일, 쓸 때마다 돌려 바꿈), DB에는 SHA-256만 | 화면 스크립트가 갱신 토큰을 못 읽음 |
+| D-51 | 비밀 키 | `AUTH_TOKEN_SECRET` 하나를 prep-service(서명)·auth-verifier(확인)가 나눔 (32바이트 이상). 비대칭 키는 VM 1대라 실익 작아 안 씀 | 단순 |
+| D-52 | 비밀번호 저장 | argon2id (`argon2-cffi`, 기본 값 time 3·memory 64MiB·parallel 1). 3.15용 wheel이 없으면 `hashlib.scrypt`(n=2^15, r=8, p=1) | OWASP 권장 1순위, 확인 필요 |
+| D-53 | 아이디·비밀번호·닉네임 | 아이디 `^[A-Za-z0-9_]{4,20}$`(소문자로 저장, 고유), 비밀번호 8 ~ 64자·영문+숫자·아이디와 다름, 닉네임 `^[가-힣A-Za-z0-9]{2,10}$`(겹쳐도 됨) | 가정 값 |
+| D-54 | 로그인 실패 제한 | 같은 아이디 5번 연속 실패 → 10분 잠금 (429 `LOGIN_LOCKED`), 진입점 IP당 `/api/auth/` 분당 30회(버스트 20) | 반 30명이 한 IP로 들어와도 막히지 않는 값 |
+| D-55 | 체험판 | `account_type` TRIAL (아이디·비밀번호·닉네임 NULL). 갱신 쿠키가 유일한 열쇠 → 로그아웃·쿠키 지우기 뒤 못 들어옴 (화면이 미리 알림). 반 챌린지 만들기·참여는 회원만 (403 `MEMBER_ACCOUNT_REQUIRED`, 가입하면 기록 이어 감) | 서버 사진은 되찾을 수 있는 계정에만 |
+| D-56 | v1.0 체험 계정 | 0002가 줄을 지우지 않음 (모두 TRIAL). `trial-{UUID}` 줄은 A06으로 한 번만 새 토큰으로 옮김 (`LEGACY_TRIAL_CLAIM_ENABLED`, 옮김 기간 뒤 false) | 배포 DB 데이터 보존 |
+| D-57 | `dev-` 토큰 | 배포·로컬 진입점 모두 폐지. `AUTH_MODE=dev`는 화면이 Prism(목업)만 쓸 때만 남김 | A-4 |
+| D-58 | 로그아웃·탈퇴 | 로그아웃 = 세션 줄 지움 + 쿠키 지움. 접근 토큰은 최대 30분 남지만 화면이 버림. 탈퇴 뒤 남은 토큰은 지금처럼 401 `MEMBER_NOT_FOUND` | 트레이드오프: 즉시 끊기 대신 요청마다 DB 조회 0 |
+| D-59 | 14세 | `members.over14_confirmed`·`ck_members_over14` 뺌, `SignupConsent.over14Confirmed`는 보내도 무시. 처리방침에 한 줄 | K-1·K-2 |
+| D-60 | 회원 만드는 곳 | A01·A03만. P06 판 시작은 회원을 만들지 않음 (회원 없으면 401 `MEMBER_NOT_FOUND`), `memberCreated`는 늘 false | 가입 흐름이 화면 01로 옮겨 감 |
+| D-61 | 챌린지 만들기 | 회원 누구나 (P30). 시작일 오늘 ~ +30일, 일수 1 ~ 14 기본 7, 끝날 = 시작일 + 일수 − 1. 만든 사람 바로 참여. 초대 번호 6자, 글자 31개(0·O·1·I·L 뺌), `secrets`, 겹치면 5번 다시 | C-1 |
+| D-62 | 참여 수 | 한 사람은 끝나지 않은 참여 챌린지 1개 (409 `CHALLENGE_ALREADY_JOINED`). 그만둔 챌린지 다시 참여 = 같은 줄 JOINED로 | 판 하나 ↔ 참가 하나 (지금 부분 고유 색인 그대로) |
+| D-63 | 챌린지 판 묶기 **(H-1로 바뀜, 2026-12-15, D-86 ~ D-90 참고)** | 옛: 참여 뒤 처음 P06에서, 첫 먹을 날이 기간 안이면 묶음 (진행 중 판은 세지 않음). 새: 판 시작 때 묶는 길은 그대로 두고, 만들기·참여(P30·P25) 때 진행 중 판이 기간과 겹치면 그 자리에서 묶음 | 단순 → 사용자가 "내 화면 먹음이 반에 자동 반영"을 원함 |
+| D-64 | 반 화면 | P26 응답을 바꿈: JOINED 참여자 모두(몇 명이든) 닉네임·먹은 통·만든 통·완료율·순위·완주·사진 수. 순위 = 완료율 → 먹은 통 수, 둘 다 같으면 같은 순위. 만든 통 0이면 순위 없음(맨 아래). 캐시 없음 | C-2 ~ C-5 |
+| D-65 | 완주 판정 | 380 그대로 (빈칸 0 + 통 기록 있음 = 완주, 상해서 버림은 실패 아님). 사진 규칙 때문에 EATEN 통은 늘 사진 있음 | C-6 |
+| D-66 | 사진 올리기 | 챌린지 판 "먹음"은 P32 한 요청(multipart: 사진 + 누른 시각)으로 사진 저장 + EATEN을 한 트랜잭션. 연결됐을 때만, 끊기면 "연결되면 다시 눌러 주세요" + 기록 안 함. 보낼 목록에 안 넣음 | 사용자 지시, C-6 |
+| D-67 | 사진 없는 먹음 막기 | 챌린지 판에서 사진 없는 통을 EATEN으로 바꾸는 P11·P12·P18·P21은 409 `PHOTO_REQUIRED`. 못 먹음·버림·되돌리기는 그대로 P11(보낼 목록) | 규칙 한 곳 (상태 정책) |
+| D-68 | 사진 저장 | VM 디스크 볼륨 `photo-data` → 컨테이너 `PHOTO_STORAGE_DIR`. 파일 `{sha256(sub) 앞 32자}/{UUID}.jpg`. JPEG만·1MB·긴 쪽 1080px 이하, 서버가 다시 저장해 EXIF 뗌(Pillow). S3는 안 씀 | 단순, VM 1대 |
+| D-69 | 사진 보기 권한 | 이 챌린지 JOINED인 사람만. 보이는 사진 = JOINED 참여자의 챌린지 판 + 통 지금 상태 EATEN. 아니면 404 (남의 챌린지도 같은 404) | C-7 |
+| D-70 | 사진 지우기 | 탈퇴: 줄은 CASCADE, 파일 폴더는 커밋 뒤 지움, 실패하면 아침 작업 4단계가 `pending_cleanups.sub`로 다시. 그만두기는 숨김만 | C-7 |
+
+**바뀐 원칙 (결정이 기존 원칙을 바꿈)**
+
+| 기존 원칙 | 바뀜 | 결정 |
+|---------|-----|-----|
+| NFR-S5 다른 사람 이름·순위 0개, 5명 미만이면 반 숫자 숨김 | 반 화면에 닉네임·순위·사진, 몇 명이든 보임 | C-2 ~ C-5 |
+| 2026-12-12 "사진 기기 안에만" | 챌린지 판 사진만 서버에 둠 (챌린지 밖은 그대로 기기 안) | C-7 |
+| ADR-010 Cognito + 소셜 로그인, ADR-023 카카오 + 구글 | 아이디·비밀번호 + 서버 발급 토큰. Cognito·카카오·구글 쓰지 않음 | R-2, A-1 |
+| NFR-S14 만 14세 확인 | 확인란·DB 규칙 뺌, 처리방침 한 줄 | K-1·K-2 |
+| D-01 진입점이 `Bearer dev-{sub}` 믿음 | 폐지, 진입점이 서명 토큰 확인 | A-4 |
+| HL 6.6 체크는 모두 보낼 목록으로 (끊겨도 기록) | 챌린지 판 "먹음"만 예외 (연결됐을 때만) | 사용자 지시 |
+| 이름·이메일·사진 칸 0개 (NFR-S1·S2) | 아이디·닉네임·비밀번호 해시·챌린지 사진을 받음 (이메일은 여전히 안 받음) | A-1, C-7 |
+
+### 15-2. 인증 구조
+
+```text
+화면 ──(/api/auth/*, 쿠키)──▶ nginx ──(사용자 머리글 비움, 요청 수 제한)──▶ prep-service A01 ~ A06 ─▶ members·auth_sessions
+화면 ──(/api/prep/*, Bearer 접근 토큰)──▶ nginx ──auth_request──▶ auth-verifier(local-token: 서명·만료·iss·aud·typ)
+                                          └─ 200이면 X-Auth-Sub → X-Mealprep-User-Sub로 덮어써 prep-service로
+```
+
+- 흐름: 01 첫 화면 → 회원가입(A01)·로그인(A02)·체험판(A03) → 접근 토큰은 메모리, 갱신 쿠키는 브라우저가 둠  
+- 앱 열 때: A04 한 번 → 성공이면 10 오늘, 401이면 localStorage `mealprep.deviceSub`(v1.0 체험 번호)가 있으면 A06 한 번  
+  (성공·실패 모두 그 열쇠 지움), 없으면 01  
+- API가 401이면: A04 한 번(동시에 여러 개면 하나만 부름) → 같은 요청 다시. 다시 401이면 01  
+- 체험판 → 회원: 23 회원가입 화면이 체험판 세션이면 A01 대신 P28 (같은 sub, 기록 그대로, 토큰 다시 안 받음)  
+- 보낼 목록의 "만든 사람 sub" 비교: 화면은 접근 토큰 몸통의 `sub`를 읽어 씀 (서명 확인은 진입점 몫). 옮김·전환 모두 sub 그대로  
+- 진입점 (배포 `deployment/compose/snippets/gateway-locations.conf`, 로컬 `docker/gateway/default.conf.template` 같은 규칙)
+
+| location | 처리 |
+|---------|-----|
+| `/api/auth/` | `limit_req zone=auth`(IP 분당 30, 버스트 20), `X-Mealprep-User-Sub`·Groups 비움, prep-service로 |
+| `= /_auth_verify` (internal) | auth-verifier `/verify`, 본문 안 넘김, 2초·5초 시간 제한 (지금 주석 그대로) |
+| `~ ^/api/prep/plans/\d+/containers/\d+/eaten-photo$` | auth_request + `client_max_body_size 2m` (전체 1m 그대로) |
+| `~ ^/api/prep/challenge-invites/` | auth_request + `limit_req zone=invite`(IP 분당 30, 버스트 10) |
+| `/api/prep/` | auth_request, `X-Mealprep-User-Sub $auth_sub`, Groups 비움 |
+| 로컬만 | CORS 허용 출처 하나 + `Access-Control-Allow-Credentials: true` (쿠키). 배포는 같은 출처라 CORS 없음 |
+
+- auth-verifier `local-token` 검사 차례: 머리글 모양 → HS256만 → 서명 → exp·iat(시계 오차 60초) → iss·aud → typ=access →  
+  sub 모양 (지금 `SUB_PATTERN`). 실패는 모두 401 `{"message":"Unauthorized"}`, 로그에 토큰 원문 0  
+- prep-service는 `/api/auth/**` 경로에서 사용자 머리글을 읽지 않음 (쿠키·본문만). 서비스 포트는 지금처럼 밖에 안 엶  
+  (배포 compose는 gateway만 `ports`, 확인함)
+
+### 15-3. 챌린지·사진 구조
+
+- 새 패키지 `prep/challenge/` (Clean 4층: controller·usecase·domain·gateway). 판 칸과는 포트 하나로만 만남:  
+  `ChallengePlanQuery.photo_rule(plan_id) -> (묶인 JOINED 참가 있음, 사진 있는 통 번호 집합)`  
+- 판 칸에서 쓰는 곳: P06 묶기(`ChallengeBinder.bind_if_joined(member_id, plan_id, first_meal_date)`), P01  
+  `challengePhotoRequired`, P11·P18 사진 규칙, 판 끝 완주 판정(380)  
+- 반 화면(P26) 계산: JOINED 참가 → 묶인 판 → `containers` 상태 개수 (한 문장 GROUP BY). 순위는 파이썬에서  
+  `a.eaten × b.made` 비교로 정렬 (나눗셈 없음)  
+- P32 순서: 권한·판·통 확인 → 사진 검사(형식·크기·픽셀) → Pillow로 다시 저장(EXIF 없음) → 파일 쓰기(임시 이름 → 바꿈) →  
+  트랜잭션(사진 줄 넣기·바꾸기 + P11 상태 규칙 + 이력) → 커밋 실패면 새 파일 지움, 바꾸기였으면 커밋 뒤 옛 파일 지움  
+- P34는 `FileResponse`(`Cache-Control: private, max-age=3600`). 화면은 fetch + blob 주소 (img src 불가)  
+- 탈퇴(P16): 기존 트랜잭션 + 커밋 뒤 사진 폴더 지움 → 실패해도 204, 아침 작업 4단계가 같은 sub 폴더를 다시 지움
+
+### 15-4. 화면·API 매핑
+
+| 번호 | 화면 (경로) | 부르는 API | 갈래 |
+|-----|-----------|----------|-----|
+| 01 | 첫 화면 `/` (단추 3개: 회원가입·로그인·체험판으로 진행) | A04(앱 열 때), A06(v1.0 번호 있을 때), A03(체험판) | 프론트A |
+| 04 | 가입 안내 아래 창 (체험판 시작 전 처리방침 동의, 14세 확인란 없음) | A03 | 프론트A |
+| 05 | 개인정보 처리방침 `/privacy` | 없음 (글만) | 프론트A |
+| 23 | 회원가입 `/signup` (아이디·비밀번호·비밀번호 다시·닉네임·처리방침 동의) | A01, 체험판 세션이면 P28 | 프론트A |
+| 24 | 로그인 `/login` | A02 | 프론트A |
+| 21 | 내 정보 `/me` (계정 칸: 닉네임·아이디 또는 "체험판" + 회원으로 바꾸기, 로그아웃) | P29, A05 | 프론트A |
+| 22 | 탈퇴 확인 `/me/withdraw` (사진도 지운다는 글) | P16 (그대로) | 프론트A |
+| 10 | 오늘 `/today` (우리 반 카드: 참여 중이면 반 화면으로, 아니면 만들기·초대 번호 넣기) | P01(`challengeId`·`challengePhotoRequired`), P31 | 프론트B |
+| 25 | 챌린지 만들기 `/challenge/new` (시작일·일수 → 초대 번호·복사·공유) | P30 | 프론트B |
+| 26 | 초대 번호 넣기 `/challenge/join` (`?code=` 링크로도) | P24 → P25 | 프론트B |
+| 27 | 반 화면 `/challenge/:challengeId` (참여자 목록·순위·사진 모음·그만두기) | P26, P33, P34, P27 | 프론트B |
+| 28 | 먹음 사진 아래 창 (10·13에서 챌린지 판 "먹음"을 누르면 열림, 사진 고르기 → 보내기) | P32 | 프론트B |
+| 13·15 | 이번 판·빈칸 메우기 (챌린지 판이면 사진 없는 통의 "먹음"·"모두 먹음" 숨김) | P11, P18 (그대로) | 프론트B |
+
+- 공유 글: `{location.origin}/challenge/join?code={초대 번호}` (주소를 코드에 적지 않음). Web Share API, 안 되면 복사  
+- 28 흐름: 사진 고름 → 기기에서 720px JPEG로 줄임(지금 `photoResize`) → `navigator.onLine`이 거짓이거나 요청이 연결 오류면  
+  "연결되면 다시 눌러 주세요"(기록 안 함) → 200이면 기기 판 사본 고침 + 기기 사진 저장소에도 넣음(지금 `photoStore`)  
+- 체험판이 25·26에서 403을 받으면 "회원가입하면 지금 기록이 그대로 이어져요" + 23으로
+
+### 15-5. 일감 나눔 (4갈래 동시)
+
+**차례 고정 (막힘 줄이기)**
+
+1. 첫날 오전: 백A `A-1`(0002 + 회원 Row·도메인 + 의존성 3개) 커밋, 프론트A `FA-1`(gen:api 결과) 커밋 → 나머지는 pull 뒤 진행  
+2. 그 전까지 백B는 도메인·유스케이스 단위 시험(DB 없이), 프론트B는 Prism으로 화면 진행  
+3. 백A `A-4`(진입점) 뒤 프론트A·B가 실제 백엔드로 이어 봄, 가디언 e2e
+
+**마이그레이션 차례**: `20261212_0001` → `20261215_0002_auth_accounts.py`(백A, `down_revision = "20261212_0001"`) →  
+`20261215_0003_challenge_photos.py`(백B, `down_revision = "20261215_0002"`). 내용은 `prep-service-schema.md` 9-1·9-2 그대로
+
+경로 앞머리: 백엔드 `prep-service/src/mealprep/prep/` = `prep/`, 화면 `frontend/src/` 생략
+
+**백A 인증·회원 표·14세·진입점·auth-verifier**
+
+- 일감: A-1 0002·회원 Row·도메인·의존성 → A-2 A01 ~ A06·P28·P29 → A-3 auth-verifier `local-token` →  
+  A-4 nginx·compose·로컬 기동  
+- 새 파일  
+  - `prep-service/alembic/versions/20261215_0002_auth_accounts.py`  
+  - `prep/auth/`: `controller/router.py`, `domain/account.py`·`errors.py`, `usecase/signup.py`·`login.py`·  
+    `start_trial.py`·`refresh_token.py`·`logout.py`·`claim_legacy_trial.py`·`convert_trial.py`·`get_my_account.py`,  
+    `gateway/password_hasher.py`·`token_issuer.py`·`session_repository.py`·`rows.py`, `wiring.py`  
+  - `auth-verifier/src/mealprep/auth_verifier/local_token.py`  
+  - 시험: `prep-service/tests/unit/test_auth_*.py`, `tests/integration/test_auth_api.py`·`test_migration_0002.py`,  
+    `auth-verifier/tests/test_local_token.py`  
+- 고치는 파일  
+  - `prep/member/domain/member.py`, `member/gateway/rows.py`·`repositories.py` (14세 칸 빼기, 계정 칸)  
+  - `prep/member/controller/router.py` (P28·P29 더함, P16 응답에 쿠키 지우기)  
+  - `prep-service/pyproject.toml`·`uv.lock` (PyJWT·argon2-cffi·pillow 셋 모두 A-1에)  
+  - `prep-service/tests/data/seed.sql`·`cleanup.sql`, `tests/integration/conftest.py` (회원 도우미에 계정 칸)  
+  - `auth-verifier/src/mealprep/auth_verifier/settings.py`·`main.py` (방식 고르기, Cognito 칸은 cognito 방식만 필수)  
+  - `deployment/compose/nginx/*`·`snippets/gateway-locations.conf`·`templates/default.https.conf`·`env/*.example`  
+  - `deployment/compose/docker-compose.yml` (auth-verifier 살림 + `photo-data` 볼륨을 prep-service·worker에)  
+  - `docker/gateway/default.conf.template`, 뿌리 `docker-compose.yml`, `tools/run-local.py` (auth-verifier 기동)
+
+**백B 챌린지·사진·완주 판정**
+
+- 일감: B-1 0003·챌린지 Row·저장소 → B-2 P30·P24·P25·P31·P27 → B-3 P26 반 화면·순위 →  
+  B-4 P06 묶기·P01 칸·완주 판정 → B-5 P32·P33·P34·사진 규칙(P11·P18) → B-6 탈퇴·아침 작업 사진 지우기  
+- 새 파일  
+  - `prep-service/alembic/versions/20261215_0003_challenge_photos.py`  
+  - `prep/challenge/`: `controller/router.py`·`dto.py`, `domain/challenge.py`·`invite_code.py`·`ranking.py`·`errors.py`,  
+    `usecase/create_challenge.py`·`find_by_invite.py`·`join_challenge.py`·`list_my_challenges.py`·`get_board.py`·  
+    `quit_challenge.py`·`check_eaten_with_photo.py`·`list_photos.py`·`get_photo.py`·`plan_query.py`,  
+    `gateway/rows.py`·`challenge_repository.py`·`photo_storage.py`·`image_check.py`, `wiring.py`  
+  - 시험: `tests/unit/test_challenge_*.py`, `tests/integration/test_challenge_api.py`·`test_photo_api.py`·  
+    `challenge_fixtures.py`  
+- 고치는 파일  
+  - `prep/plan/usecase/start_plan.py` (회원 안 만듦 + 챌린지 묶기)  
+  - `prep/plan/controller/plan_router.py`·`dto.py` (SignupConsent 14세 무시, `challengeId`, `challengePhotoRequired`)  
+  - `prep/plan/usecase/get_today.py`·`change_container_status.py`·`fill_blanks.py`·`judge_plan_end.py`  
+  - `prep/wiring.py` (위 유스케이스 조립 줄만), `prep/worker/job_runner.py` (챌린지 기간 끝남 단계)  
+  - `prep/member/usecase/withdraw_member.py`·`retry_withdrawal_cleanup.py` (사진 폴더 지우기)  
+- 14세 중 판 칸 파일(`plan_router.py`·`dto.py`·`start_plan.py`)은 백B가 함께 고침 (파일 겹치지 않게)
+
+**프론트A 첫 화면·가입·로그인·체험판 전환·처리방침·14세**
+
+- 일감: FA-1 gen:api 결과 커밋 → FA-2 토큰 세션·API 401 갱신 → FA-3 01·04·23·24·A06 옮김 → FA-4 21·22·05  
+- 새 파일: `pages/auth/SignupPage.tsx`·`LoginPage.tsx`·`auth.css`, `services/auth/tokenSession.ts`,  
+  `services/api/authService.ts`, 시험 `*.test.ts(x)`  
+- 고치는 파일  
+  - `pages/start/StartPage.tsx`, `components/plan/SignupSheet.tsx`, `pages/planNew/PlanCountPage.tsx`,  
+    `hooks/usePlanCreation.ts` (가입 동의를 01·04로 옮김, 14세 확인란 지움)  
+  - `store/authSession.ts`·`devSub.ts`(옛 번호 읽기·지우기만)·`accountInfo.ts`, `services/api/client.ts`,  
+    `services/auth/login.ts`·`relogin.ts`, `hooks/useRelogin.ts`·`useSession.ts`  
+  - `config/runtime.ts`, `tools/generate-runtime-env.sh`  
+  - `pages/privacy/PrivacyPage.tsx`, `pages/me/MePage.tsx`·`WithdrawPage.tsx`  
+  - `services/api/generated/prep-service.ts` (gen:api, 프론트A만 커밋)  
+  - 지움: `pages/auth/AuthCallbackPage.tsx`
+
+**프론트B 챌린지 만들기·참여·반 화면·사진 필수 체크**
+
+- 일감: FB-1 25·26 (Prism) → FB-2 27 반 화면·사진 모음 → FB-3 28 먹음 사진·13·15 숨김 → FB-4 실제 백엔드 이어 보기  
+- 새 파일: `pages/challenge/ChallengeNewPage.tsx`·`ChallengeJoinPage.tsx`·`ChallengeBoardPage.tsx`·`challenge.css`,  
+  `components/challenge/ParticipantList.tsx`·`PhotoGrid.tsx`·`InviteCodeCard.tsx`·`EatenPhotoSheet.tsx`,  
+  `services/api/challengeService.ts`, `hooks/useChallenge.ts`, `domain/challenge/`, 시험  
+- 고치는 파일: `pages/today/TodayPage.tsx`, `pages/plan/PlanPage.tsx`, `hooks/useContainerActions.ts`,  
+  `hooks/useToday.ts`(형만), `pages/review/ReviewBlanksPage.tsx`
+
+**같이 건드리는 파일 (누가 어떤 줄만)**
+
+| 파일 | 백A / 프론트A | 백B / 프론트B |
+|-----|-------------|-------------|
+| `prep/main.py` | `routers=[...]`의 `build_member_router(wiring),` 바로 아래에 `build_auth_router(AuthWiring(...)),` 한 줄 + import 1줄 | `build_today_router(wiring),` 바로 위에 `build_challenge_router(ChallengeWiring(...)),` 한 줄 + import 1줄 |
+| `prep/settings.py` | `auth_groups_header` 칸 바로 아래 AUTH 칸 묶음 | 클래스 맨 끝에 PHOTO·CHALLENGE 칸 묶음 |
+| `prep/wiring.py` | 고치지 않음 (AuthWiring은 `prep/auth/wiring.py`) | 담당 (15-5 표의 유스케이스 조립 줄) |
+| `pyproject.toml`·`uv.lock` | A-1에 셋 모두 더함 | 고치지 않음 (pull만) |
+| `.env.example` | `# --- 인증 (v1.1)` 묶음을 `AUTH_GROUPS_HEADER` 아래에 | `# --- 챌린지 사진 (v1.1)` 묶음을 파일 맨 끝에 |
+| 배포·로컬 compose | 백A가 `photo-data` 볼륨까지 씀 | 고치지 않음 (`PHOTO_STORAGE_DIR` 값만 15-7 표대로) |
+| `router/screens.ts` | `ROUTE_SCREENS`의 01 줄 바로 아래에 23·24 줄 | `ROUTE_SCREENS` 끝에 25·26·27 줄, `SHEET_SCREENS` 끝에 28 줄 |
+| `router/index.tsx` | import 2줄 + `SCREEN_ELEMENTS`의 `start` 아래 `signup`·`login` 2줄, `AUTH_CALLBACK_PATH` 경로 줄 지움 | import 3줄 + `SCREEN_ELEMENTS` 끝에 `challengeNew`·`challengeJoin`·`challengeBoard` 3줄 |
+| `services/api/errors.ts` | 인증 오류 코드 문구 묶음 (LOGIN_ID_TAKEN ~ ALREADY_MEMBER) | 챌린지·사진 코드 묶음을 맨 끝에 (MEMBER_ACCOUNT_REQUIRED ~ PHOTO_NOT_FOUND) |
+| `services/api/generated/prep-service.ts` | 커밋함 | 로컬에서만 다시 만듦 (같은 yaml이라 같은 결과, 커밋 안 함) |
+| `e2e/tests/` | 가디언만 (`v11-auth.spec.ts`·`v11-challenge.spec.ts` 새로, `helpers.ts`에 가입·체험판 도우미) | - |
+
+**인증 완성 전 시험 방법 (백B·프론트B)**
+
+- 백B: 지금처럼 prep-service에 `X-Mealprep-User-Sub` 머리글을 직접 붙여 시험 (`CurrentUserDependency` 바뀜 없음).  
+  pytest는 TestClient + 머리글, 손 확인은 `curl -H "X-Mealprep-User-Sub: tester-b1" http://127.0.0.1:${PREP_SERVICE_PORT}/...`.  
+  회원 줄은 `challenge_fixtures.py`가 SQL로 넣음 (`account_type='MEMBER'`, 아이디·해시(아무 문자열)·닉네임). 0002가  
+  필요하므로 A-1 pull 뒤 통합 시험  
+- 프론트B: `MOCK_MODE=true`·`AUTH_MODE=dev`로 Prism(4010)만 씀 (Prism은 Bearer 머리글 있음만 봄). P34 그림은 목업에서  
+  자리 그림으로 대신. A-4 뒤 `MOCK_MODE=false`·`AUTH_MODE=token`으로 실제 확인  
+- 진입점에는 `dev-` 길을 다시 열지 않음 (로컬 포함)
+
+### 15-6. 시험 시나리오 (가디언, 새 기능만)
+
+| 번호 | 시나리오 | 기대 |
+|-----|--------|-----|
+| TC-101 | 가입 `Bab_Sim01` / 8자 영문+숫자 / 닉네임 2자 | 201, 아이디 `bab_sim01`로 저장, 쿠키 HttpOnly·SameSite=Strict, 바로 10 |
+| TC-102 | 같은 아이디(대소문자만 다름) 다시 가입 | 409 `LOGIN_ID_TAKEN` |
+| TC-103 | 아이디 3자·21자·한글, 비밀번호 7자·숫자만·아이디와 같음, 닉네임 1자·11자·특수문자 | 모두 400, 회원 0줄 |
+| TC-104 | 없는 아이디 로그인 / 틀린 비밀번호 | 둘 다 401 같은 문구 |
+| TC-105 | 5번 틀린 뒤 맞는 비밀번호 / 10분 뒤 | 429 `LOGIN_LOCKED`(`retryAfterSeconds`) / 200, 실패 횟수 0 |
+| TC-106 | 체험판 시작 → 판 시작·체크 2개 → 23에서 가입(P28) | 같은 sub, 판·체크 그대로, 21에 닉네임 |
+| TC-107 | 회원이 P28 / 체험판이 이미 있는 아이디로 P28 | 409 `ALREADY_MEMBER` / 409 `LOGIN_ID_TAKEN` |
+| TC-108 | A04 두 번 (첫 응답 쿠키로 두 번째) / 옛 쿠키로 다시 | 200·200 / 401 `REFRESH_TOKEN_INVALID` |
+| TC-109 | 로그아웃 뒤 A04 / 체험판 로그아웃 단추 | 401 / 되돌릴 수 없다는 확인 창 먼저 |
+| TC-110 | v1.0 `trial-{UUID}` 기기로 v1.1 앱 열기 / 같은 번호 두 번째 A06 / `local-tester` 같은 번호 | 기록 그대로 이어짐 / 401 / 401 |
+| TC-111 | 진입점에 `Bearer dev-아무개`·서명 틀린 JWT·만료 JWT·typ=refresh·다른 aud | 모두 401 `{"message":"Unauthorized"}` |
+| TC-112 | 맞는 토큰 + 요청에 `X-Mealprep-User-Sub: 남의번호` 직접 붙임 / `/api/auth/login`에 같은 머리글 | 토큰 sub로 덮어씀 / prep-service가 머리글 안 받음 |
+| TC-113 | 접근 토큰 만료 뒤 API | 화면이 A04 한 번 → 같은 요청 성공 (사용자 눈에 끊김 없음) |
+| TC-114 | 가입 화면·DB | 14세 확인란 0개, `members`에 over14 칸 없음, 처리방침에 14세 한 줄 |
+| TC-115 | 챌린지 만들기 (일수 비움) | 7일, 끝날 = 시작일 + 6, 초대 번호 6자·0·O·1·I·L 없음, 만든 사람 참여됨 |
+| TC-116 | 어제 시작일·31일 뒤·일수 0·15 | 400 |
+| TC-117 | 체험판이 만들기·참여 | 403 `MEMBER_ACCOUNT_REQUIRED` → 23으로 |
+| TC-118 | 초대 번호 소문자·하이픈 섞어 넣기 / 없는 번호 / 끝난 챌린지 | 찾음 / 404 / 404 (참여는 409 `CHALLENGE_ENDED`) |
+| TC-119 | 다른 챌린지 참여 중에 참여·만들기 | 409 `CHALLENGE_ALREADY_JOINED` + `challengeId` |
+| TC-120 | 진행 중 판이 있을 때 참여 → 판 끝 → 새 판 (첫 먹을 날 기간 안 / 기간 밖) | `countsFromNextPlan` true → 새 판 묶임 / 안 묶임 |
+| TC-121 | 참여자 1명·2명·4명 반 화면 | 몇 명이든 목록·숫자 보임 |
+| TC-122 | 순위: 가 5/5, 나 6/10, 다 3/5, 라 3/5, 마 판 없음 | 가 1, 나 2(완료율 같고 먹은 통 많음), 다·라 3, 마 순위 null 맨 아래 |
+| TC-123 | 챌린지 판 "먹음" 사진 없이 P11 | 409 `PHOTO_REQUIRED`, 통 상태 그대로 |
+| TC-124 | 비행기 모드에서 챌린지 판 먹음 | "연결되면 다시 눌러 주세요", 기기·서버 기록 0, 보낼 목록 0 |
+| TC-125 | 사진 1MB 넘음 / PNG / 이미지 아닌 파일 / 긴 쪽 2000px | 413 / 415 / 415 / 400 |
+| TC-126 | 위치 정보 든 사진 올린 뒤 P34로 받은 파일 | EXIF 없음 |
+| TC-127 | 챌린지 밖 판에 P32 | 409 `NOT_CHALLENGE_PLAN`, 챌린지 밖 먹음은 사진 선택 그대로 |
+| TC-128 | 같은 통에 사진 다시 / 먹음 되돌리기 | 사진 바뀜·옛 파일 없음 / 반 사진 모음에서 숨음, 다시 먹음(P11) 가능 |
+| TC-129 | 다른 챌린지 사람·그만둔 사람이 P33·P34 | 404 |
+| TC-130 | 챌린지 판 끝 빈칸 메우기 | 사진 없는 통 "먹음"·"모두 먹음" 안 보임, P18로 억지로 보내면 409 |
+| TC-131 | 그만두기 | 판·기록 그대로, 반 목록·사진에서 빠짐, 그 판 사진 필수 풀림, 다시 참여 가능 |
+| TC-132 | 완주: 4 먹음 + 1 버림 / 통 기록 없음 / 빈칸 남음 | 완주 / 아님 / 아님 (탓하는 말 0) |
+| TC-133 | 챌린지 마지막 날 23:59 KST·다음 날 00:00 참여·묶기 | 마지막 날까지 됨, 다음 날 409 |
+| TC-134 | 탈퇴 | 회원·세션·사진 줄 0, 사진 폴더 없음, 챌린지 줄은 남고 `hostNickname` null |
+| TC-135 | 탈퇴 때 사진 폴더 지우기 실패(권한 막아 둠) → 아침 작업 | 204, 아침 작업 뒤 폴더 없음 |
+
+### 15-7. 환경 변수 표 추가분
+
+**백엔드·worker·auth-verifier**
+
+| 이름 | 쓰는 곳 | 용도 | 로컬 값 | 비밀 |
+|-----|-------|-----|-------|-----|
+| `AUTH_TOKEN_SECRET` | prep·auth-verifier | 접근 토큰 서명·확인 (32바이트 이상 무작위) | (`.env`에만) | O |
+| `AUTH_TOKEN_ISSUER` | prep·auth-verifier | iss | `mealroutine` | X |
+| `AUTH_TOKEN_AUDIENCE` | prep·auth-verifier | aud | `mealprep-api` | X |
+| `AUTH_ACCESS_TOKEN_TTL_SECONDS` | prep | 접근 토큰 유효 초 | `1800` | X |
+| `AUTH_REFRESH_TOKEN_TTL_DAYS` | prep | 갱신 토큰 유효 일 | `90` | X |
+| `AUTH_REFRESH_COOKIE_NAME` | prep | 쿠키 이름 | `mr_refresh` | X |
+| `AUTH_COOKIE_SECURE` | prep | 쿠키 Secure | `false`(로컬 http) / 배포 `true` | X |
+| `AUTH_MAX_SESSIONS_PER_MEMBER` | prep | 한 사람 세션 수 | `5` | X |
+| `AUTH_LOGIN_MAX_FAILURES` | prep | 잠금까지 실패 횟수 | `5` | X |
+| `AUTH_LOGIN_LOCK_MINUTES` | prep | 잠금 분 | `10` | X |
+| `PASSWORD_HASH_TIME_COST`·`PASSWORD_HASH_MEMORY_KIB`·`PASSWORD_HASH_PARALLELISM` | prep | argon2id 값 | `3`·`65536`·`1` | X |
+| `LEGACY_TRIAL_CLAIM_ENABLED` | prep | A06 켬 | `true` (옮김 기간 뒤 `false`) | X |
+| `AUTH_VERIFIER_MODE` | auth-verifier | `local-token` / `cognito` | `local-token` | X |
+| `AUTH_VERIFIER_PORT` | auth-verifier·진입점 | 포트 | `8002` | X |
+| `PHOTO_STORAGE_DIR` | prep·worker | 사진 폴더 | `./.data/photos` (배포 `/data/photos`) | X |
+| `PHOTO_MAX_BYTES` | prep | 한 장 상한 | `1048576` | X |
+| `PHOTO_MAX_EDGE_PX` | prep | 긴 쪽 상한 | `1080` | X |
+| `CHALLENGE_BOARD_KEEP_DAYS` | prep | 끝난 뒤 P01·P31에 남기는 일 | `7` | X |
+
+- 규칙 숫자(챌린지 일수 1 ~ 14·기본 7, 시작일 +30일, 초대 번호 6자, 사진 목록 30장)는 `RuleConfig`(지금처럼)  
+- 지우는 값 (Cognito·소셜 안 씀): `COGNITO_BACKEND`·`COGNITO_USER_POOL_ID`(prep·worker는 `local` 고정으로 남겨도 됨, 백A가  
+  정리), 화면 `COGNITO_*`·`OAUTH_REDIRECT_URI`·`DEV_LOGIN_PROVIDER`, `KAKAO_*`·`GOOGLE_*`  
+- 진입점 요청 수 제한 값(분당 30 등)은 nginx 설정 파일 값 (시크릿·주소·포트 아님)
+
+**화면 (`runtime-env.js`)**
+
+| 이름 | 용도 | 로컬 값 | 비밀 |
+|-----|-----|-------|-----|
+| `AUTH_MODE` | `token`(서버 토큰) / `dev`(Prism 목업 전용) | `token` | X |
+| `PRIVACY_POLICY_VERSION` | 처리방침 판 (A01·A03·P28에 실음) | `2026-12-15` | X |
+| `DEV_USER_SUB` | `AUTH_MODE=dev`일 때만 | (시험 값) | X |
+
+### 15-8. 처리방침 바뀔 곳 (`frontend/src/pages/privacy/PrivacyPage.tsx`, 프론트A)
+
+| 곳 | 지금 | 바꿈 |
+|---|-----|-----|
+| 표 1줄 (13행) | 소셜 계정 고유 번호 | 아이디·닉네임 (같은 사람인지 알아봄·반 화면 이름, 탈퇴할 때까지) |
+| 표 새 줄 | - | 비밀번호 (되돌릴 수 없게 바꿔 저장, 로그인 확인, 탈퇴할 때까지) |
+| 표 새 줄 | - | 챌린지 먹음 사진 (반 챌린지 판 "먹음"마다, 같은 반 참여자에게 보임, 탈퇴할 때까지) |
+| "받지 않는 것" (52행) | 건강 정보, 위치, 연락처, 사진 | 건강 정보, 위치, 연락처, 이메일 (챌린지 밖 사진은 휴대폰 안에만) |
+| 54행 | 먹음 사진은 이 휴대폰 안에만 | 반 챌린지 판 사진만 서버에 두고, 찍은 곳·기기 정보는 떼어 냄 |
+| 새 단락 | - | 반 챌린지 참여 때 같은 반 참여자에게 닉네임·먹은 통 수·완료율·순위·사진이 보임 |
+| 새 단락 | - | 탈퇴하면 계정·기록·사진을 지움. 체험판은 로그아웃·기기 바꾸면 다시 들어올 수 없음 |
+| 14세 한 줄 | - | 표 아래 맨 끝 "만 14세 미만은 보호자와 함께 써 주세요" (개인정보 보호법 제22조의2) |
+| 판 번호 | `2026-12-01` | `2026-12-15` (`PRIVACY_POLICY_VERSION`) |
+
+### 15-9. 검증 기록 (실제 실행, 2026-12-15)
+
+| 검사 | 명령 | 결과 |
+|-----|-----|-----|
+| prep API 명세 | `SWAGGER validate docs/design/api/prep-service-api.yaml` | `is valid` |
+| 경로 수 | js-yaml로 paths × 메서드 셈 | 40 (P01 ~ P34 + A01 ~ A06) |
+| DDL 문법 (0002·0003 포함) | `python -I .temp/tools/check-sql.py docs/design/database/prep-service-schema.md` | PASS 블록 12·문장 115 |
+| ERD 문법 | `bash .temp/tools/check-puml.sh docs/design/database/prep-service-erd.puml` | PASS |
+
+- 실행 안 한 것: 0002·0003을 실제 PostgreSQL(배포 DB 사본)에 적용, `argon2-cffi`·`pillow`의 Python 3.15 설치, 서버·화면 코드  
+  (설계만 고침). 시퀀스·클래스 puml은 고치지 않음 (새 유스케이스는 이 장 15-3·15-5가 기준)
+
+### 15-10. 남은 확인
+
+| 번호 | 내용 | 지금 처리 | 누가·언제 |
+|-----|-----|--------|--------|
+| V-1 | `argon2-cffi`·`pillow`의 Python 3.15 wheel | 없으면 D-52 대안(scrypt), 사진은 JPEG 머리 검사 + EXIF 조각 떼기 | 백A A-1 |
+| V-2 | 배포 DB `challenges` 줄 수 (0 예상) | 0003 전 확인 | 백B·파이프 배포 때 |
+| V-3 | A06 옮김 기간 (언제 `LEGACY_TRIAL_CLAIM_ENABLED=false`) | 켜 둠 | 배포 뒤 사용자 팀 |
+| V-4 | 체험판 오래 안 쓴 계정 지우기·사진 보관 기한(챌린지 끝난 뒤) | 둘 다 안 지움 (탈퇴 때만) | 법률 검토 때 |
+| V-5 | 닉네임 바꾸기 | 만들지 않음 | 다음 판 |
+| V-6 | 처리방침 문구 전체 | 15-8 목록으로 프론트A가 씀, 법률 검토 전 | 사용자 팀 |
+| V-7 | 사진 볼륨 백업 | 없음 (DB 백업만) | 파이프 배포 때 |
+
+### 15-11. 두 번째 피드백 (G-1 ~ G-6)
+
+- 입력: `v1.1-사용자팀결정-20261215.md` 4-2. 이 절은 G-2·G-3·G-4의 DB·API 약속과 일감 나눔을 정함 (코드는 아직 없음)  
+- 계약 원본: `prep-service-api.yaml`(1.2.0, P35 ~ P39), DDL `prep-service-schema.md` 9-3 (0004)
+
+**결정 표**
+
+| 번호 | 결정 | 근거 |
+|-----|-----|-----|
+| D-71 | 프로필 값 2개: 기본 그림 열쇠(회원 칸) + 사진(표, 1장). 보이는 차례 사진 → 그림 → 첫 글자 | 사진을 지우면 고른 그림으로 돌아감 |
+| D-72 | 기본 그림을 고르면 올린 사진을 지움. 사진을 바꾸면 사진 번호도 새로 | 고른 것이 바로 보임, 옛 그림이 남지 않음 |
+| D-73 | 프로필 사진 512KB·긴 쪽 512px, 챌린지 사진의 검사·저장 코드와 폴더를 같이 씀 | 진입점 본문 1MB 안, 탈퇴 코드 그대로 |
+| D-74 | 프로필 사진은 본인, 또는 같은 챌린지에 둘 다 JOINED일 때만. 아니면 404 | G-2, P34와 같은 방식 |
+| D-75 | 프로필은 반 화면·사진·달력·내 계정 응답에만. 로그인 응답에는 안 넣음 | 로그인 코드 안 건드림 |
+| D-76 | 사람 구별은 `participationId`. 회원 번호는 주지 않음 | 닉네임은 겹칠 수 있음 |
+| D-77 | 달력 날짜 = 마지막으로 "먹음"이 된 누른 시각의 한국 날짜 | 실제 먹은 날에 가장 가까움, 돌아보기 달력과 같음 |
+| D-78 | 판 끝 뒤 빈칸 메우기·결과 고치기로 먹음이 된 통은 그 통의 먹을 날 | 누른 날은 먹은 날이 아님 (D-46과 같은 생각) |
+| D-79 | 달력에는 먹은 통만. 못 먹음·버림·먹은 시각은 안 보냄. 사람별 합 = 반 화면 먹은 통 수 | 요구가 "누가 뭘 먹었는지" |
+| D-80 | 그만둔 사람은 지난 날짜에서도 빠짐, 다시 참여하면 다시 보임 | 반 화면·사진 목록과 같음 |
+| D-81 | 반에 나가는 메뉴는 참가의 `plan_id`에서만 찾음 (회원 + 날짜로 판을 찾지 않음) | 묶이지 않은 판 이름이 나갈 길을 없앰 |
+| D-82 | 메뉴 그림은 열쇠만 저장. `my_menus`에 두고 통 기록 때 통에 복사 | 이름과 같은 방식, 조인 0, 레시피 서비스 안 이음 |
+| D-83 | 서버는 열쇠 모양만 검사. 화면이 모르는 열쇠·null은 첫 글자 | 그림을 더할 때 서버를 안 고침 |
+| D-84 | 옛 메뉴는 null 그대로. 이름이 같아도 그림을 짐작해 붙이지 않음 | 직접 적은 메뉴와 헷갈림 방지 |
+| D-85 | 09 안내 글은 P01 `challengeBound`(그만둔 챌린지 포함)로 가름 | 다시 참여하면 그 판 이름이 다시 보임 |
+| D-86 | (H-1) 만들기·참여 때 진행 중 판(통 기록 전·진행 중, 여럿이면 가장 늦게 시작한 판)의 먹을 날이 챌린지 기간과 하루라도 겹치면 같은 트랜잭션에서 묶음. 다시 참여도 같음 | 사용자 결정 H-1. 겹치지 않으면 지금처럼 안 묶고 다음 판 시작 때 묶음 |
+| D-87 | `countsFromNextPlan` = 진행 중 판이 있는데 못 묶었을 때만 true. 묶었거나 진행 중 판이 없으면 false | 값 뜻(다음 판부터 센다는 안내)을 그대로 두고 묶는 경우만 줄임 |
+| D-88 | 묶을 판이 그만둔(QUIT) 참가에 묶여 있으면 그 줄의 `plan_id`를 비우고 새 참가로 옮김. 참여 중(JOINED) 다른 참가(기간 끝난 챌린지 포함)에 묶인 판, 이미 다른 판이 묶인 참가는 묶지 않음 | `uq_challenge_participations_plan`(판은 한 참가에만). 반 화면은 JOINED만 읽고 묶인 판에서만 찾으므로(D-81) 옛 챌린지 사람에게 새 기록이 안 보임 |
+| D-89 | 연결 전에 먹은 통은 사진 없이도 먹은 통·완료율·달력에 셈. 이미 EATEN인 통의 P11 "먹음"은 사진 검사 없이 그대로 무시(IGNORE_SAME). EATEN으로 바뀌는 먹음만 사진 필수 | 먹은 통 수는 통 상태에서 세므로 사진과 무관. 사진 검사를 상태가 바뀔 때만 |
+| D-90 | P32를 이미 EATEN인 통에 보내면 사진만 올리고 처음 누른 시각·날짜·이력은 그대로 (`alreadyApplied` true). P01 통마다 `challengePhotoId`(`ChallengePlanQuery.photo_ids`, 챌린지 밖 판은 null) | 화면이 "아직 반에 안 올린 통"을 앎. 동작은 원래 그랬고 시험으로 못 박음 |
+
+- 바뀐 원칙: NFR-S6 "내 메뉴는 본인에게만" → 챌린지에 묶인 판만 같은 반 참여자에게도 보임. 묶이지 않은 판은 그대로 본인만  
+- D-77 대안 "먹을 날 순서": 앞당겨·미뤄 먹으면 날짜가 틀려 안 씀. 대신 기간 밖 날짜가 올 수 있음 →  
+  화면은 챌린지 기간과 `days` 첫·끝 날짜를 합친 범위를 그림
+
+**API 표** (모두 `/api/prep` 아래, 오류 코드는 새로 만들지 않음)
+
+| 번호 | 메서드·경로 | 요청 → 응답 |
+|-----|-----|-----|
+| P35 | PUT `/members/me/profile-avatar` | `{avatarKey}` (null 됨) → `{avatarKey, photoId}` |
+| P36 | PUT `/members/me/profile-photo` | multipart `photo` → `{avatarKey, photoId}` |
+| P37 | DELETE `/members/me/profile-photo` | 없음 → `{avatarKey, photoId: null}` |
+| P38 | GET `/profile-photos/{profilePhotoId}` | 없음 → image/jpeg, 못 보면 404 |
+| P39 | GET `/challenges/{challengeId}/calendar` | 없음 → 참여자 목록 + 먹은 날 목록 |
+| P07 | POST 내 메뉴 | `imageKey`(선택) 더함 → 응답에도 `imageKey` |
+| P01 | GET 오늘 | `challengeBound` 더함, 통 메뉴·내 메뉴에 `imageKey` |
+| P02·P05 | GET 지난 판·하루 기록 | `menus[{name, imageKey}]` · `menuImageKey` 더함 |
+| P26·P33 | GET 반 화면·사진 | `participationId`·`profile` 더함, P33은 `menuImageKey`도 |
+| P29 | GET 내 계정 | `profile` 더함 (P28 응답도 같은 모양, 두 칸 null) |
+
+- 통 메뉴를 담는 나머지 응답(P09 ~ P12·P17·P18·P20·P32)도 같은 `ContainerMenu`라 `imageKey`가 따라옴  
+- 옛 멱등 기록에서 되살린 응답에는 열쇠가 없을 수 있음 → 서버는 없으면 null로 읽음
+
+**그림 열쇠**
+
+- 메뉴 첫 6개: `m-jeyuk`·`m-teriyaki`·`m-dubu`·`m-broccoli`·`m-gamja`·`m-cabbage` (지금 svg 파일 이름)  
+- 직접 적는 메뉴에 고를 음식 그림과 프로필 기본 그림(`p-` 앞머리)의 목록은 화면이 정함. 한 번 내보낸 열쇠는 지우거나 뜻을 바꾸지 않음  
+- 그림 메뉴 6개를 골라도 P07로 이름 + 열쇠를 보냄. 보관 방법은 지금처럼 "확인 안 됨" (확인된 레시피로 보이지 않게)
+
+**일감 나눔 (백엔드 1명 + 프론트 2명)**
+
+차례: 프론트A `GA-1`(gen:api + `MenuThumb`)을 먼저 넣고 나머지 동시 진행. 화면은 Prism으로 시작, 백엔드가 되면 이어 봄
+
+*이미 진행 중인 갈래 (2026-12-15 13:26 파일 시각으로 확인) → 세 사람 모두 끝날 때까지 만지지 않음*
+
+- G-1: `components/challenge/InviteCodeCard.tsx`·`challengeSheet.css` (초대 카드 창·그림 저장은 H-3으로 뺌),  
+  `domain/challenge/challenge.ts`, `frontend/index.html`, `public/og/`, `deployment/container/nginx.conf`  
+- G-6: `components/guide/`, `config/guide.ts`, `domain/guide/`, `services/device/guideState.ts`,  
+  `pages/me/GuidePage.*`, `router/index.tsx`·`screens.ts`. `pages/me/MePage.tsx`도 고치는 중 → 프론트B는 G-6이 끝난 뒤 이 파일을 고침
+
+*백엔드 (데브-백)*
+
+- BG-1 0004: `alembic/versions/20261215_0004_profile_menu_images.py`, `member/gateway/rows.py`, 판 쪽 Row  
+- BG-2 메뉴 그림: `plan/domain/plan.py`(`_menu_of`), `plan/gateway/plan_repository.py`, `plan/usecase/`의  
+  `add_my_menu.py`·`containers_result.py`·`read_models.py`·`get_today.py`, `plan/controller/dto.py`·`plan_router.py`  
+- BG-3 프로필: 새 묶음 `prep/profile/`(controller·usecase·domain·gateway·`wiring.py`), `auth/usecase/get_my_account.py`,  
+  `auth/wiring.py`, `auth/controller/dto.py`(AccountResponse만)·`router.py`,  
+  `settings.py`, `main.py`, `.env.example`, `env.example/prep-service.env`  
+- BG-4 달력: 새 `challenge/usecase/get_challenge_calendar.py`, `challenge/usecase/plan_query.py`(묶임 여부),  
+  `challenge/usecase/`의 `interfaces.py`·`get_board.py`·`list_photos.py`, `challenge/gateway/challenge_repository.py`,  
+  `challenge/controller/dto.py`·`router.py`,  
+  `challenge/wiring.py`. P26·P33 새 칸도 여기서  
+- 시험: `tests/unit/test_profile_*.py`·`test_challenge_calendar.py`, `tests/integration/profile/`,  
+  `tests/integration/challenge/test_calendar_api.py`·`test_migration_0004.py`
+
+*프론트A (G-4 메뉴 그림)*
+
+- GA-1 `services/api/generated/prep-service.ts`(gen:api, 프론트A만), `components/common/MenuThumb.tsx`·`menuImages.ts`:  
+  `imageKey` 있으면 열쇠로, 없으면 RECIPE만 지금처럼 이름으로, 나머지 첫 글자. 겹쳐 놓기의 같은 메뉴 판정에 열쇠도 넣음  
+- GA-2 `components/plan/MyMenuSheet.tsx`·`MenuPickSheet.tsx`, `pages/containers/ContainersPage.tsx`: 그림 메뉴 6개, 그림 고르기,  
+  안내 글 (`challengeBound` true이거나 아직 모름 → "챌린지 반에도 보여요", false → "나만 보는 이름이에요")  
+- GA-3 `hooks/usePlanCreation.ts`(멱등 키 비교에 열쇠도), `services/api/planCreation.ts`, `domain/plan/planDraft.ts`,  
+  `services/device/planDraft.ts`(옛 기기 저장분은 열쇠 없음 → null), `hooks/useToday.ts`  
+- GA-4 `components/history/EndedPlanCard.tsx`·`DayLookSheet.tsx`,  
+  `services/api/historyService.ts`, `hooks/useHistory.ts`
+
+*프론트B (G-2 프로필·G-3 달력)*
+
+- GB-1 새 파일: `components/common/ProfileAvatar.tsx`·`profileImages.ts`, `hooks/useProfile.ts`,  
+  `services/api/profileService.ts`, `components/me/ProfileSheet.tsx`, `services/device/profilePhoto.ts`  
+  (512px로 줄임, `photoResize.ts`의 `fitWithin`·`browserPhotoCodec`을 불러 씀)  
+- GB-2 새 파일: `components/challenge/ChallengeCalendar.tsx`·`ChallengeDaySheet.tsx`·`challengeCalendar.css`,  
+  `domain/challenge/calendar.ts`  
+- GB-3 고침: `components/challenge/ParticipantList.tsx`(줄 열쇠를 `participationId`로)·`PhotoGrid.tsx`,  
+  `hooks/useChallenge.ts`, `services/api/challengeService.ts`,  
+  `pages/challenge/ChallengeBoardPage.tsx`·`ChallengeJoinPage.tsx`·`challenge.css`  
+- GB-4 고침: `pages/me/MePage.tsx`(G-6 뒤), `pages/privacy/PrivacyPage.tsx`  
+- 먹음·되돌림·그만두기·다시 참여 뒤 달력 조회도 새로 읽게 함. 프로필을 바꾸면 내 계정·반 화면·사진·달력을 새로 읽음  
+- 26 참여 화면 안내: "참여하면 챌린지 판의 먹은 날·메뉴 이름·사진이 같은 반에 보여요"
+
+*두 프론트가 같이 쓰는 것*: 프론트B는 `MenuThumb`를 부르기만 함. `components/common/index.ts`는 프론트A만 고치고,  
+프론트B는 `ProfileAvatar`를 파일에서 바로 불러옴. G-5는 사용자가 비교 그림을 고르기 전이라 일감 없음
+
+**환경 변수 추가분** (15-7에 이어, prep-service만)
+
+| 이름 | 용도 | 값 | 비밀 |
+|-----|-----|-----|-----|
+| `PROFILE_PHOTO_MAX_BYTES` | 프로필 사진 상한 바이트 | `524288` | X |
+| `PROFILE_PHOTO_MAX_EDGE_PX` | 프로필 사진 긴 쪽 상한 | `512` | X |
+
+**처리방침 추가분** (15-8에 이어, 프론트B)
+
+- 표 새 줄: 프로필 사진·고른 기본 그림 (내 정보·반 화면에 보임, 바꾸거나 지울 때 또는 탈퇴할 때까지)  
+- 같은 반 참여자에게 보이는 것에 더함: 프로필 사진, 챌린지에 묶인 판의 날짜별 메뉴 이름·그림
+
+**시험 시나리오**
+
+| 번호 | 시나리오 | 기대 |
+|-----|--------|-----|
+| TC-141 | 기본 그림 고르기 → 사진 올리기 → 사진 지우기 | 그림 → 사진 → 처음 고른 그림 |
+| TC-142 | 사진 있는 채 기본 그림 고르기 / null 보내기 | 사진 줄·파일 없음 / 첫 글자 |
+| TC-143 | 사진 두 번 올리기 | 번호 바뀜, 옛 번호 404, 파일 1개 |
+| TC-144 | 체험판이 P35·P36 / P37 | 403 `MEMBER_ACCOUNT_REQUIRED` / 200 |
+| TC-145 | 512KB 넘음 / PNG / 긴 쪽 513px / 찍은 곳 정보 있는 JPEG | 413 / 415 / 400 / 저장본에 정보 없음 |
+| TC-146 | 사진 보기: 본인·같은 반 / 남의 반·그만둔 뒤(양쪽 모두) | 200 / 404 |
+| TC-147 | 프로필 사진 있는 회원 탈퇴 | 줄·파일 0, 같은 반에서 404 |
+| TC-148 | 아무 통이나 먹은 반의 달력 | 사람별 통 수 합 = 반 화면 먹은 통 수 |
+| TC-149 | 23:59:59 먹음 / 00:00:00 먹음 (한국 시각) | 그날 / 다음 날 |
+| TC-150 | 먹음 → 되돌림 / 먹음 → 되돌림 → 다음 날 먹음 | 달력에서 빠짐 / 다음 날에만 1번 |
+| TC-151 | 판 끝 뒤 빈칸 메우기로 먹음 | 누른 날이 아닌 그 통의 먹을 날 |
+| TC-152 | 챌린지 시작 전날 미리 먹음 | 기간 밖 날짜로 오고 화면에 그려짐 |
+| TC-153 | 그만두기 / 다시 참여 | 지난 날짜에서도 빠짐 / 다시 나옴 |
+| TC-154 | 같은 날 먹은 묶이지 않은 판에 메뉴 이름 "비밀메뉴" | 반 화면·사진·달력 응답 글자에 "비밀메뉴" 0번 |
+| TC-155 | 참여 안 한 사람·그만둔 사람이 달력 열기 | 404 `PARTICIPATION_NOT_FOUND` |
+| TC-156 | 닉네임이 같은 두 사람 | 달력·목록에서 따로 나옴 |
+| TC-157 | 그림 메뉴 고르기 → 통 기록 | 오늘·이번 판·돌아보기·반 화면에 같은 그림 |
+| TC-158 | 열쇠 `../x`·대문자·빈 글자·31자 / 모양은 맞고 모르는 열쇠 | 400 / 201, 화면은 첫 글자 |
+| TC-159 | 0004 전에 적은 메뉴 / 열쇠 없는 옛 멱등 기록 다시 보내기 | null·첫 글자 / 같은 결과, 오류 없음 |
+| TC-160 | 09 안내 글: 묶인 판 / 묶인 뒤 그만둔 판 / 묶이지 않은 판 | 반에도 보임 / 반에도 보임 / 나만 보임 |
+| TC-161 | 0004 올림 → 내림 → 올림, 자료 있는 채로 | 오류 없음, 있던 줄 그대로 |
+| TC-162 | 초대 링크 공유 (G-1 · H-3) | 링크 미리 보기 그림 한 장·문구, 글에 반 이름·기간·초대 번호, 링크는 하나, 그림 저장 없음 |
+| TC-163 | 따라하기 안내 건너뛰기 → 다시 열기 / 사용 방법 보기 (G-6) | 다시 안 뜸 / 언제든 열림 |
+
+**검증 기록 (실제 실행, 2026-12-15)**
+
+| 검사 | 결과 |
+|-----|-----|
+| `swagger-cli validate` 4.0.4 | `is valid`, 경로(메서드) 45개 |
+| 명세 예시를 스키마에 맞춰 봄 (ajv) | JSON 예시 331개, 어긋남 0 |
+| `check-sql.py` prep-service-schema.md | PASS 블록 14·문장 128 |
+| `check-puml.sh` prep-service-erd.puml | PASS |
+| 임시 PostgreSQL 18에 문서 DDL 전체 → 0004 올림·내림·올림 | 오류 0 (확인 뒤 컨테이너 지움) |
+| 같은 DB에서 달력 문장 | TC-149 ~ TC-154의 날짜·빠짐이 기대와 같음 (다시 참여는 안 해 봄) |
+| 같은 DB에서 사진 권한 문장 | 본인·같은 반 1줄, 그만둔 사람·남 0줄 |
+
+- 실행 안 한 것: Alembic 0004 파일(아직 없음), 로컬·배포 DB 적용, gen:api, Prism, 서버·화면 코드와 시험
+
+**남은 확인**
+
+| 번호 | 내용 | 지금 처리 | 누가·언제 |
+|-----|-----|-----|-----|
+| V-8 | "나만 보는 이름"을 보고 적은, 이미 챌린지에 묶인 판 | v1.1은 아직 배포 전 → 새 안내 글과 달력을 한 번에 배포 | 배포 때 |
+| V-9 | 메뉴 그림·프로필 기본 그림을 몇 개 더 그릴지 | 화면 목록만 늘리면 됨 | 프론트·사용자 팀 |
+| V-10 | P33의 `nickname` 질의가 코드에는 있고 명세 parameters에 없음 | 이번에 안 고침 | 백엔드 |
+| V-11 | 처리방침 추가 문구 | 법률 검토 전 | 사용자 팀 |

@@ -3,7 +3,8 @@
 - 판 끝 뒤·다음 판 시작 전만. "안 정함" 통만 바꾸고 이미 정해진 통은 건너뜀 (응답 200, 통마다 결과)
 - 확정 값 = 판 마쳐짐 때 값 + 판 끝 빈칸 메우기 (API 명세). 확정 쪽에서 빈칸이던 통만 확정 값에 옮기고
   최신 값은 다시 셈. 확정 마감 뒤 늦은 체크·되돌리기·"상함이 보임"은 확정 값에 새어 들지 않음 (B-1, D-35·D-39)
-- 챌린지 완주 다시 판정은 v1.1
+- v1.1: 챌린지 판에서 사진 없는 통을 "먹음"으로 메우면 409 `PHOTO_REQUIRED` ("모두 먹음" 포함, D-67). 완주는 반 화면이
+  지금 통 상태로 다시 셈
 """
 
 from collections.abc import Mapping
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from mealprep.common.time import Clock
+from mealprep.prep.challenge.usecase.plan_query import ChallengePlanQuery, NoChallenge
 from mealprep.prep.member.usecase.interfaces import MemberRepository
 from mealprep.prep.plan.domain.container import StatusHistory
 from mealprep.prep.plan.domain.errors import NextPlanStartedError
@@ -89,6 +91,7 @@ class FillBlanksUseCase:
         judge: 판 끝 판정
         end_policy: 판 끝 규칙 (확정 마감)
         clock: 시계 (메운 시각)
+        challenge: 챌린지 칸 질의 (사진 규칙, 기본은 챌린지 없음)
     """
 
     def __init__(
@@ -102,7 +105,10 @@ class FillBlanksUseCase:
         judge: JudgePlanEndUseCase,
         end_policy: PlanEndPolicy,
         clock: Clock,
+        *,
+        challenge: ChallengePlanQuery | None = None,
     ) -> None:
+        self._challenge = challenge or NoChallenge()
         self._executor = executor
         self._members = members
         self._plans = plans
@@ -128,6 +134,7 @@ class FillBlanksUseCase:
             PlanInProgressError: 판이 아직 진행 중
             NextPlanStartedError: 이 판 뒤에 다음 판을 시작함
             ContainerNotFoundError: 이 판에 없는 통 번호
+            PhotoRequiredError: 챌린지 판에서 사진 없는 통을 먹음으로 메우려 함
         """
         return self._executor.execute(
             owner_sub=command.sub,
@@ -146,6 +153,7 @@ class FillBlanksUseCase:
         result = self._judge.require_ended(plan, now)
         if self._lifecycle.has_later_plan(plan.id, member.id):
             raise NextPlanStartedError()
+        self._ensure_photos(plan, command)
         outcome = plan.fill_blanks(command.fills, now)
         if outcome.histories:
             moves = self._confirmed_moves(plan, outcome.histories)
@@ -154,6 +162,17 @@ class FillBlanksUseCase:
             result.apply_fill(plan, moves)
             self._results.save(result)
         return BlankFillResult(results=outcome.results, remaining_blank_count=outcome.remaining_blank_count)
+
+    def _ensure_photos(self, plan: Plan, command: FillBlanksCommand) -> None:
+        rule = self._challenge.photo_rule(plan.id)
+        if not rule.required:
+            return
+        eaten_targets = [
+            container.container_id
+            for container in plan.containers_with(ContainerStatus.UNDECIDED)
+            if command.fills is None or command.fills.get(container.container_id) is ContainerStatus.EATEN
+        ]
+        rule.ensure_photos(eaten_targets)
 
     def _confirmed_moves(self, plan: Plan, histories: tuple[StatusHistory, ...]) -> list[ConfirmedMove]:
         # 새 이력을 넣기 전에 지난 이력으로 확정 쪽 상태를 다시 밟음

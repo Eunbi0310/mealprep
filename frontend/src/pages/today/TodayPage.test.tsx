@@ -32,11 +32,11 @@ function inProgress(): TodayResponse {
       mealDates: [addDays(t, -2), addDays(t, -1), t, addDays(t, 1)],
       myMenus: [],
       containers: [
-        { containerId: 1, mealDayOrder: 1, status: 'EATEN', checkedDate: addDays(t, -2), menu: myMenu },
-        { containerId: 2, mealDayOrder: 2, status: 'EATEN', checkedDate: addDays(t, -1), menu: null },
-        { containerId: 3, mealDayOrder: 3, status: 'UNDECIDED', checkedDate: null, menu: myMenu },
-        { containerId: 4, mealDayOrder: 4, status: 'UNDECIDED', checkedDate: null, menu: null },
-        { containerId: 5, mealDayOrder: 4, status: 'UNDECIDED', checkedDate: null, menu: null },
+        { containerId: 1, mealDayOrder: 1, status: 'EATEN', checkedDate: addDays(t, -2), challengePhotoId: null, menu: myMenu },
+        { containerId: 2, mealDayOrder: 2, status: 'EATEN', checkedDate: addDays(t, -1), challengePhotoId: null, menu: null },
+        { containerId: 3, mealDayOrder: 3, status: 'UNDECIDED', checkedDate: null, challengePhotoId: null, menu: myMenu },
+        { containerId: 4, mealDayOrder: 4, status: 'UNDECIDED', checkedDate: null, challengePhotoId: null, menu: null },
+        { containerId: 5, mealDayOrder: 4, status: 'UNDECIDED', checkedDate: null, challengePhotoId: null, menu: null },
       ],
     },
   } as TodayResponse

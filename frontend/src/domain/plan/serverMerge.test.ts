@@ -13,8 +13,8 @@ const base: TodayResponse = {
     mealDates: ['2026-12-09', '2026-12-10'],
     myMenus: [],
     containers: [
-      { containerId: 1, mealDayOrder: 1, status: 'EATEN', checkedDate: '2026-12-09', menu: null },
-      { containerId: 2, mealDayOrder: 2, status: 'UNDECIDED', checkedDate: null, menu: null },
+      { containerId: 1, mealDayOrder: 1, status: 'EATEN', checkedDate: '2026-12-09', challengePhotoId: null, menu: null },
+      { containerId: 2, mealDayOrder: 2, status: 'UNDECIDED', checkedDate: null, challengePhotoId: null, menu: null },
     ],
   },
 }
@@ -31,7 +31,7 @@ describe('서버가 받은 바뀜을 사본에 맞춤', () => {
   it('처음 반영된 체크는 사본에 남기고 다시 부르지 않음', () => {
     const r = mergeApplied(base, eat2, { container: { containerId: 2, mealDayOrder: 2, status: 'EATEN' }, progress, lateCheck: false, alreadyApplied: false })
     expect(r.refetch).toBe(false)
-    expect(r.today.plan?.containers[1]).toMatchObject({ status: 'EATEN', checkedDate: '2026-12-10' })
+    expect(r.today.plan?.containers[1]).toMatchObject({ status: 'EATEN', checkedDate: '2026-12-10', challengePhotoId: null })
     expect(r.today.progress).toEqual(progress)
   })
 

@@ -36,7 +36,24 @@ PREP_ENV_NAMES = (
     "MORNING_JOB_LEASE_MINUTES",
     "COGNITO_TIMEOUT_SECONDS",
     "FCM_TIMEOUT_SECONDS",
+    "AUTH_TOKEN_SECRET",
+    "AUTH_TOKEN_ISSUER",
+    "AUTH_TOKEN_AUDIENCE",
+    "AUTH_ACCESS_TOKEN_TTL_SECONDS",
+    "AUTH_REFRESH_TOKEN_TTL_DAYS",
+    "AUTH_REFRESH_COOKIE_NAME",
+    "AUTH_COOKIE_SECURE",
+    "AUTH_MAX_SESSIONS_PER_MEMBER",
+    "AUTH_LOGIN_MAX_FAILURES",
+    "AUTH_LOGIN_LOCK_MINUTES",
+    "PASSWORD_HASH_TIME_COST",
+    "PASSWORD_HASH_MEMORY_KIB",
+    "PASSWORD_HASH_PARALLELISM",
+    "LEGACY_TRIAL_CLAIM_ENABLED",
 )
+
+# 시험용 서명 키 (32바이트 이상, 시험 안에서만 씀)
+TEST_AUTH_TOKEN_SECRET = "test-only-secret-key-for-unit-tests-0123456789"
 
 
 @pytest.fixture(autouse=True)
@@ -75,6 +92,11 @@ def make_prep_settings(rule_config_file: Path) -> Callable[..., PrepSettings]:
             "database_url": UNREACHABLE_DATABASE_URL,
             "cognito_backend": "local",
             "fcm_backend": "log",
+            "auth_token_secret": TEST_AUTH_TOKEN_SECRET,
+            "auth_cookie_secure": False,
+            # 시험은 해시를 가볍게 (운영 값은 설정 시험이 따로 확인)
+            "password_hash_time_cost": 1,
+            "password_hash_memory_kib": 1024,
         }
         values.update(overrides)
         return PrepSettings(_env_file=None, **values)

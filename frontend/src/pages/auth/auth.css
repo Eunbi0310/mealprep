@@ -1,0 +1,9 @@
+/* 23 회원가입 · 24 로그인 (기존 .field · .check-row · .error-text 부품 그대로, 간격만 더함) */
+.auth-form .field-help { margin-top: var(--spacing-xs); }
+.auth-form .check-row { padding-left: 0; }
+.auth-form .error-text { margin-top: var(--spacing-xs); }
+.bottom-cta .error-text { justify-content: center; margin: 0 0 var(--spacing-s); }
+.bottom-cta .error-text:empty { display: none; }
+.bottom-cta a.btn { text-decoration: none; }
+/* 아래 고정 단추에 가려진 칸으로 옮겨 갈 때 단추 위까지 올라오게 */
+.auth-form input { scroll-margin-bottom: 140px; }

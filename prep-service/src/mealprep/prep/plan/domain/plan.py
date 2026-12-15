@@ -50,15 +50,19 @@ class MyMenu:
         plan_id: 딸린 판 번호
         name: 앞뒤 빈칸을 뺀 이름
         storage_info: 보관 방법 상태 (늘 `UNVERIFIED`)
+        image_key: 그림 열쇠 (선택, 모양만 검사한 값. 화면이 모르는 열쇠는 첫 글자 = D-83)
     """
 
     my_menu_id: int | None
     plan_id: int
     name: str
     storage_info: str = UNVERIFIED_STORAGE
+    image_key: str | None = None
 
     @classmethod
-    def create(cls, plan_id: int, raw_name: str, min_length: int, max_length: int) -> MyMenu:
+    def create(
+        cls, plan_id: int, raw_name: str, min_length: int, max_length: int, image_key: str | None = None
+    ) -> MyMenu:
         """이름을 다듬어 내 메뉴를 만듦.
 
         Args:
@@ -66,6 +70,7 @@ class MyMenu:
             raw_name: 받은 이름 (앞뒤 빈칸 포함)
             min_length: 가장 짧은 길이 (설정 값)
             max_length: 가장 긴 길이 (설정 값)
+            image_key: 그림 열쇠 (모양 검사는 요청 DTO가 함)
 
         Returns:
             저장 전 내 메뉴
@@ -79,7 +84,7 @@ class MyMenu:
                 [FieldError(field="name", reason=f"앞뒤 빈칸을 뺀 {min_length} ~ {max_length}자여야 해요")],
                 f"메뉴 이름은 {max_length}자까지 적을 수 있어요",
             )
-        return cls(my_menu_id=None, plan_id=plan_id, name=name)
+        return cls(my_menu_id=None, plan_id=plan_id, name=name, image_key=image_key)
 
 
 @dataclass(frozen=True)
@@ -369,7 +374,9 @@ class Plan:
         if spec.my_menu_id is None:
             return None
         my_menu = my_menus[spec.my_menu_id]
-        return ContainerMenu(kind=MenuKind.MY_MENU, name=my_menu.name, my_menu_id=spec.my_menu_id)
+        return ContainerMenu(
+            kind=MenuKind.MY_MENU, name=my_menu.name, my_menu_id=spec.my_menu_id, image_key=my_menu.image_key
+        )
 
     def adjust_container_count(self, new_count: int, at: datetime) -> ContainerCountChange | None:
         """만든 통 수를 고침 (P10).

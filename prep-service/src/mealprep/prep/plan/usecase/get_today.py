@@ -5,7 +5,8 @@
 - 상태 나눔: 판 없음 → NO_PLAN, 판 끝남 + 다음 판 예정일 있음 → NO_PLAN(예정일), 예정일 없음 → ENDED
 - 판 사본(`plan`)은 통 기록 전·진행 중·판 끝남일 때. 진행 현황은 진행 중·판 끝남(지금 통 상태, 남은 = 빈칸)
 - 앱 안내(`appNotices`): 오늘 날짜 알림 기록 중 닿지 않은 것 (끝내 실패·받을 수 없음·응답 없음·앱 안내, NFR-A4)
-- 외부 호출 0개. v1.1 칸(도시락 싼 날 수·몇 판째·돌아옴 대상·맛 바꾸기 링크·챌린지)은 채우지 않음
+- 외부 호출 0개. v1.1 칸 중 챌린지(`challengeId`·`challengePhotoRequired`)만 채움 (참여 중 챌린지, 판이 묶였으면
+  사진 필수). 도시락 싼 날 수·몇 판째·돌아옴 대상·맛 바꾸기 링크는 채우지 않음
 """
 
 from collections.abc import Mapping
@@ -14,6 +15,7 @@ from datetime import date
 from enum import StrEnum
 
 from mealprep.common.time import Clock, kst_date
+from mealprep.prep.challenge.usecase.plan_query import ChallengePlanQuery, NoChallenge
 from mealprep.prep.member.domain.member import ConsentStatus
 from mealprep.prep.member.usecase.interfaces import MemberRepository
 from mealprep.prep.plan.domain.container import Container
@@ -48,10 +50,12 @@ class SnapshotContainer:
     Attributes:
         container: 통
         checked_date: 지금 상태가 된 체크의 누른 날 (한국 날짜, 안 정함이면 None)
+        challenge_photo_id: 반에 올린 사진 번호 (사진이 없거나 챌린지 밖 판이면 None, H-1)
     """
 
     container: Container
     checked_date: date | None
+    challenge_photo_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -88,6 +92,9 @@ class TodayResult:
         notification_status: 예정일 알림 동의 상태
         plan: 판 사본 (판 없음이면 None)
         app_notices: 오늘 닿지 않은 알림을 대신하는 앱 안내
+        challenge_id: 참여 중 챌린지 번호 (끝난 뒤 설정 일수까지, 없으면 None)
+        challenge_photo_required: 마지막 판이 참여 중 챌린지에 묶였는지 (먹음에 사진 필수)
+        challenge_bound: 마지막 판이 챌린지에 묶였는지 (그만둔 챌린지 포함, 09 메뉴 이름 안내 글용)
     """
 
     status: TodayStatus
@@ -100,6 +107,9 @@ class TodayResult:
     notification_status: ConsentStatus
     plan: PlanSnapshot | None
     app_notices: tuple[AppNotice, ...] = ()
+    challenge_id: int | None = None
+    challenge_photo_required: bool = False
+    challenge_bound: bool = False
 
 
 class GetTodayUseCase:
@@ -115,6 +125,7 @@ class GetTodayUseCase:
         judge: 판 끝 판정
         clock: 시계
         notices: 알림 기록 저장소 (앱 안내)
+        challenge: 챌린지 칸 질의 (기본은 챌린지 없음)
     """
 
     def __init__(
@@ -128,6 +139,8 @@ class GetTodayUseCase:
         judge: JudgePlanEndUseCase,
         clock: Clock,
         notices: NotificationRecordRepository,
+        *,
+        challenge: ChallengePlanQuery | None = None,
     ) -> None:
         self._uow = uow
         self._members = members
@@ -138,6 +151,7 @@ class GetTodayUseCase:
         self._judge = judge
         self._clock = clock
         self._notices = notices
+        self._challenge = challenge or NoChallenge()
 
     def execute(self, sub: str) -> TodayResult:
         """오늘 화면 값.
@@ -155,14 +169,25 @@ class GetTodayUseCase:
             member = self._members.require_by_sub(sub)
             now = self._clock.now()
             notices = tuple(self._notices.find_app_notices(member.id, kst_date(now)))
+            challenge_id = self._challenge.find_active_challenge_id(member.id, kst_date(now))
             latest_id = self._lifecycle.find_latest_plan_id(member.id)
             if latest_id is None:
-                return replace(self._no_plan(None, None, member.notification_status), app_notices=notices)
+                return replace(
+                    self._no_plan(None, None, member.notification_status),
+                    app_notices=notices,
+                    challenge_id=challenge_id,
+                )
             plan = self._plans.lock(latest_id, member.id)
             judgement = self._judge.execute(plan, now)
             today = self._build(plan, judgement.result, member.notification_status, member.id)
             self._uow.commit()
-            return replace(today, app_notices=notices)
+            return replace(
+                today,
+                app_notices=notices,
+                challenge_id=challenge_id,
+                challenge_photo_required=self._challenge.photo_rule(plan.id).required,
+                challenge_bound=self._challenge.is_bound(plan.id),
+            )
 
     def _build(self, plan: Plan, result: PlanResult | None, consent: ConsentStatus, member_id: int) -> TodayResult:
         last_plan_id = self._lifecycle.find_last_ended_plan_id(member_id)
@@ -210,6 +235,7 @@ class GetTodayUseCase:
 
     def _snapshot(self, plan: Plan) -> PlanSnapshot:
         checked: Mapping[int, date] = self._histories.find_checked_dates(plan.id)
+        photo_ids = self._challenge.photo_ids(plan.id)
         return PlanSnapshot(
             plan_id=plan.id,
             status=plan.status,
@@ -218,6 +244,7 @@ class GetTodayUseCase:
                 SnapshotContainer(
                     container=container,
                     checked_date=checked.get(container.container_id) if container.is_checked else None,
+                    challenge_photo_id=photo_ids.get(container.container_id),
                 )
                 for container in plan.sorted_containers()
             ),

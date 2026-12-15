@@ -23,7 +23,10 @@ FROM nginx:stable-alpine
 ARG BUILD_FOLDER
 
 COPY --from=builder /app/dist /usr/share/nginx/html
-COPY ${BUILD_FOLDER}/nginx.conf /etc/nginx/conf.d/default.conf
+# nginx.conf는 템플릿: 시작할 때 ${PUBLIC_ORIGIN}(서비스 공개 주소, 링크 미리 보기용)만 채워 conf.d/default.conf를 만듦
+COPY ${BUILD_FOLDER}/nginx.conf /etc/nginx/templates/default.conf.template
+ENV NGINX_ENVSUBST_FILTER="^PUBLIC_ORIGIN$"
+ENV PUBLIC_ORIGIN=""
 
 RUN chown -R nginx:nginx /usr/share/nginx/html && \
     chmod -R 755 /usr/share/nginx/html && \

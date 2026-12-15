@@ -22,10 +22,12 @@ import type { PlanGuideResponse, TodayResponse } from '@/domain/plan/types'
 import { ApiError, CLIENT_ERROR_MESSAGES } from '@/services/api/errors'
 import { savePlanCopy } from '@/services/device/planCopy'
 import { saveReviewDraft } from '@/services/device/reviewDraft'
+import { syncChallengePhotos } from '@/services/challenge/photoSync'
 import { loadOutbox } from '@/services/outbox/outboxStore'
 import { setOutboxHandlers, startOutboxSync } from '@/services/outbox/outboxSync'
 import { emitOutboxRejected } from '@/services/outbox/rejections'
 import { guideDisagrees, invalidatePlanState, planStateKeyOf } from './planStateSync'
+import { invalidateChallengeViews } from './useChallenge'
 import { reloginToastOptions } from './useRelogin'
 import { queryKeys } from './queryKeys'
 import { useSessionSub } from './useSession'
@@ -71,6 +73,37 @@ export function OutboxSyncBridge() {
     })
   }, [queryClient])
 
+  // 연결된 판의 먹음 통에 반 사진이 없고 이 기기에 그 통 사진이 있으면 자동으로 올림 (H-1):
+  // 오늘 값을 새로 받을 때(앱 열기 · 오늘 화면 · 챌린지 만들기/참여 직후) + 인터넷이 다시 연결됐을 때
+  useEffect(() => {
+    if (!sub) return
+    const key = queryKeys.today(sub)
+    const run = (force: boolean) => {
+      void syncChallengePhotos({ sub, force, getToday: () => queryClient.getQueryData<TodayResponse>(key) ?? null }).then((n) => {
+        if (n > 0) {
+          void queryClient.invalidateQueries({ queryKey: key })
+          invalidateChallengeViews(queryClient)
+        }
+      })
+    }
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (event.type !== 'updated' || event.action.type !== 'success') return
+      const { queryKey } = event.query
+      if (queryKey[0] === 'today' && queryKey[1] === sub) run(false)
+    })
+    const onOnline = () => {
+      // 연결이 돌아오면 오늘 값부터 새로 받고, 이미 있는 값으로도 바로 시도
+      void queryClient.invalidateQueries({ queryKey: key })
+      run(true)
+    }
+    window.addEventListener('online', onOnline)
+    run(false)
+    return () => {
+      unsubscribe()
+      window.removeEventListener('online', onOnline)
+    }
+  }, [queryClient, sub])
+
   useEffect(() => {
     if (!sub) return
     const key = queryKeys.today(sub)
@@ -79,6 +112,8 @@ export function OutboxSyncBridge() {
       onApplied(item, response) {
         // 서버 판 상태가 바뀌었을 수 있음 (마지막 통 체크 → 판 끝, 돌아보기 → 나만의 기준). 다음에 열 때 새로 받음
         invalidatePlanState(queryClient, { refetchType: 'none' })
+        // 먹음 · 되돌림은 반 화면 · 사진 · 달력에도 닿음 (H-1)
+        if (item.kind === 'statusChange') invalidateChallengeViews(queryClient)
         // 판 끝 돌아보기를 서버가 받으면 돌아보기·결과(P17 · P20)를 서버 값으로 다시 받음
         if (item.kind === 'blankFill' || item.kind === 'reflection') {
           // 까닭 · 양 답의 응답(정해짐·고쳐짐)은 17 나만의 기준 카드 제목에 씀 (m-7). P20에는 없는 값

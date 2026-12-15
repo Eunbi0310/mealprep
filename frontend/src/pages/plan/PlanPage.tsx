@@ -5,11 +5,15 @@
  * - 통 줄을 누르면 상태 고치기 (고침 CORRECTION, 되돌리기 5초). 판이 끝나면 고치지 않고 안내
  * - 만든 통 수 고치기: 12와 같은 아래 창. 체크한 통 수보다 적게 못 줄임
  * - 먹음 사진(선택, D-26): 먹음 통 줄에 32px 사진, 통 아래 창에 사진 칸(크게 보기 · 바꾸기 · 빼기 + 되돌리기 5초)
+ * - 챌린지 판(v1.1): 사진 없는 통을 "먹음"으로 고치면 28 먹음 사진 아래 창 (CORRECTION). 기기 안 사진 칸은 놓지 않음
  *   판이 끝난 뒤에도 먹음 통은 아래 창을 열어 기록 · 사진만 봄 (상태 목록 없음)
  */
 import { useId, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { AppHeader } from '@/components/common/AppHeader'
+import { ClassPhotoMissing } from '@/components/challenge/ClassPhotoMissing'
+import { ClassPhotoPart } from '@/components/challenge/ClassPhotoPart'
+import { EatenPhotoSheet, type EatenPhotoTarget } from '@/components/challenge/EatenPhotoSheet'
 import { DayRecordSheet } from '@/components/common/DayRecordSheet'
 import { useFeedback } from '@/components/common/feedbackContext'
 import { Icon, IconMark } from '@/components/common/Icon'
@@ -36,7 +40,7 @@ import { useTodayView } from '@/hooks/useToday'
 import { PATHS } from '@/router/screens'
 import { dayOfMonth, formatDate, formatShort, rangeText } from '@/utils/kstDate'
 import { prefersReducedMotion, useAppear } from '@/utils/motion'
-import restImage from '@/assets/images/g2-rest.jpg'
+import { Scene } from '@/components/common/Scene'
 import './PlanPage.css'
 
 /** 판이 끝난 뒤 통 상태를 누름 (상태는 판 돌아보기 15 · 16에서 정함) */
@@ -60,10 +64,16 @@ export default function PlanPage() {
   const stale = useStaleOutboxCount()
   const appearing = useAppear() ? '' : undefined
   const plan = today?.plan ?? null
+  const photoRequired = today?.challengePhotoRequired === true
   const pendingIds = usePendingContainerIds(plan?.planId)
   const { photos, addPhoto, dropPhoto } = usePlanPhotos(plan?.planId ?? null)
   const [editId, setEditId] = useState<number | null>(null)
   const [countOpen, setCountOpen] = useState(false)
+  const [eatenTarget, setEatenTarget] = useState<EatenPhotoTarget | null>(null)
+  const [eatenOpen, setEatenOpen] = useState(false)
+  // 연결된 판의 먹음 통에서 "사진 바꾸기"로 여는 사진만 올리기 창 (먹음은 그대로)
+  const [attachTarget, setAttachTarget] = useState<EatenPhotoTarget | null>(null)
+  const [attachOpen, setAttachOpen] = useState(false)
   const [recordDay, setRecordDay] = useState<string | null>(null)
   const [targetDay, setTargetDay] = useState<string | null>(null)
   const editTitleId = useId()
@@ -88,6 +98,12 @@ export default function PlanPage() {
     const box = editBox
     setEditId(null)
     if (!plan || !box || box.status === status) return
+    if (status === 'EATEN' && photoRequired) {
+      // 챌린지 판: 먹음은 사진과 함께 (서버는 사진 없는 먹음을 409 PHOTO_REQUIRED로 막음)
+      setEatenTarget({ planId: plan.planId, containerId: box.containerId, menu: box.menu })
+      setEatenOpen(true)
+      return
+    }
     const prev = box.status
     const planId = plan.planId
     void changeStatus({ planId, containerId: box.containerId, newStatus: status, method: 'CORRECTION' })
@@ -152,6 +168,7 @@ export default function PlanPage() {
         )}
         {view.isError && (
           <div className="empty-state" role="alert">
+            <Scene name="error" />
             <p className="t-h3">이번 판을 불러오지 못했어요</p>
             <button type="button" className="btn btn-secondary" onClick={view.refetch}>
               다시 불러오기
@@ -161,6 +178,7 @@ export default function PlanPage() {
 
         {showPlan && plan && stats && (
           <div className="stack-xxl" data-appear={appearing}>
+            <Scene name="week" />
             <section className="card-dark card-summary on-dark" aria-labelledby="planSumTitle">
               <div className="plan-sum">
                 {recorded && <ProgressRing eaten={stats.eaten} total={stats.made} size={64} tone="dark" silent />}
@@ -177,6 +195,8 @@ export default function PlanPage() {
                 </div>
               </div>
             </section>
+
+            <ClassPhotoMissing today={today} />
 
             <DayRow plan={plan} todayIso={todayIso} onOpenRecord={setRecordDay} onJump={jumpTo} />
 
@@ -231,7 +251,7 @@ export default function PlanPage() {
 
         {phase === 'none' && today && (
           <div className="empty-state">
-            <img className="illust illust--small" src={restImage} alt="" width={200} height={160} />
+            <Scene name="rest" />
             {today.nextPlanDate && <p className="t-h2">다음 판은 {formatDate(today.nextPlanDate)}</p>}
             <p className="t-body1">쉬어도 기록은 그대로 남아요.</p>
             <button type="button" className="btn btn-primary" onClick={() => navigate(PATHS.planDays, { state: { navDir: 'forward' } })}>
@@ -251,7 +271,7 @@ export default function PlanPage() {
                 {editBox.status === 'EATEN' ? '번째 통 기록' : '번째 통 상태 고치기'}
               </span>
             </h2>
-            {editBox.status === 'EATEN' && (
+            {editBox.status === 'EATEN' && !photoRequired && (
               <PhotoPart
                 name={`${editBox.containerId}번째 통`}
                 photo={photos.get(editBox.containerId)}
@@ -259,6 +279,21 @@ export default function PlanPage() {
                 caption={photoCaption(editBox.containerId, menuNameOf(editBox.menu), editBox.checkedDate ? formatDate(editBox.checkedDate, { weekday: false }) : null)}
                 onAdd={() => addPhoto(editBox.containerId, `${editBox.containerId}번째 통`)}
                 onRemove={() => dropPhoto(editBox.containerId, `${editBox.containerId}번째 통`)}
+              />
+            )}
+            {editBox.status === 'EATEN' && photoRequired && plan && (
+              <ClassPhotoPart
+                name={`${editBox.containerId}번째 통`}
+                challengeId={today?.challengeId ?? null}
+                challengePhotoId={editBox.challengePhotoId}
+                devicePhoto={photos.get(editBox.containerId)}
+                alt={photoAltText(editBox.containerId, menuNameOf(editBox.menu), editBox.checkedDate ? formatDate(editBox.checkedDate, { weekday: false }) : null)}
+                caption={photoCaption(editBox.containerId, menuNameOf(editBox.menu), editBox.checkedDate ? formatDate(editBox.checkedDate, { weekday: false }) : null)}
+                onChange={() => {
+                  setAttachTarget({ planId: plan.planId, containerId: editBox.containerId, menu: editBox.menu })
+                  setEditId(null)
+                  setAttachOpen(true)
+                }}
               />
             )}
             <p className="t-body2 t-sub">
@@ -294,6 +329,30 @@ export default function PlanPage() {
         </div>
       </Sheet>
 
+      <EatenPhotoSheet
+        open={eatenOpen}
+        target={eatenTarget}
+        method="CORRECTION"
+        onDone={(t) => {
+          setEatenOpen(false)
+          toast(checkedMessage(t.containerId, 'EATEN'))
+          announce(`${t.containerId}번째 통 먹음, 사진을 남겼어요`)
+        }}
+        onClose={() => setEatenOpen(false)}
+      />
+      <EatenPhotoSheet
+        open={attachOpen}
+        target={attachTarget}
+        method="CORRECTION"
+        mode="attach"
+        sheetId="sheet-attach-photo-plan"
+        onDone={(t) => {
+          setAttachOpen(false)
+          toast('반 사진을 바꿨어요')
+          announce(`${t.containerId}번째 통 사진을 반에 올렸어요`)
+        }}
+        onClose={() => setAttachOpen(false)}
+      />
       <ContainerCountSheet
         open={countOpen}
         mode="fix"

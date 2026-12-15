@@ -28,6 +28,7 @@ import { PATHS } from '@/router/screens'
 import { loadPlanDraft, savePlanDraft } from '@/services/device/planDraft'
 import { dayOfMonth, formatDate, rangeText } from '@/utils/kstDate'
 import { replayClass } from '@/utils/motion'
+import { Scene } from '@/components/common/Scene'
 import './PlanNew.css'
 
 const WEEK_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const
@@ -123,6 +124,7 @@ export default function PlanDaysPage() {
     <>
       <AppHeader back="history" historyFallback={PATHS.start} step="1 / 2" onBackPress={backFromReview} />
       <main id="main" className="page stack-xxl">
+        <Scene name="days" />
         <section>
           <h1 className="t-h1">
             이번 판에 실제로 먹을 날을

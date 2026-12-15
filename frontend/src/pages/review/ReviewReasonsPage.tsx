@@ -31,6 +31,7 @@ import { useReviewPlan } from '@/hooks/useReviewPlan'
 import { PATHS } from '@/router/screens'
 import { ApiError } from '@/services/api/errors'
 import { loadReviewDraft, saveReviewDraft } from '@/services/device/reviewDraft'
+import { Scene } from '@/components/common/Scene'
 import './review.css'
 
 function draftOf(planId: number | null): ReflectionDraft {
@@ -147,6 +148,7 @@ export default function ReviewReasonsPage() {
     <>
       {header}
       <main id="main" className="page stack-xxl">
+        <Scene name="reasons" />
         <section aria-labelledby={titleId}>
           <h2 className="t-h1" id={titleId}>
             {hasMissed ? '못 먹은 통은 왜 남았나요?' : '양은 어땠나요?'}

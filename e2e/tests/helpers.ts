@@ -342,3 +342,248 @@ export async function deviceCounts(page: Page): Promise<Record<string, number>> 
     return out
   })
 }
+
+/* ================================================================== v1.1 (가디언, 2026-12-15)
+ * 새 기능 시험용 도우미. 기존 dev- 토큰 도우미(useUser·withdrawViaApi)는 v1.1에서 쓰지 않음.
+ * - API 도우미: 진입점(8080)에 fetch. 접근 토큰은 응답 본문, 갱신 쿠키는 Set-Cookie 머리글에서 직접 꺼냄
+ * - 화면 도우미: 화면 요소 이름은 dev-plan 15-4 가정 (docs/develop/test/e2etest-v11-plan.md 2장에 목록)
+ */
+import { readFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+
+export const FIXTURE_DIR = path.join(ROOT, 'e2e', 'fixtures')
+export const fixture = (name: string) => path.join(FIXTURE_DIR, name)
+export const PRIVACY_VERSION = '2026-12-15'
+export const PASSWORD = 'dosirak-2027'
+
+/** 같은 실행 안에서 겹치지 않는 아이디 (4~20자, 영문·숫자·밑줄). 대문자 섞어 대소문자 시험에도 씀 */
+let idSeq = 0
+export function loginIdOf(tag: string): string {
+  idSeq += 1
+  return `qa${RUN}_${tag.replace(/[^A-Za-z0-9]/g, 'x')}${idSeq}`.slice(0, 20)
+}
+export function nickOf(tag: string): string {
+  return (tag.replace(/[^가-힣A-Za-z0-9]/g, '') + String(idSeq)).slice(0, 10).padEnd(2, 'x')
+}
+
+export interface ApiResult<T = any> {
+  status: number
+  json: T
+  headers: Headers
+  setCookie: string[]
+  /** "이름=값" 한 덩어리 (다음 요청의 Cookie에 그대로 씀) */
+  cookie: string | null
+}
+
+/** 진입점은 /api/auth/ 를 IP당 분당 30회(버스트 20)로 막음 → 시험 쪽에서 분당 18회 안으로 늦춤 (화면 쪽 호출 몫 여유) */
+const authStamps: number[] = []
+async function authThrottle(): Promise<void> {
+  for (;;) {
+    const now = Date.now()
+    while (authStamps.length && now - authStamps[0] > 60_000) authStamps.shift()
+    if (authStamps.length < 18) break
+    await new Promise((res) => setTimeout(res, 60_000 - (now - authStamps[0]) + 50))
+  }
+  authStamps.push(Date.now())
+}
+
+async function call<T = any>(method: string, url: string, init: { token?: string; cookie?: string; body?: unknown; headers?: Record<string, string>; raw?: BodyInit }): Promise<ApiResult<T>> {
+  const headers: Record<string, string> = { ...(init.headers ?? {}) }
+  if (init.token) headers.Authorization = `Bearer ${init.token}`
+  if (init.cookie) headers.Cookie = init.cookie
+  let body: BodyInit | undefined = init.raw
+  if (init.body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(init.body)
+  }
+  if (url.startsWith('/api/auth/')) await authThrottle()
+  let r = await fetch(`${GATEWAY}${url}`, { method, headers, body })
+  for (let i = 0; i < 3 && r.status === 429 && url.startsWith('/api/auth/') && (r.headers.get('content-type') ?? '').includes('text/html'); i++) {
+    await new Promise((res) => setTimeout(res, 6000)) // 진입점 요청 제한(nginx) 429는 잠깐 쉬고 다시
+    r = await fetch(`${GATEWAY}${url}`, { method, headers, body })
+  }
+  const text = await r.text()
+  let json: any = null
+  try {
+    json = text ? JSON.parse(text) : null
+  } catch {
+    json = text
+  }
+  const setCookie = (r.headers as any).getSetCookie?.() ?? []
+  const refresh = setCookie.find((c: string) => /^mr_refresh=/.test(c))
+  return { status: r.status, json, headers: r.headers, setCookie, cookie: refresh ? refresh.split(';')[0] : null }
+}
+
+/** 로그인한 사람 (API 쪽) */
+export interface Account {
+  loginId: string | null
+  password: string | null
+  nickname: string | null
+  token: string
+  cookie: string
+  sub: string
+}
+
+/** 접근 토큰 몸통의 sub (서명 확인은 진입점 몫, 여기서는 읽기만) */
+export function subFromToken(token: string): string {
+  return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString('utf8')).sub
+}
+
+export const apiSignupRaw = (b: Record<string, unknown>) => call('POST', '/api/auth/signup', { body: { privacyPolicyVersion: PRIVACY_VERSION, ...b } })
+export const apiLoginRaw = (loginId: string, password: string) => call('POST', '/api/auth/login', { body: { loginId, password } })
+export const apiTrialRaw = () => call('POST', '/api/auth/trial', { body: { privacyPolicyVersion: PRIVACY_VERSION } })
+export const apiRefreshRaw = (cookie: string | null) => call('POST', '/api/auth/token/refresh', { cookie: cookie ?? undefined })
+export const apiLogoutRaw = (token: string, cookie: string) => call('POST', '/api/auth/logout', { token, cookie })
+
+export async function apiSignup(tag: string): Promise<Account> {
+  const loginId = loginIdOf(tag)
+  const nickname = nickOf(tag)
+  const r = await apiSignupRaw({ loginId, password: PASSWORD, nickname })
+  expect(r.status, `가입 ${JSON.stringify(r.json)}`).toBe(201)
+  return { loginId, password: PASSWORD, nickname, token: r.json.accessToken, cookie: r.cookie!, sub: subFromToken(r.json.accessToken) }
+}
+
+export async function apiTrial(): Promise<Account> {
+  const r = await apiTrialRaw()
+  expect(r.status, `체험판 ${JSON.stringify(r.json)}`).toBe(201)
+  return { loginId: null, password: null, nickname: null, token: r.json.accessToken, cookie: r.cookie!, sub: subFromToken(r.json.accessToken) }
+}
+
+/** 접근 토큰으로 부르는 API (멱등 키는 POST·PATCH에 자동으로 붙임) */
+export function api<T = any>(a: Pick<Account, 'token'>, method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Promise<ApiResult<T>> {
+  const h = { ...headers }
+  if ((method === 'POST' || method === 'PATCH') && !h['Idempotency-Key']) h['Idempotency-Key'] = randomUUID()
+  return call<T>(method, url, { token: a.token, body, headers: h })
+}
+
+/** 오늘부터(또는 내일부터) days일 판 시작 → 통 기록. planId · containerCount 돌려줌 */
+export async function apiPlanWithContainers(a: Account, o: { days?: number; count?: number; startOffset?: number } = {}): Promise<{ planId: number; count: number; mealDates: string[] }> {
+  const days = o.days ?? 3
+  const count = o.count ?? days
+  const start = addDays(kstToday(), o.startOffset ?? 0)
+  const mealDates = Array.from({ length: days }, (_, i) => addDays(start, i))
+  const s = await api(a, 'POST', '/api/prep/plans', { mealDates, confirmedContainerCount: count, suggestedContainerCount: count, guideRuleNo: 1 })
+  expect(s.status, `판 시작 ${JSON.stringify(s.json)}`).toBeLessThan(300)
+  const plans = plansOf(a.sub)
+  const planId: number = s.json?.planId ?? s.json?.plan?.planId ?? plans[plans.length - 1]?.planId
+  const containers = Array.from({ length: count }, (_, i) => ({ containerId: i + 1, mealDayOrder: (i % days) + 1, menu: null }))
+  const c = await api(a, 'POST', `/api/prep/plans/${planId}/containers`, { containerCount: count, containers })
+  expect(c.status, `통 기록 ${JSON.stringify(c.json)}`).toBeLessThan(300)
+  return { planId, count, mealDates }
+}
+
+export const nowIso = () => new Date().toISOString().replace('Z', '+00:00')
+
+export function apiSetStatus(a: Account, planId: number, n: number, newStatus: string, method = 'AT_THE_TIME') {
+  return api(a, 'POST', `/api/prep/plans/${planId}/containers/${n}/status-changes`, { newStatus, method, pressedAt: nowIso() })
+}
+
+/** P32 먹음 + 사진 (multipart) */
+export function apiEatWithPhoto(a: Account, planId: number, n: number, file: string | Buffer, o: { mime?: string; filename?: string; method?: string } = {}) {
+  const buf = typeof file === 'string' ? readFileSync(file) : file
+  const form = new FormData()
+  form.append('photo', new Blob([new Uint8Array(buf)], { type: o.mime ?? 'image/jpeg' }), o.filename ?? 'meal.jpg')
+  form.append('method', o.method ?? 'AT_THE_TIME')
+  form.append('pressedAt', nowIso())
+  return call('PUT', `/api/prep/plans/${planId}/containers/${n}/eaten-photo`, { token: a.token, raw: form })
+}
+
+export interface ChallengeInfo { challengeId: number; inviteCode: string; startDate: string; endDate: string; days: number }
+export async function apiCreateChallenge(a: Account, o: { startOffset?: number; days?: number | null; name?: string | null } = {}): Promise<ApiResult> {
+  const body: Record<string, unknown> = { startDate: addDays(kstToday(), o.startOffset ?? 0) }
+  if (o.days !== null) body.days = o.days ?? 7
+  if (o.name !== undefined) body.name = o.name
+  return api(a, 'POST', '/api/prep/challenges', body)
+}
+export async function apiNewChallenge(a: Account, o: { startOffset?: number; days?: number } = {}): Promise<ChallengeInfo> {
+  const r = await apiCreateChallenge(a, o)
+  expect(r.status, `챌린지 만들기 ${JSON.stringify(r.json)}`).toBe(201)
+  return r.json.challenge
+}
+export const apiJoin = (a: Account, challengeId: number) => api(a, 'POST', `/api/prep/challenges/${challengeId}/participants`)
+export const apiQuit = (a: Account, challengeId: number) => api(a, 'DELETE', `/api/prep/challenges/${challengeId}/participants/me`)
+export const apiProgress = (a: Account, challengeId: number) => api(a, 'GET', `/api/prep/challenges/${challengeId}/progress`)
+export const apiPhotos = (a: Account, challengeId: number) => api(a, 'GET', `/api/prep/challenges/${challengeId}/photos`)
+export const apiPhotoFile = (a: Account, challengeId: number, photoId: number) => api(a, 'GET', `/api/prep/challenges/${challengeId}/photos/${photoId}`)
+export const apiTodayOf = (a: Account) => api(a, 'GET', '/api/prep/today')
+
+/** 가입 → 반 챌린지 참여 → 판 시작·통 기록까지 (챌린지 판 만들기). 시작일은 오늘 */
+export async function memberInChallenge(tag: string, ch: ChallengeInfo | null, o: { days?: number; count?: number } = {}) {
+  const a = await apiSignup(tag)
+  if (ch) expect((await apiJoin(a, ch.challengeId)).status).toBeLessThan(300)
+  const plan = await apiPlanWithContainers(a, o)
+  return { a, ...plan }
+}
+
+/** 챌린지 날짜를 DB에서 옮김 (days 그대로, 끝날 = 시작일 + days - 1 검사 유지). endDateOffset: 끝날이 오늘 기준 며칠 뒤인지 */
+export function moveChallengeEnd(challengeId: number, endDateOffset: number): void {
+  const end = addDays(kstToday(), endDateOffset)
+  db(`update prep.challenges set start_date = ${q(end)}::date - (days - 1), end_date = ${q(end)}::date where challenge_id=${challengeId}`)
+}
+
+export function memberRow(sub: string): string[] | null {
+  const r = dbRows(`select account_type, coalesce(login_id,''), coalesce(nickname,''), failed_login_count, coalesce(locked_until::text,'') from prep.members where sub=${q(sub)}`)
+  return r[0] ?? null
+}
+export function memberByLoginId(loginId: string): string[] | null {
+  const r = dbRows(`select sub, account_type, login_id from prep.members where login_id=${q(loginId.toLowerCase())}`)
+  return r[0] ?? null
+}
+export const loginIdCount = (loginIdLower: string) => Number(db(`select count(*) from prep.members where login_id=${q(loginIdLower)}`))
+
+/* ------------------------------------------------------------------ 화면 흐름 (v1.1) */
+
+/** 가입 화면에서 처리방침 동의 체크 (글 가정: "개인정보 처리방침에 동의해요") */
+export async function uiSignup(page: Page, loginId: string, password: string, nickname: string, o: { confirmPassword?: string; agree?: boolean } = {}): Promise<void> {
+  await page.goto('/signup')
+  await page.getByLabel('아이디', { exact: true }).fill(loginId)
+  await page.getByLabel('비밀번호', { exact: true }).fill(password)
+  await page.getByLabel('비밀번호 다시').fill(o.confirmPassword ?? password)
+  await page.getByLabel('닉네임').fill(nickname)
+  if (o.agree !== false) await page.getByRole('checkbox', { name: /처리방침/ }).check({ force: true })
+  await page.getByRole('button', { name: /^가입하기$|^회원으로 바꾸기$/ }).click()
+}
+
+export async function uiLogin(page: Page, loginId: string, password: string): Promise<void> {
+  await page.goto('/login')
+  await page.getByLabel('아이디', { exact: true }).fill(loginId)
+  await page.getByLabel('비밀번호', { exact: true }).fill(password)
+  await page.getByRole('button', { name: /^로그인$/ }).click()
+}
+
+/** 01에서 "체험판으로 진행" → 04 아래 창에서 처리방침 동의 → 시작 → 10 */
+export async function uiStartTrial(page: Page): Promise<void> {
+  await page.goto('/')
+  await page.getByRole('button', { name: '체험판으로 진행' }).click()
+  const dlg = page.getByRole('dialog')
+  await expect(dlg).toBeVisible()
+  await dlg.getByText('개인정보 처리방침에 동의해요 (필수)').click()
+  await dlg.getByRole('button', { name: /체험판 시작하기/ }).click()
+  await expect(page).toHaveURL(/\/plan\/new/, { timeout: 15_000 })
+}
+
+/** 사용자 하나를 API로 가입시킨 뒤 같은 컨텍스트에서 화면 로그인 (갱신 쿠키는 로그인 화면이 심음) */
+export async function uiLoginAs(page: Page, a: Account): Promise<void> {
+  await uiLogin(page, a.loginId!, a.password!)
+  await expect(page).toHaveURL(/\/today|\/plan|\/$/, { timeout: 15_000 })
+}
+
+/** 28 먹음 사진 아래 창에서 사진 고르고 보내기. 파일 입력은 숨겨져 있을 수 있어 setInputFiles 사용 */
+export async function pickEatenPhoto(page: Page, file: string): Promise<void> {
+  const dlg = page.getByRole('dialog')
+  await expect(dlg).toBeVisible()
+  // 화면이 숨은 input[type=file]을 만들어 click() 함 → 파일 선택 창 이벤트로 받음
+  const chooser = page.waitForEvent('filechooser')
+  await dlg.getByRole('button', { name: /사진 고르기|다른 사진 고르기/ }).click()
+  await (await chooser).setFiles(file)
+  await expect(dlg.getByRole('img', { name: /미리 보기/ })).toBeVisible({ timeout: 10_000 })
+}
+export async function sendEatenPhoto(page: Page): Promise<void> {
+  await page.getByRole('dialog').getByRole('button', { name: /^먹음으로 남기기$/ }).click()
+}
+
+/** 챌린지 탈퇴 정리 (시험 끝 뒤 지우기용, 실패해도 무시) */
+export async function apiWithdraw(a: Account): Promise<number> {
+  const r = await api(a, 'DELETE', '/api/prep/members/me')
+  return r.status
+}

@@ -1,0 +1,21 @@
+/* G-6 따라하기 말풍선: 평면 단색, 막(어두운 판) 없음. 라임은 "다음" 단추와 테두리의 작은 포인트만 */
+.guide-ring {
+  position: fixed; z-index: 40; pointer-events: none; border-radius: calc(var(--radius-input) + 4px);
+  box-shadow: 0 0 0 3px var(--c-lime), 0 0 0 5px var(--c-dark);
+}
+.guide-bubble {
+  position: fixed; z-index: 41; left: var(--spacing-l); right: var(--spacing-l); max-width: 360px; margin: 0 auto;
+  background: var(--c-dark); color: var(--c-white); border-radius: var(--radius-input);
+  padding: var(--spacing-xs) var(--spacing-l) var(--spacing-s);
+}
+.guide-bubble__text { display: flex; flex-direction: column; gap: var(--spacing-xs, 4px); }
+.guide-bubble__step { min-height: 40px; display: flex; align-items: center; padding-right: 168px; font-size: var(--font-size-body2); font-weight: var(--fw-bold); color: var(--c-lime); }
+.guide-bubble__title { font-size: var(--font-size-h2); font-weight: var(--fw-black); }
+.guide-bubble__body { font-size: var(--font-size-body2); line-height: 1.5; }
+.guide-bubble__actions { position: absolute; top: var(--spacing-xs); right: var(--spacing-m); display: flex; align-items: center; gap: var(--spacing-xs); }
+.guide-btn { min-height: 44px; min-width: 64px; padding: 0 var(--spacing-l); border-radius: 999px; font-weight: var(--fw-bold); font-size: var(--font-size-body2); }
+.guide-btn--text { color: var(--c-white); text-decoration: underline; }
+.guide-btn--next { background: var(--c-lime); color: var(--c-dark); }
+.guide-btn:focus-visible { outline: 3px solid var(--c-white); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .guide-bubble { animation: guide-in 160ms ease-out; } }
+@keyframes guide-in { from { opacity: 0; } to { opacity: 1; } }

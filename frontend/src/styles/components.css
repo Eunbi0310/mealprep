@@ -31,6 +31,7 @@ body.has-cta.has-cta-2 .page { padding-bottom: calc(56px + 44px + 24px + var(--s
 .stack > * + * { margin-top: var(--spacing-l); }
 .stack-s > * + * { margin-top: var(--spacing-s); }
 .stack-m > * + * { margin-top: var(--spacing-m); }
+.stack-l > * + * { margin-top: var(--spacing-l); }
 .stack-xxl > * + * { margin-top: var(--spacing-xxl); }
 .section + .section { margin-top: var(--spacing-xxl); }
 .divider { height: 1px; background: var(--c-line); border: 0; margin: var(--spacing-xxl) 0; }
@@ -45,6 +46,8 @@ body.has-cta.has-cta-2 .page { padding-bottom: calc(56px + 44px + 24px + var(--s
   background: linear-gradient(to top, var(--c-white) 80%, rgba(255, 255, 255, 0));
   display: flex; flex-direction: column; align-items: stretch; gap: 0;
 }
+/* 단추 여러 개가 위아래로 붙지 않게 (01 첫 화면 · 24 로그인): 토큰 간격 */
+.bottom-cta--gap { gap: var(--spacing-m); }
 
 /* 6. 위 줄 <app-header> ----------------------------------------------------- */
 app-header { display: block; }
@@ -122,7 +125,7 @@ app-tabbar { display: block; }
   min-height: 56px; width: 100%; padding: 0 var(--spacing-m); border: 0; border-radius: var(--radius-eat);
   color: var(--c-dark); font-size: var(--font-size-h2); font-weight: var(--fw-bold); white-space: nowrap;
 }
-.btn-eat { background: var(--c-lime); }
+.btn-eat { background: var(--c-dark); color: var(--c-white); } /* 먹음: 숲 초록 (라임은 체크·진행률 같은 작은 곳만), 흰 글자 9.63 */
 .btn-miss { background: var(--c-white); }
 .btn-eat .icon, .btn-miss .icon { stroke-width: 2.5; }
 /* 보조 버튼: 48px, 1.5px 테두리 */
@@ -170,12 +173,13 @@ app-tabbar { display: block; }
   color: var(--c-white); font-size: 1.5rem; letter-spacing: 2px;
   animation: mp-busy 1s steps(3) infinite;
 }
-.btn-eat.is-busy::after, .btn-miss.is-busy::after, .btn-secondary.is-busy::after { color: var(--c-dark); }
+.btn-eat.is-busy::after { color: var(--c-white); }
+.btn-miss.is-busy::after, .btn-secondary.is-busy::after { color: var(--c-dark); }
 @keyframes mp-busy { 0% { opacity: .4; } 50% { opacity: 1; } 100% { opacity: .4; } }
 /* 올려 두기 (마우스) */
 @media (hover: hover) {
   .btn-primary:hover:not(:disabled) { background: var(--c-dark-2); }
-  .btn-eat:hover:not(:disabled) { background-image: linear-gradient(rgba(31, 77, 58,.08), rgba(31, 77, 58,.08)); }
+  .btn-eat:hover:not(:disabled) { background: var(--c-dark-2); }
   .btn-secondary:hover:not(:disabled), .btn-miss:hover:not(:disabled), .btn-round:hover:not(:disabled) { background: var(--c-line); }
   .btn-text:hover, .row-btn:hover { background: var(--c-card); }
   .app-tabbar a:hover { color: var(--c-dark); }
@@ -188,7 +192,7 @@ app-tabbar { display: block; }
 .card-dark { border-radius: var(--radius-card); padding: var(--spacing-xl); background: var(--c-dark); color: var(--c-white); }
 .card-dark .t-sub, .card-dark .sub { color: var(--c-gray); }
 /* 기준 카드: 라임 + #1F4D3A 글자 */
-.card-lime { border-radius: var(--radius-card); padding: var(--spacing-l); background: var(--c-lime); color: var(--c-dark); }
+.card-lime { border-radius: var(--radius-card); padding: var(--spacing-l); background: var(--c-surface); color: var(--c-dark); }
 /* 자리표시 글 표시: 공식 자료 확인 전 보관 문구 자리 (프로토타입 전용) */
 .draft-note {
   display: inline-flex; align-items: center; gap: var(--spacing-xs); margin-top: var(--spacing-s);
@@ -202,7 +206,7 @@ app-tabbar { display: block; }
 .card-entry {
   display: flex; align-items: center; gap: var(--spacing-m); width: 100%;
   min-height: 72px; border-radius: var(--radius-card); padding: var(--spacing-l);
-  background: var(--c-lime); color: var(--c-dark); text-align: left;
+  background: var(--c-surface); color: var(--c-dark); text-align: left;
   transition: transform var(--dur-press) var(--ease);
 }
 .card-entry:active { transform: scale(0.98); }
@@ -424,7 +428,7 @@ dialog.sheet::backdrop { background: var(--color-backdrop); animation: mp-fade-i
 dialog.sheet.is-closing::backdrop { animation: mp-fade-out 250ms var(--ease) forwards; }
 .sheet__handle { width: 36px; height: 4px; margin: 4px auto var(--spacing-l); border-radius: 2px; background: var(--c-gray); }
 .sheet__title { font-size: var(--font-size-h2); font-weight: var(--fw-bold); line-height: 1.35; margin-bottom: var(--spacing-s); }
-.sheet__actions { margin-top: var(--spacing-xxl); display: flex; flex-direction: column; align-items: stretch; }
+.sheet__actions { margin-top: var(--spacing-xxl); display: flex; flex-direction: column; align-items: stretch; gap: var(--spacing-m); }
 .sheet__actions .btn-text { align-self: center; }
 @keyframes mp-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes mp-sheet-down { from { transform: none; } to { transform: translateY(100%); } }
@@ -568,10 +572,10 @@ body.has-cta .toast-wrap { bottom: calc(56px + 32px + var(--safe-bottom) + 16px)
 /* ==========================================================================
    24. 화면 전체 개선 (2026-12-09, uiux.md 14장 · style-guide 1-4 · 4-2 · 4-4 · 5 · 7)
    - 더한 것만 있음. 위 1 ~ 23장의 이름은 그대로 씀
-   - 새 색은 연한 라임 #F2FADC 하나. 그림자는 1단계 하나 (한 화면 2개까지, 알림 띠 빼고)
+   - 새 색은 연한 면 하나(옛 #F2FADC 라임 -> #F3F7F4). 그림자는 1단계 하나 (한 화면 2개까지, 알림 띠 빼고)
    ========================================================================== */
 :root {
-  --c-lime-soft: #F2FADC;                         /* 연한 라임 면 (style-guide 1-4) */
+  --c-lime-soft: #F3F7F4;                         /* 아주 연한 숲 초록 면 (F-5 안3. 이름은 옛 연한 라임 때 그대로) */
   --shadow-1: 0 8px 20px rgba(31, 77, 58, 0.10);  /* 카드 그림자 1단계 (style-guide 4-2) */
   --ease-smooth: cubic-bezier(.22, 1, .36, 1);    /* 부드럽게 멈춤: 나타남 · 차오름 · 누를 때 */
   --ease-spring: cubic-bezier(.34, 1.56, .64, 1); /* 살짝 튕김: 뗄 때 · 체크 톡만 */
@@ -589,9 +593,9 @@ body.has-cta .toast-wrap { bottom: calc(56px + 32px + var(--safe-bottom) + 16px)
 /* 요약 카드: #1F4D3A, 20px, 그림자 1단계 (mp-summary-card는 저절로, 직접 만들 때는 card-dark card-summary) */
 .card-summary, mp-summary-card > .card-dark { border-radius: var(--radius-card); box-shadow: var(--shadow-1); }
 /* 강조 카드: card-lime · card-entry 그대로 (20px, 그림자 없음). 10 상태 G 판 끝 입구 카드만 그림자 */
-.card-finish { border-radius: var(--radius-card); padding: var(--spacing-xl); background: var(--c-lime); color: var(--c-dark); box-shadow: var(--shadow-1); }
+.card-finish { border-radius: var(--radius-card); padding: var(--spacing-xl); background: var(--c-surface); color: var(--c-dark); box-shadow: var(--shadow-1); }
 .card-lime .btn-text, .card-lime .btn-text.is-sub, .card-finish .btn-text, .card-finish .btn-text.is-sub,
-.card-finish .t-sub, .card-finish .t-caption { color: var(--c-dark); } /* 라임 위 #6E6E6E 3.40 → #1F4D3A */
+.card-finish .t-sub, .card-finish .t-caption { color: var(--c-dark); } /* 연한 숲 초록 위 글자는 #1F4D3A (8.46) */
 /* 목록 카드: 흰 + #EDEDED 1px, 16px, 줄 64px, 그림자 없음 */
 .card-list { border-radius: var(--radius-list); padding: 0 var(--spacing-l); background: var(--c-white); border: 1px solid var(--c-line); overflow: hidden; }
 .card-list > .row-btn { width: calc(100% + 2 * var(--spacing-l)); margin: 0 calc(-1 * var(--spacing-l)); padding-left: var(--spacing-l); padding-right: var(--spacing-l); min-height: 64px; }
@@ -601,7 +605,7 @@ body.has-cta .toast-wrap { bottom: calc(56px + 32px + var(--safe-bottom) + 16px)
 .card-guide.is-good { background: var(--c-lime-soft); }
 .card-guide > .icon, .card-guide > mp-icon { margin-top: 2px; }
 .card-guide > .card-guide__body { flex: 1; min-width: 0; }
-.card-guide .t-sub { color: var(--c-gray-text); } /* #6E6E6E / #F2FADC 4.73, / #F5F5F5 4.68 */
+.card-guide .t-sub { color: var(--c-gray-text); } /* #686868 / #F3F7F4 5.15, / #F5F5F5 5.11 */
 /* 그대로 두는 카드도 둥글기만 16px로 맞춤 (uiux 5-3 끝) */
 .card-info, .card-storage, .card-official, .card-recipe { border-radius: var(--radius-list); }
 /* 알림 띠는 화면 위에 떠 있어 그림자 1단계 (uiux 5-7) */
@@ -635,6 +639,8 @@ body.has-cta .toast-wrap { bottom: calc(56px + 32px + var(--safe-bottom) + 16px)
 .card-press:active, .photo-btn:active, .chip:active:not(:disabled):not([aria-pressed="true"]), .cal-day:active:not(:disabled) {
   background-image: linear-gradient(rgba(31, 77, 58, .08), rgba(31, 77, 58, .08));
 }
+/* 먹음 단추는 숲 초록 바탕이라 어두운 덮개 대신 한 단계 밝은 초록 */
+.btn-eat:active:not(:disabled) { background-color: var(--c-dark-2); background-image: none; }
 /* 먹음 체크 톡: 뗀 뒤 체크 아이콘 110% → 100% (250ms 살짝 튕김). 화면이 버튼에 .is-tok 을 붙였다 뗌 */
 .is-tok > .icon:first-child { animation: mp-tok var(--dur-tok) var(--ease-spring); }
 @keyframes mp-tok { 0% { transform: scale(1); } 45% { transform: scale(1.1); } 100% { transform: scale(1); } }
@@ -693,7 +699,7 @@ mp-progress-ring { display: inline-flex; align-items: center; gap: var(--spacing
   font-weight: var(--fw-bold); line-height: 1; font-variant-numeric: tabular-nums; }
 .ring.is-88 .ring__pct { font-size: 20px; }
 .ring.is-64 .ring__pct { font-size: 14px; }
-.ring--dark { --ring-arc: var(--c-lime); --ring-track: var(--c-gray-text); color: var(--c-white); }  /* 호/바탕 9.57, 호/길 3.40 */
+.ring--dark { --ring-arc: var(--c-lime); --ring-track: var(--c-gray-text); color: var(--c-white); }  /* 길(트랙)은 장식, 숫자와 % 글자가 뜻을 전함 */
 .ring--light { --ring-arc: var(--c-dark); --ring-track: var(--c-line); color: var(--c-dark); }       /* 호/바탕 14.35, 호/길 12.26 */
 .ring__label { font-size: var(--font-size-body1); font-weight: var(--fw-bold); }
 .summary__ring { margin-left: auto; align-self: center; }
@@ -742,3 +748,14 @@ mp-box-icons { display: block; }
   [data-appear] > *, .is-tok > .icon, .streak__num.is-roll, .next-box.is-swap > *, .box-icons .is-in, .box-icons .is-out { animation: none !important; }
   .ring__arc { transition: none !important; }
 }
+
+/* G-5 장면 그림 (Scene): 꾸밈 그림, 부모 폭에 맞추되 원본 크기를 넘지 않음 */
+.scene { display: block; margin: 0 auto; width: 100%; height: auto; max-width: 350px; }
+.scene--history-empty, .scene--rest, .scene--error, .scene--offline, .scene--notfound { max-width: 200px; }
+.scene--history-empty { max-width: 240px; }
+.scene--start { max-width: 350px; }
+/* 가입은 칸이 많아 그림을 작게 (필수 확인란이 아래 단추 뒤로 숨지 않게) */
+.scene--signup { max-width: 200px; }
+.scene--class { border-radius: var(--radius-card); }
+.cheer-scene { margin-top: var(--spacing-s); }
+@media (max-height: 780px) { .scene--start { max-width: 290px; } }

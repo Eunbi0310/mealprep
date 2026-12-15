@@ -3,8 +3,10 @@
  * - 주소: runtime-env.js의 PREP_HOST·RECIPE_HOST (전환 스위치 MOCK_MODE에 따라 Prism 4010·4011 또는 진입점 흉내 8080) — ALLOW: 설정 스위치 이름
  * - 머리글: Authorization(prep만, recipe GET은 로그인 없이), X-Client-Version, 필요할 때 Idempotency-Key
  * - 실패는 모두 ApiError 한 모양으로 던짐 (errors.ts)
+ * - 진입점 401(접근 토큰 만료)이면 A04로 새 토큰을 한 번 받아 같은 요청을 다시 보냄 (v1.1, 두 번째 401은 그대로 던짐)
  */
-import { getAppVersion, getServiceHost, type ServiceName } from '@/config/runtime'
+import { getAppVersion, getAuthMode, getServiceHost, type ServiceName } from '@/config/runtime'
+import { refreshSession } from '@/services/auth/tokenSession'
 import { getAuthorizationHeader } from '@/store/authSession'
 import { ApiError, normalizeHttpError, normalizeNetworkError } from './errors'
 import { API_TIMEOUT_MS } from './config'
@@ -61,6 +63,23 @@ export async function apiRequest<T>(
   service: ServiceName,
   path: string,
   options: RequestOptions = {},
+): Promise<T> {
+  const useAuth = options.auth ?? service === 'prep'
+  try {
+    return await sendRequest<T>(service, path, options)
+  } catch (error) {
+    // 토큰 만료: 진입점이 주는 401(code UNAUTHORIZED)만. 회원 없음(MEMBER_NOT_FOUND) 같은 401은 토큰 문제가 아님
+    const expired = error instanceof ApiError && error.status === 401 && error.code === 'UNAUTHORIZED'
+    if (!(useAuth && expired && getAuthMode() === 'token' && !options.signal?.aborted)) throw error
+    if (!(await refreshSession())) throw error
+    return sendRequest<T>(service, path, options)
+  }
+}
+
+async function sendRequest<T>(
+  service: ServiceName,
+  path: string,
+  options: RequestOptions,
 ): Promise<T> {
   const { method = 'GET', query, body, idempotencyKey, signal, timeoutMs = API_TIMEOUT_MS } = options
   const useAuth = options.auth ?? service === 'prep'

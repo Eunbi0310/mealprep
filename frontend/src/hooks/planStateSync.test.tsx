@@ -13,7 +13,8 @@ import { createQueryClient } from '@/store'
 import { OutboxSyncBridge } from './OutboxSyncBridge'
 import { invalidatePlanState, planStateKeyOf } from './planStateSync'
 import { queryKeys } from './queryKeys'
-import { useLogin } from './usePlanCreation'
+import { useAuthActions } from './useAuthActions'
+import { resetTokenSessionForTest } from '@/services/auth/tokenSession'
 
 const SUB = 'tester-sync'
 const ranges = { mealDays: { min: 1, max: 14 }, containerCount: { min: 1, max: 28 } }
@@ -122,10 +123,22 @@ describe('OutboxSyncBridge: 오늘 값(P01)에서 판 상태가 바뀌면 P03 �
 })
 
 describe('로그인이 바뀌면 판 짜기 쪽 조회를 새로 받게 함', () => {
-  it('dev 로그인 끝남 → P03 무효', async () => {
+  afterEach(() => resetTokenSessionForTest())
+
+  it('체험판 시작(A03) 끝남 → P03 무효', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ accessToken: 'a.e30.c', tokenType: 'Bearer', expiresIn: 1800, account: { accountType: 'TRIAL', loginId: null, nickname: null } }),
+            { status: 201, headers: { 'content-type': 'application/json' } },
+          ),
+      ),
+    )
     seedSetupQueries()
-    const { result } = renderHook(() => useLogin(), { wrapper: Wrapper })
-    expect(await result.current('kakao', { kind: 'startPlan', over14Confirmed: true })).toBe('done')
+    const { result } = renderHook(() => useAuthActions(), { wrapper: Wrapper })
+    await result.current.startTrial()
     expect(guideStale()).toBe(true)
   })
 })

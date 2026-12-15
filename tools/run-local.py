@@ -102,6 +102,8 @@ class MigrationSpec:
 SERVICES: tuple[ServiceSpec, ...] = (
     ServiceSpec("prep-service", "mealprep-prep", "mealprep.prep.main:app", "PREP_SERVICE_PORT"),
     ServiceSpec("recipe-service", "mealprep-recipe", "mealprep.recipe.main:app", "RECIPE_SERVICE_PORT"),
+    # v1.1: 진입점(nginx auth_request)이 부르는 토큰 확인. AUTH_VERIFIER_MODE=local-token이면 DB·Cognito 없이 서명 키만 봄
+    ServiceSpec("auth-verifier", "mealprep-auth-verifier", "mealprep.auth_verifier.main:app", "AUTH_VERIFIER_PORT"),
 )
 WORKER = WorkerSpec("prep-worker", "mealprep-prep", "mealprep.prep.worker", "prep-service/src", ("morning",))
 MIGRATION = MigrationSpec("mealprep-prep", "prep-service", ("upgrade", "head"))

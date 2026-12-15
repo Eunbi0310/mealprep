@@ -15,6 +15,7 @@ from datetime import datetime
 from typing import Any
 
 from mealprep.common.time import Clock
+from mealprep.prep.challenge.usecase.plan_query import ChallengePlanQuery, NoChallenge
 from mealprep.prep.member.usecase.interfaces import MemberRepository
 from mealprep.prep.plan.domain.container import Container, ContainerStatusPolicy, StatusChange, StatusHistory
 from mealprep.prep.plan.domain.errors import ContainerNotFoundError
@@ -114,6 +115,7 @@ class ChangeContainerStatusUseCase:
         policy: 상태 바꾸기 규칙
         end_policy: 판 끝 규칙 (확정 마감)
         clock: 시계 (받은 시각)
+        challenge: 챌린지 칸 질의 (사진 규칙, 기본은 챌린지 없음)
     """
 
     def __init__(
@@ -127,6 +129,8 @@ class ChangeContainerStatusUseCase:
         policy: ContainerStatusPolicy,
         end_policy: PlanEndPolicy,
         clock: Clock,
+        *,
+        challenge: ChallengePlanQuery | None = None,
     ) -> None:
         self._executor = executor
         self._members = members
@@ -137,6 +141,7 @@ class ChangeContainerStatusUseCase:
         self._policy = policy
         self._end_policy = end_policy
         self._clock = clock
+        self._challenge = challenge or NoChallenge()
 
     def execute(self, command: ChangeContainerStatusCommand) -> IdempotentResult[StatusChangeResult]:
         """통 상태를 바꿈.
@@ -153,22 +158,43 @@ class ChangeContainerStatusUseCase:
             ContainerNotFoundError: 이 판에 없는 통 (통 기록 전 판 포함)
             AllContainersCheckedError: 모든 통 체크됨에 새 "그때 체크"
             PlanEndedError: 끝난 판을 늦은 체크가 아닌 방법으로 고치려 함
+            PhotoRequiredError: 챌린지 판에서 사진 없는 통을 먹음으로 바꾸려 함
         """
         return self._executor.execute(
             owner_sub=command.sub,
             idempotency_key=command.idempotency_key,
             operation=OPERATION,
             status_code=OK,
-            action=lambda: self._change(command),
+            action=lambda: self.apply_change(command),
             to_summary=StatusChangeResult.to_summary,
             from_summary=StatusChangeResult.from_summary,
         )
 
-    def _change(self, command: ChangeContainerStatusCommand) -> StatusChangeResult:
+    def apply_change(self, command: ChangeContainerStatusCommand) -> StatusChangeResult:
+        """부른 쪽 트랜잭션 안에서 통 상태를 바꿈 (멱등 키·확정은 부른 쪽 몫, P11과 P32가 함께 씀).
+
+        Args:
+            command: 요청 (`idempotency_key`는 쓰지 않음)
+
+        Returns:
+            바꾼 결과
+
+        Raises:
+            MemberNotFoundError: 회원 없음
+            PlanNotFoundError: 판 없음 (남의 판 포함)
+            ContainerNotFoundError: 이 판에 없는 통
+            PhotoRequiredError: 챌린지 판에서 사진 없는 통을 먹음으로 바꾸려 함
+            AllContainersCheckedError: 모든 통 체크됨에 새 "그때 체크"
+            PlanEndedError: 끝난 판을 늦은 체크가 아닌 방법으로 고치려 함
+        """
         member = self._members.require_by_sub(command.sub)
         plan = self._plans.lock(command.plan_id, member.id)
-        if plan.find_container(command.container_id) is None:
+        current = plan.find_container(command.container_id)
+        if current is None:
             raise ContainerNotFoundError([command.container_id])
+        # 이미 먹은 통은 사진 없이도 그대로 둠 (연결 전에 먹은 통, H-1). 바뀌는 먹음만 사진을 요구
+        if command.new_status is ContainerStatus.EATEN and current.status is not ContainerStatus.EATEN:
+            self._challenge.photo_rule(plan.id).ensure_photos([command.container_id])
         received_at = self._clock.now()
         change = StatusChange(
             new_status=command.new_status,

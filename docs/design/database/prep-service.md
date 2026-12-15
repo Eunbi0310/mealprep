@@ -80,8 +80,17 @@
 | 칸 | 형 | 널 | 제약·뜻 |
 |----|----|----|--------|
 | member_id | BIGINT IDENTITY | N | 기본 키. 회원 번호 |
-| sub | VARCHAR(64) | N | 고유. Cognito 사용자 고유 번호 |
-| over14_confirmed | BOOLEAN | N | CHECK 참만 (거짓이면 가입 안 됨, NFR-S14) |
+| sub | VARCHAR(64) | N | 고유. 서버가 만든 사용자 번호 (v1.1부터 UUID, v1.0 체험 `trial-{UUID}` 그대로) |
+| over14_confirmed (뺌) | - | - | v1.1에서 칸과 `ck_members_over14`를 뺌 (2026-12-15 결정 K-1, Alembic 0002) |
+| account_type | VARCHAR(8) | N | `TRIAL` 체험판·`MEMBER` 회원 (v1.1). 옛 줄은 모두 TRIAL |
+| login_id | VARCHAR(20) | Y | 고유. 회원만, `^[a-z0-9_]{4,20}$` (소문자로 바꿔 저장) |
+| password_hash | VARCHAR(255) | Y | 회원만. argon2id 해시 문자열 (되돌릴 수 없음) |
+| nickname | VARCHAR(10) | Y | 회원만. 2 ~ 10자, 겹쳐도 됨. 반 화면에 보임 |
+| converted_at | TIMESTAMPTZ | Y | 체험판 → 회원 바꾼 때 (P28) |
+| profile_avatar_key | VARCHAR(30) | Y | 고른 기본 그림 열쇠 (0004, G-2). 회원만, `^[a-z][a-z0-9-]{0,29}$`. NULL = 닉네임 첫 글자 |
+| failed_login_count | SMALLINT | N | 연달아 틀린 횟수, 기본 0. 성공하면 0 |
+| locked_until | TIMESTAMPTZ | Y | 로그인 잠금 끝 시각 |
+| legacy_claimable | BOOLEAN | N | v1.0 체험 번호를 A06으로 한 번 옮길 수 있음. 0002가 `trial-` 줄만 참, 옮기면 거짓 |
 | privacy_policy_version | VARCHAR(20) | N | 1 ~ 20자. 동의한 처리방침 판 번호 |
 | agreed_at | TIMESTAMPTZ | N | 동의한 때 |
 | notification_status | VARCHAR(16) | N | NOT_ASKED·ACCEPTED·DECLINED, 기본 NOT_ASKED |
@@ -91,9 +100,37 @@
 | created_at | TIMESTAMPTZ | N | 기본 now() |
 
 - 색인: `uq_members_sub`(모든 요청이 sub로 회원을 찾음). 이름·이메일·사진·전화번호 칸 0개 (NFR-S1·S2)  
-- 로그인 방법 카카오 + 구글 (2026-12-12 사용자 팀 결정, HighLevel ADR-023): Cognito가 로그인 방법마다 따로 사용자·sub를  
-  만들어 같은 사람이 두 방법으로 가입하면 회원 줄 2개 (계정 합치기 없음, 가정). 로그인 방법 칸은 더하지 않음:  
-  규칙에 쓰는 곳이 없고 최소 수집(NFR-S2). 표·칸·제약 바뀜 없음
+- v1.1 (2026-12-15): 카카오·구글·Cognito 쓰지 않음. 아이디 + 비밀번호 + 닉네임 가입, 체험판은 계정 칸 셋이 모두 NULL  
+  (`ck_members_account_fields`: MEMBER ⇔ 셋 모두 값). 체험판 → 회원은 같은 줄을 고침 → 기록 이어 감  
+- 회원 줄은 A01·A03(가입·체험판 시작)이 만듦. P06 판 시작은 회원을 만들지 않음
+
+### 3-1-1. auth_sessions (로그인 세션, v1.1)
+
+| 칸 | 형 | 널 | 제약·뜻 |
+|----|----|----|--------|
+| session_id | BIGINT IDENTITY | N | 기본 키 |
+| member_id | BIGINT | N | → members CASCADE (탈퇴하면 세션도 지움) |
+| token_hash | CHAR(64) | N | 고유. 갱신 토큰(쿠키 값)의 SHA-256 16진수. 원래 값은 저장 안 함 |
+| created_at · last_used_at | TIMESTAMPTZ | N | 만든 때 · 마지막 갱신 때 |
+| expires_at | TIMESTAMPTZ | N | 갱신할 때마다 지금 + 90일(설정 값) |
+
+- 색인: `uq_auth_sessions_token_hash`(A04·A05가 찾음), `ix_auth_sessions_member (member_id, last_used_at)`  
+  (한 사람 5개 넘으면 오래된 것 지움)  
+- 갱신(A04)은 같은 줄의 token_hash·expires_at을 바꿈 (돌려 바꿈). 만료 줄은 그 회원이 로그인·갱신할 때 지움
+
+### 3-1-2. profile_photos (프로필 사진, v1.1 G-2)
+
+| 칸 | 형 | 널 | 제약·뜻 |
+|----|----|----|--------|
+| photo_id | BIGINT IDENTITY | N | 기본 키. 바꿀 때마다 새 번호 (화면이 옛 그림을 붙잡지 않음) |
+| member_id | BIGINT | N | 고유, → members CASCADE. 한 사람 1장 |
+| storage_key | VARCHAR(80) | N | 고유. 챌린지 사진과 같은 모양·같은 폴더 `{sub SHA-256 앞 32자}/{UUID}.jpg` |
+| byte_size · width · height · uploaded_at | - | N | challenge_photos와 같은 뜻 (상한은 앱이 검사: 512KB·긴 쪽 512px, 설정 값) |
+
+- 보이는 차례: 사진 줄 있음 → `members.profile_avatar_key` → 닉네임 첫 글자  
+- 바꾸기 = 옛 줄 지우고 새 줄 넣기 (한 트랜잭션, 회원 줄 잠금), 옛 파일은 커밋 뒤 지움. 기본 그림을 고르면 사진 줄도 지움  
+- 보는 사람: 본인 또는 주인과 같은 챌린지에 둘 다 JOINED. 문장은 `prep-service-schema.md` 9-3  
+- 탈퇴: 줄은 CASCADE, 파일은 챌린지 사진과 같은 폴더라 지금 폴더 지우기(P16·아침 작업 4단계)로 함께 지워짐
 
 ### 3-2. pending_cleanups (탈퇴 뒷정리 대기)
 
@@ -124,6 +161,7 @@
 - operation 12개: startPlan, addMyMenu, recordContainers, adjustContainerCount, changeContainerStatus,  
   bulkChangeContainerStatus, recordGuideView, fillBlanks, recordReflection, correctPlanResult,  
   postponeNextSchedule, joinChallenge
+- v1.1에서 2개 더함: convertTrialToMember(0002), createChallenge(0003)
 
 ### 3-4. job_records (작업 잠금·기록)
 
@@ -180,6 +218,8 @@
 | menu_name | VARCHAR(40) | Y | 1 ~ 40자. 이름 문구 복사 |
 | my_menu_id | BIGINT | Y | (plan_id, my_menu_id) → my_menus. 같은 판 내 메뉴만 |
 
+- `menu_image_key VARCHAR(30)` (0004, G-4): 통에 복사한 메뉴 그림 열쇠. 이름과 같이 통 기록 때 복사해 조인 없이 읽음 (NFR-A3).  
+  메뉴 없는 통은 NULL (`ck_containers_menu_image_key`)  
 - CHECK `ck_containers_menu`: 메뉴 없음 = 다섯 칸 모두 널 / RECIPE = 레시피 번호·버전·이름 있고 내 메뉴 널 /  
   MY_MENU = 내 메뉴·이름 있고 레시피 널  
 - 색인: `ix_containers_plan_status(plan_id, status)` "안 정함" 통 세기·판 끝 판정  
@@ -205,7 +245,9 @@
 - 색인: `(plan_id, container_id, pressed_at)`  
 - 달력(P04·P05) 읽기 (2026-12-14, D-46): `method IN ('AT_THE_TIME', 'CORRECTION')` 줄만, 누른 시각의 한국 날짜로 묶음.  
   판 끝 뒤 방법 3개(`PLAN_END_FILL`·`REVIEW`·`RESULT_CORRECTION`)는 달력에 잡지 않음 (이력은 그대로 남김, NFR-C1).  
-  색인 바뀜 없음 (회원 판 수 × 통 수 규모라 method 거르기는 같은 색인 읽기 뒤 거름)
+  색인 바뀜 없음 (회원 판 수 × 통 수 규모라 method 거르기는 같은 색인 읽기 뒤 거름)  
+- 챌린지 달력(P39) 읽기 (2026-12-15, D-77): 지금 EATEN인 통마다 `after_status = 'EATEN'` 마지막 줄의 누른 시각 한국 날짜.  
+  판 끝 뒤 방법이면 그 통의 먹을 날. 통 하나가 한 날짜에만 나와 사람별 합이 P26 먹은 통 수와 같음
 
 ### 3-8. container_count_changes (통 수 고친 이력)
 
@@ -215,7 +257,10 @@
 ### 3-9. my_menus (내 메뉴)
 
 - 칸: my_menu_id(기본 키), plan_id(→ plans CASCADE), name(공백 뺀 1 ~ 20자), storage_info(UNVERIFIED만, 기본값)  
-- 고유: `(plan_id, my_menu_id)` = containers 복합 외래 키 대상. 본인 판 안에서만 쓰임 (NFR-S6)
+- 고유: `(plan_id, my_menu_id)` = containers 복합 외래 키 대상. 본인 판 안에서만 쓰임 (NFR-S6)  
+- v1.1 (0004, G-4): `image_key VARCHAR(30)` 고른 그림 열쇠. 모양만 검사, 목록은 화면이 가짐. 옛 줄·안 고름 = NULL  
+- v1.1 (G-3): 챌린지에 묶인 판이면 통에 복사된 이름·그림이 같은 반 JOINED 참여자에게 보임. 묶이지 않은 판은 본인만.  
+  판은 시작할 때만 묶이므로(D-63) 묶이지 않은 판이 나중에 보이게 되는 일은 없음
 
 ### 3-10. plan_recipes (판 레시피)
 
@@ -316,12 +361,30 @@
 
 - challenges: challenge_id(기본 키), name(1 ~ 40자), invite_code(고유, `^[A-Z0-9]{6,10}$`), start_date ≤ end_date,  
   days(1 이상). 개인 기록이 아니라 탈퇴 때 남김  
+  - v1.1 (0003): host_member_id(→ members SET NULL, 만든 사람), created_at, days 1 ~ 14, end_date = start_date + days − 1.  
+    초대 번호는 헷갈리는 글자 뺀 31자에서 6자 (`secrets`)  
 - challenge_participations: participation_id(기본 키), challenge_id(→ challenges RESTRICT), member_id(→ members  
   CASCADE), status(JOINED·QUIT, QUIT ⇔ quit_at 값), plan_id((plan_id, member_id) → plans, 본인 판만), completed  
   (plan_id 있을 때만 값), joined_at, quit_at  
   - 고유 `(member_id, challenge_id)`, 부분 고유 `(plan_id) WHERE plan_id IS NOT NULL`, 색인 `(challenge_id, status)`  
 - challenge_period_ends: participation_id(기본 키, → 참가 CASCADE) = 참가 하나에 기간 끝남 1줄,  
   outcome(NOT_COMPLETED·COMPLETION_KEPT·JUDGED_ON_PLAN_END), ended_on
+
+### 3-18-1. challenge_photos (챌린지 먹음 사진, v1.1)
+
+| 칸 | 형 | 널 | 제약·뜻 |
+|----|----|----|--------|
+| photo_id | BIGINT IDENTITY | N | 기본 키 |
+| member_id · plan_id | BIGINT | N | (plan_id, member_id) → plans CASCADE (본인 판만) |
+| container_id | INTEGER | N | (plan_id, container_id) → containers CASCADE. 고유 (plan_id, container_id) = 통 하나에 1장 |
+| storage_key | VARCHAR(80) | N | 고유. `{sub SHA-256 앞 32자}/{UUID}.jpg` (`PHOTO_STORAGE_DIR` 아래 상대 경로) |
+| byte_size | INTEGER | N | 1 이상 (상한은 설정 값 1MB, 앱이 검사) |
+| width · height | SMALLINT | N | 1 ~ 4096 |
+| uploaded_at | TIMESTAMPTZ | N | 올린 때 (P33 차례) |
+
+- 사진 파일은 DB가 아니라 VM 디스크 볼륨(`photo-data`)에 둠. 줄이 파일의 유일한 목록  
+- 보이는 사진 = 참가 JOINED + 그 참가의 판 + 통 지금 상태 EATEN. 되돌린 통 사진은 숨고 다시 먹음이면 다시 보임  
+- 다시 올리면 같은 줄의 storage_key를 바꾸고 옛 파일을 커밋 뒤 지움
 
 ### 3-19. company_metrics_monthly (회사 지표 집계 조회, VIEW, v1.0) — 2026-12-12 개발 계획 보완
 
@@ -420,6 +483,10 @@ GROUP BY p.release_no;
 | 기기 토큰·알림 동의 | 알림 끄거나 탈퇴할 때까지 | 안 받음이면 앱이 지움 + CHECK로 ACCEPTED 아닌 토큰 거절 |
 | 알림 예약·알림 기록 | 탈퇴할 때까지 (가정) | members CASCADE. 탈퇴 뒤 남은 예약 0건 (NFR-S8) |
 | 챌린지 참가·기간 끝남 | 탈퇴할 때까지 | members CASCADE |
+| 아이디·비밀번호 해시·닉네임 (v1.1) | 탈퇴할 때까지 | members 줄과 함께 |
+| 로그인 세션 (v1.1) | 로그아웃·만료(90일)·탈퇴 | A05가 지움, 만료는 그 회원 로그인 때, 탈퇴는 CASCADE |
+| 챌린지 먹음 사진 줄 + 파일 (v1.1) | 탈퇴할 때까지 (그만두면 숨김만) | 줄은 CASCADE, 파일 폴더는 P16 커밋 뒤 지움, 실패하면 아침 작업 4단계가 `pending_cleanups.sub`로 다시 |
+| 프로필 사진 줄 + 파일, 기본 그림 열쇠 (v1.1 G-2) | 바꾸거나 지울 때, 또는 탈퇴할 때까지 | 줄 지움 + 커밋 뒤 파일 지움. 탈퇴는 폴더째 |
 | 멱등 키 기록 | 30일 (가정) + 탈퇴 즉시 | 탈퇴 때 sub로 지움. 30일 지난 줄은 prep-worker 아침 작업 5단계가 `created_at` 색인으로 지움 |
 | 탈퇴 뒷정리 대기 (탈퇴 표시) | Cognito 계정 지우기 성공 + 접근 토큰 유효 시간(가정 1시간) 뒤 첫 아침 작업까지 (최대 약 하루, D-43) | prep-worker 아침 작업 4단계가 지움 |
 | 챌린지(반)·작업 기록 | 운영 데이터, 기간 없음 | 개인정보 없음 |
@@ -433,10 +500,13 @@ GROUP BY p.release_no;
 SELECT member_id FROM prep.members WHERE sub = $1 FOR UPDATE;
 DELETE FROM prep.members WHERE sub = $1;                -- CASCADE로 개인 기록 모두
 DELETE FROM prep.idempotency_records WHERE owner_sub = $1;
-INSERT INTO prep.pending_cleanups (sub) VALUES ($1) ON CONFLICT (sub) DO NOTHING;
+INSERT INTO prep.pending_cleanups (sub) VALUES ($1) ON CONFLICT (sub) DO NOTHING;  
+-- v1.1: auth_sessions·challenge_photos·profile_photos 줄도 members CASCADE.
+-- 커밋 뒤 PHOTO_STORAGE_DIR/{sha256(sub)[:32]}/ 폴더 지움
 ```
 
-- 받지 않는 것: 건강 정보, 재료 단추로 누른 재료, 위치, 연락처, 사진(첫 버전) → 칸 0개
+- 받지 않는 것: 건강 정보, 재료 단추로 누른 재료, 위치, 연락처, 이메일 → 칸 0개.  
+  사진은 챌린지 판 먹음 사진과 프로필 사진만 서버에 둠 (v1.1 결정 C-7·G-2), 챌린지 밖 먹음 사진은 지금처럼 기기 안
 
 ---
 

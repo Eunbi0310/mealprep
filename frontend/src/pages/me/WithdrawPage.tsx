@@ -2,6 +2,7 @@
  * 22 탈퇴 확인 (UFR-PREP-040, uiux 4-22)
  * - 확인 1번 (이 화면 자체). 빨강 "탈퇴하기" → P16 DELETE /members/me
  * - 지우는 동안 단추 잠금 + 뒤로 · 다른 화면으로 못 나감 (useBlocker)
+ * - 지워지는 것에 반 챌린지에 올린 사진도 적음 (v1.1, 서버에서 지움). 체험판도 같은 화면
  * - 끝나면 이 휴대폰의 기록(판 사본 · 보낼 목록 · 통 사진 · 판 짜기 값 · 앱 값)과 로그인을 지우고 "탈퇴가 끝났어요" → 01
  * - 실패: "탈퇴가 끝나지 않았어요. 다시 눌러 주세요" (기기 기록은 그대로 둠)
  * - 이미 탈퇴된 계정(401 · 404)도 끝난 것으로 보고 기기를 비움
@@ -17,16 +18,16 @@ import { useWithdraw } from '@/hooks/useReview'
 import { PATHS } from '@/router/screens'
 import { ApiError } from '@/services/api/errors'
 import { clearDeviceSub } from '@/store/devSub'
-import { redirectToCognitoLogout, signOutOnDevice } from '@/services/auth/login'
+import { signOutOnDevice } from '@/services/auth/login'
 import { clearPlanDraftData } from '@/services/device/planDraft'
 import { wipeDeviceData } from '@/services/device/wipe'
-import { setIdTokenClaimsProvider } from '@/store/accountInfo'
 import './MePage.css'
 
 const ERASED_ITEMS = [
   '판·통·끼니 기록과 판 결과',
   '나만의 기준, 내 메뉴 이름',
   '알림 설정과 예약된 알림',
+  '반 챌린지에 올린 먹음 사진 (서버에 있는 사진도)',
   '이 휴대폰에 남은 기록 (통 사진 포함)',
 ] as const
 
@@ -49,15 +50,11 @@ export default function WithdrawPage() {
   const finish = async () => {
     await wipeDeviceData()
     clearPlanDraftData()
-    await signOutOnDevice()
-    clearDeviceSub() // 체험 계정(per-device): 탈퇴한 번호 다시 쓰지 않음
-    setIdTokenClaimsProvider(null)
+    await signOutOnDevice() // 서버는 P16 응답에서 갱신 쿠키까지 지움. 화면은 메모리의 접근 토큰을 버림
+    clearDeviceSub() // v1.0 옛 체험 번호가 남아 있어도 다시 쓰지 않음
     queryClient.clear()
     setBusy(false)
-    showDone('탈퇴가 끝났어요', () => {
-      // cognito: 로그인 화면 쪽 로그인 상태도 끝냄 (돌아오는 곳 `/` → 01). 못 보내면 앱 안에서 01로
-      if (!redirectToCognitoLogout()) navigate(PATHS.start, { replace: true, state: { navDir: 'forward' } })
-    })
+    showDone('탈퇴가 끝났어요', () => navigate(PATHS.start, { replace: true, state: { navDir: 'forward' } }))
   }
 
   const onWithdraw = async () => {

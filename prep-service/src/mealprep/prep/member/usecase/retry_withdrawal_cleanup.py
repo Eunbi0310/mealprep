@@ -4,12 +4,14 @@
   줄을 지움 (줄은 탈퇴 표시를 겸함, D-43). 그 밖에는 시도 횟수·마지막 시도 때만 남기고 다음 날 다시.
   개인 기록은 이미 없음
 - 처음 남긴 때부터 설정 일수(가정 7일)보다 오래 남으면 경고 로그 "탈퇴 뒷정리 오래 남음" (sub 대신 줄 번호만)
+- v1.1: 같은 sub의 사진 폴더도 지움 (없으면 성공). 폴더 지우기가 실패하면 줄을 지우지 않고 다음 날 다시
 - 줄 하나 = 트랜잭션 하나. 저장소 오류 같은 예상 밖 실패는 그 줄만 `failed`로 세고 다음 줄로
 """
 
 import logging
 from datetime import date, datetime
 
+from mealprep.prep.challenge.usecase.interfaces import PhotoFolderEraser
 from mealprep.prep.member.domain.pending_cleanup import PendingCleanup
 from mealprep.prep.member.usecase.interfaces import (
     CleanupRules,
@@ -34,6 +36,7 @@ class RetryWithdrawalCleanupUseCase:
         cleanups: 뒷정리 대기 저장소
         cognito: Cognito 계정 지우기
         rules: 정리 작업 설정 값 (경고 일수)
+        photos: 사진 폴더 지우기 (없으면 폴더를 지우지 않음)
     """
 
     def __init__(
@@ -42,11 +45,14 @@ class RetryWithdrawalCleanupUseCase:
         cleanups: PendingCleanupRepository,
         cognito: CognitoGateway,
         rules: CleanupRulesSource,
+        *,
+        photos: PhotoFolderEraser | None = None,
     ) -> None:
         self._uow = uow
         self._cleanups = cleanups
         self._cognito = cognito
         self._rules = rules
+        self._photos = photos
 
     def execute(self, today: date, now: datetime) -> dict[str, int]:
         """대기 줄마다 다시 지움.
@@ -76,7 +82,8 @@ class RetryWithdrawalCleanupUseCase:
 
     def _retry_one(self, item: PendingCleanup, now: datetime, rules: CleanupRules) -> str:
         result = self._cognito.delete_user(item.sub)
-        release = result.is_gone and item.can_release(now, rules.withdrawal_marker_hold_minutes)
+        photos_gone = self._photos is None or self._photos.erase_folder(item.sub)
+        release = result.is_gone and photos_gone and item.can_release(now, rules.withdrawal_marker_hold_minutes)
         with self._uow:
             if release:
                 self._cleanups.delete(item.cleanup_id)
@@ -85,7 +92,7 @@ class RetryWithdrawalCleanupUseCase:
             self._uow.commit()
         if release:
             return DELETED
-        if not result.is_gone:
+        if not (result.is_gone and photos_gone):
             self._warn_if_stale(item, now, rules.withdrawal_cleanup_stale_days)
         return KEPT
 

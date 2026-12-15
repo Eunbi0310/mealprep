@@ -24,7 +24,23 @@
 .menu-sheet .target-list { margin-top: var(--spacing-m); }
 .menu-sheet .sheet__actions--close { margin-top: var(--spacing-s); }
 
+/* 08 아래 창: 그림 메뉴 6개 (G-4) */
+.menu-sheet .group-title { margin: var(--spacing-s) 0; }
+.pic-menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-s); margin-bottom: var(--spacing-m); }
+.pic-menu { display: flex; flex-direction: column; align-items: center; gap: var(--spacing-xs); min-height: 48px; padding: var(--spacing-s) var(--spacing-xs);
+  border-radius: 16px; background: var(--c-surface); color: var(--c-dark); }
+.pic-menu:disabled { opacity: .6; }
+.pic-menu__name { font-size: var(--font-size-body2); font-weight: var(--fw-bold); text-align: center; line-height: 1.25; word-break: keep-all; }
+
 /* 09 */
+.pic-pick { margin-top: var(--spacing-m); }
+.pic-pick__title { margin-bottom: var(--spacing-s); }
+.pic-pick__grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.pic-pick__btn { position: relative; aspect-ratio: 1; min-width: 44px; min-height: 44px; padding: 0; border-radius: 12px; overflow: hidden;
+  background: var(--c-surface); outline: 2px solid transparent; outline-offset: 0; }
+.pic-pick__btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic-pick__btn.is-on { outline-color: var(--c-dark); outline-offset: 1px; }
+.pic-pick__btn.is-on::after { content: ''; position: absolute; right: 3px; top: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--c-lime); border: 2px solid var(--c-dark); }
 .mine-sheet .field-help { align-items: flex-start; }
 .mine-sheet .field-help .icon { margin-top: 2px; }
 .mine-sheet .field-help p + p { margin-top: 2px; }

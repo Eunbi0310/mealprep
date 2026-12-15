@@ -1,5 +1,6 @@
 """첫 Alembic 리비전 시험 (실제 PostgreSQL 시험 DB): 올리기 → 내리기 → 다시 올리기."""
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -15,14 +16,17 @@ pytestmark = pytest.mark.integration
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 EXPECTED_TABLES = 21
 EXPECTED_FOREIGN_KEYS = 23
-HEAD = "20261212_0001"
+INITIAL_REVISION = "20261212_0001"  # 첫 리비전만 시험 (뒤 리비전은 각자 시험이 맡음)
 
 
 @pytest.fixture
-def alembic_config(test_database_url: str, monkeypatch: pytest.MonkeyPatch) -> Config:
+def alembic_config(test_database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Config]:
     # env.py는 DATABASE_URL을 읽으므로 시험 DB 주소로 덮어씀 (환경 변수가 .env보다 앞섬)
     monkeypatch.setenv("DATABASE_URL", test_database_url)
-    return Config(str(ALEMBIC_INI))
+    config = Config(str(ALEMBIC_INI))
+    yield config
+    # 뒤 시험이 쓰는 최신 모양으로 되돌려 놓음
+    command.upgrade(config, "head")
 
 
 @pytest.fixture
@@ -52,7 +56,7 @@ def test_올리고_내리고_다시_올려도_표_21개와_조회_함수가_생�
     assert _business_tables(engine) == 0
 
     # When
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, INITIAL_REVISION)
 
     # Then
     assert _business_tables(engine) == EXPECTED_TABLES
@@ -70,7 +74,7 @@ def test_올리고_내리고_다시_올려도_표_21개와_조회_함수가_생�
 
 
 def test_결과_숫자_검사_함수는_만든_통_0이면_완료율_null만_받음(alembic_config: Config, engine: Engine):
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, INITIAL_REVISION)
     sql = text("select prep.is_valid_result_numbers(cast(:numbers as jsonb))")
     zero_made = (
         '{"made_count": 0, "eaten_count": 0, "not_eaten_count": 0, '

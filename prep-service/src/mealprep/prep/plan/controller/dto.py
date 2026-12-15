@@ -22,7 +22,7 @@ from pydantic import (
     model_validator,
 )
 
-from mealprep.common.schema import INT32_MAX, INT64_MAX, CamelModel
+from mealprep.common.schema import IMAGE_KEY_PATTERN, INT32_MAX, INT64_MAX, CamelModel
 from mealprep.prep.member.domain.member import ConsentStatus
 from mealprep.prep.plan.domain.container import Container, ContainerMenu
 from mealprep.prep.plan.domain.notification import NotificationKind
@@ -40,7 +40,7 @@ from mealprep.prep.plan.usecase.get_plan_guide import PlanGuideResult
 from mealprep.prep.plan.usecase.get_plan_result import PlanResultView
 from mealprep.prep.plan.usecase.get_plan_review import PlanReviewResult
 from mealprep.prep.plan.usecase.get_today import PlanSnapshot, TodayResult, TodayStatus
-from mealprep.prep.plan.usecase.read_models import AppNotice, CalendarSummary
+from mealprep.prep.plan.usecase.read_models import AppNotice, CalendarSummary, EndedPlanItem
 from mealprep.prep.plan.usecase.record_reflection import ReflectionResult, StandardView
 from mealprep.prep.plan.usecase.set_next_schedule import NextScheduleResult
 from mealprep.prep.plan.usecase.update_notification_consent import NotificationConsentResult
@@ -53,6 +53,8 @@ def _require_date_text(value: object) -> object:
 
 
 IsoDate = Annotated[date, BeforeValidator(_require_date_text)]
+# 그림 열쇠: 서버는 모양만 검사 (D-83, 명세 `^[a-z][a-z0-9-]{0,29}$`). 빈 글자·31자·대문자·`../x`는 400
+ImageKey = Annotated[StrictStr, Field(pattern=IMAGE_KEY_PATTERN)]
 
 
 class RequestModel(CamelModel):
@@ -89,6 +91,7 @@ class ContainerMenuDto(CamelModel):
     recipe_version: int | None
     name: str
     my_menu_id: int | None
+    image_key: str | None
 
     @classmethod
     def of(cls, menu: ContainerMenu) -> ContainerMenuDto:
@@ -99,6 +102,7 @@ class ContainerMenuDto(CamelModel):
             recipe_version=menu.recipe_version,
             name=menu.name,
             my_menu_id=menu.my_menu_id,
+            image_key=menu.image_key,
         )
 
 
@@ -182,12 +186,56 @@ class CalendarResponse(CamelModel):
         return cls(first_plan_start_date=summary.first_plan_start_date, recorded_dates=list(summary.recorded_dates))
 
 
+class MenuLabelDto(CamelModel):
+    """`MenuLabel` (메뉴 이름 + 그림 열쇠, G-4)."""
+
+    name: str
+    image_key: str | None
+
+
+class EndedPlanSummaryDto(CamelModel):
+    """`EndedPlanSummary` (+ endDate, 프론트 20 돌아보기 F-3)."""
+
+    plan_id: int
+    start_date: date
+    end_date: date
+    menu_names: list[str]
+    menus: list[MenuLabelDto]
+    made_count: int
+    eaten_count: int
+
+
+class EndedPlanListResponse(CamelModel):
+    """`EndedPlanListResponse`."""
+
+    plans: list[EndedPlanSummaryDto]
+
+    @classmethod
+    def of(cls, items: list[EndedPlanItem]) -> EndedPlanListResponse:
+        """지난 판 목록에서 만듦."""
+        return cls(
+            plans=[
+                EndedPlanSummaryDto(
+                    plan_id=item.plan_id,
+                    start_date=item.start_date,
+                    end_date=item.end_date,
+                    menu_names=[menu.name for menu in item.menus],
+                    menus=[MenuLabelDto(name=menu.name, image_key=menu.image_key) for menu in item.menus],
+                    made_count=item.made_count,
+                    eaten_count=item.eaten_count,
+                )
+                for item in items
+            ]
+        )
+
+
 class CalendarDayContainerDto(CamelModel):
     """`CalendarDayContainer`."""
 
     plan_id: int
     container_id: int
     menu_name: str | None
+    menu_image_key: str | None
     status: ContainerStatus
 
 
@@ -207,6 +255,7 @@ class CalendarDayResponse(CamelModel):
                     plan_id=entry.plan_id,
                     container_id=entry.container_id,
                     menu_name=entry.menu_name,
+                    menu_image_key=entry.menu_image_key,
                     status=entry.status,
                 )
                 for entry in result.containers
@@ -220,7 +269,7 @@ class CalendarDayResponse(CamelModel):
 class SignupConsentDto(RequestModel):
     """`SignupConsent` (판 번호 1 ~ 20자는 명세·DB 칸 길이)."""
 
-    over14_confirmed: StrictBool
+    over14_confirmed: StrictBool | None = None  # v1.1: 보내도 무시 (K-1)
     privacy_policy_version: StrictStr = Field(min_length=1, max_length=20)
 
 
@@ -268,6 +317,7 @@ class MyMenuCreateRequest(RequestModel):
     """`MyMenuCreateRequest` (길이는 앞뒤 빈칸을 뺀 뒤 UseCase가 설정 값으로 봄)."""
 
     name: StrictStr
+    image_key: ImageKey | None = None
 
 
 class MyMenuResponse(CamelModel):
@@ -275,6 +325,7 @@ class MyMenuResponse(CamelModel):
 
     my_menu_id: int
     name: str
+    image_key: str | None
     storage_info: Literal["UNVERIFIED"]
     already_applied: bool
 
@@ -390,12 +441,14 @@ class MyMenuSummaryDto(CamelModel):
 
     my_menu_id: int
     name: str
+    image_key: str | None
 
 
 class PlanSnapshotContainerDto(ContainerDto):
     """`PlanSnapshotContainer` (통 + 누른 날)."""
 
     checked_date: date | None
+    challenge_photo_id: int | None
 
 
 class PlanSnapshotDto(CamelModel):
@@ -415,10 +468,17 @@ class PlanSnapshotDto(CamelModel):
             status=snapshot.status,
             meal_dates=list(snapshot.meal_dates),
             containers=[
-                PlanSnapshotContainerDto(**ContainerDto.of(item.container).model_dump(), checked_date=item.checked_date)
+                PlanSnapshotContainerDto(
+                    **ContainerDto.of(item.container).model_dump(),
+                    checked_date=item.checked_date,
+                    challenge_photo_id=item.challenge_photo_id,
+                )
                 for item in snapshot.containers
             ],
-            my_menus=[MyMenuSummaryDto(my_menu_id=menu.my_menu_id, name=menu.name) for menu in snapshot.my_menus],
+            my_menus=[
+                MyMenuSummaryDto(my_menu_id=menu.my_menu_id, name=menu.name, image_key=menu.image_key)
+                for menu in snapshot.my_menus
+            ],
         )
 
 
@@ -453,6 +513,8 @@ class TodayResponse(CamelModel):
     last_plan_id: int | None
     app_notices: list[AppNoticeDto]
     challenge_id: int | None
+    challenge_photo_required: bool
+    challenge_bound: bool
     notification_status: ConsentStatus | None
     plan: PlanSnapshotDto | None
 
@@ -472,7 +534,9 @@ class TodayResponse(CamelModel):
             next_plan_date=result.next_plan_date,
             last_plan_id=result.last_plan_id,
             app_notices=[AppNoticeDto.of(notice) for notice in result.app_notices],
-            challenge_id=None,
+            challenge_id=result.challenge_id,
+            challenge_photo_required=result.challenge_photo_required,
+            challenge_bound=result.challenge_bound,
             notification_status=result.notification_status,
             plan=PlanSnapshotDto.of(result.plan) if result.plan else None,
         )
@@ -722,7 +786,7 @@ class NextScheduleSummaryDto(CamelModel):
 
 
 class PlanResultResponse(CamelModel):
-    """`PlanResultResponse` (챌린지 완주 여부는 v1.1 → null, 판 기간·이번 판 메뉴는 D-41)."""
+    """`PlanResultResponse` (챌린지 완주 여부는 묶인 판만 값, 아니면 null. 판 기간·이번 판 메뉴는 D-41)."""
 
     plan_id: int
     no_container_record: bool
@@ -763,7 +827,7 @@ class PlanResultResponse(CamelModel):
                 scheduled_date=view.next_schedule.scheduled_date,
                 first_days=view.next_schedule.first_days,
             ),
-            challenge_completed=None,
+            challenge_completed=view.challenge_completed,
         )
 
 

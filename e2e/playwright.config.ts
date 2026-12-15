@@ -27,6 +27,16 @@ export default defineConfig({
     trace: 'retain-on-failure',
     serviceWorkers: 'block',
     actionTimeout: 15_000,
+    // 처음 쓰는 사람에게 뜨는 따라하기 말풍선(G-6)은 끈 채로 시작. 말풍선 자체를 보는 시험은 따로 켬
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${port}`,
+          localStorage: [{ name: 'mealroutine.guide.v1', value: JSON.stringify({ done: [], skipped: true }) }],
+        },
+      ],
+    },
   },
   projects: [
     {

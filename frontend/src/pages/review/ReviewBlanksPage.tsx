@@ -5,6 +5,7 @@
  * - "지금은 넘어갈게요": 빈칸은 안 정함으로 남아 분모에만 듦. 탓하는 말 없음
  * - 빈칸이 없으면 이 화면을 건너뛰고 16이 "1 / 2"로 시작. "뒤로"는 10 상태 G (고른 답은 남음)
  * - P17로 서버가 판 끝을 인정하는지 봄 (409 PLAN_IN_PROGRESS면 안내만)
+ * - 챌린지 판(v1.1 C-6): 사진 없는 통은 먹음으로 못 메움 → "먹음" 칸과 "모두 먹음"을 숨기고 못 먹음 · 상해서 버림만 (서버는 409 PHOTO_REQUIRED)
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
@@ -23,9 +24,13 @@ import { PATHS } from '@/router/screens'
 import { ApiError } from '@/services/api/errors'
 import { loadReviewDraft, saveReviewDraft } from '@/services/device/reviewDraft'
 import { formatDate } from '@/utils/kstDate'
+import { Scene } from '@/components/common/Scene'
 import './review.css'
 
 const CHOICES = BLANK_CHOICES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))
+/** 챌린지 판: 사진이 없는 빈칸은 먹음을 고르지 못함 */
+const CHALLENGE_CHOICES = CHOICES.filter((c) => c.value !== 'EATEN')
+const CHALLENGE_BLANK_NOTE = '챌린지 판에서는 먹음에 사진이 필요해서 여기서는 못 먹음과 상해서 버림만 고를 수 있어요. 정하지 않아도 괜찮아요.'
 
 export default function ReviewBlanksPage() {
   const { view, plan, planId, lists, endedDate } = useReviewPlan()
@@ -47,6 +52,7 @@ export default function ReviewBlanksPage() {
   }, [picks, planId])
 
   const blanks = useMemo(() => lists?.blanks ?? [], [lists])
+  const photoRequired = view.today?.challengePhotoRequired === true
   const inProgressMessage = review.error instanceof ApiError && review.error.code === 'PLAN_IN_PROGRESS' ? review.error.message : null
 
   const pick = (containerId: number, status: DecidedStatus) => setPicks((m) => new Map(m).set(containerId, status))
@@ -62,7 +68,9 @@ export default function ReviewBlanksPage() {
   }
 
   const onNext = () => {
-    const body = blankFillBody(blanks, picks)
+    // 챌린지 판이면 이전에 남은 임시 답의 먹음은 보내지 않음
+    const sendable = photoRequired ? new Map([...picks].filter(([, status]) => status !== 'EATEN')) : picks
+    const body = blankFillBody(blanks, sendable)
     if (planId !== null && body) void fillBlanks(planId, body)
     goReasons()
   }
@@ -102,6 +110,7 @@ export default function ReviewBlanksPage() {
     <>
       {header}
       <main id="main" className="page stack-xxl">
+        <Scene name="blanks" />
         <div>
           <section aria-labelledby="done-title">
             {periodOver && endedDate && <p className="ended-note">{formatDate(endedDate, { weekday: false })}에 판이 끝났어요</p>}
@@ -116,12 +125,18 @@ export default function ReviewBlanksPage() {
             </p>
           </section>
 
-          <button type="button" className="btn btn-secondary review-all" onClick={allEaten}>
-            <span className="with-icon">
-              <Icon name="check" size={16} />
-              모두 먹음
-            </span>
-          </button>
+          {photoRequired ? (
+            <p className="card-info t-body1 review-all" role="note">
+              {CHALLENGE_BLANK_NOTE}
+            </p>
+          ) : (
+            <button type="button" className="btn btn-secondary review-all" onClick={allEaten}>
+              <span className="with-icon">
+                <Icon name="check" size={16} />
+                모두 먹음
+              </span>
+            </button>
+          )}
 
           <ul className="review-cards" aria-label="체크 안 된 통">
             {blanks.map((b) => {
@@ -135,9 +150,9 @@ export default function ReviewBlanksPage() {
                     </p>
                   </div>
                   <ChoiceChips
-                    className="is-three"
-                    options={CHOICES}
-                    value={picks.get(b.containerId)}
+                    className={photoRequired ? 'is-three is-two' : 'is-three'}
+                    options={photoRequired ? CHALLENGE_CHOICES : CHOICES}
+                    value={photoRequired && picks.get(b.containerId) === 'EATEN' ? undefined : picks.get(b.containerId)}
                     onChange={(s) => pick(b.containerId, s)}
                     labelledBy={labelId}
                     checkMark={false}

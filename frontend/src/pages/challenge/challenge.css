@@ -1,0 +1,49 @@
+/* 25 · 26 · 27 반 챌린지 (v1.1). 색·간격은 토큰만 씀 */
+.challenge-lead { margin-top: var(--spacing-s); }
+.challenge-form { display: flex; flex-direction: column; gap: var(--spacing-xxl); }
+.challenge-field input[type="date"] { font-family: inherit; color: var(--c-dark); }
+.challenge-preview { font-weight: var(--fw-bold); }
+
+/* 초대 번호 카드 */
+.invite-card { display: flex; flex-direction: column; gap: var(--spacing-m); align-items: stretch; text-align: center; }
+.invite-code { font-size: var(--font-size-num-m); font-weight: var(--fw-black); letter-spacing: 0.08em; line-height: 1.2; color: var(--c-dark);
+  user-select: all; word-break: keep-all; }
+
+/* 반 화면 요약 */
+.board-summary { display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.board-summary__nums { display: flex; flex-wrap: wrap; gap: var(--spacing-s) var(--spacing-xl); }
+.board-summary__nums strong { font-size: var(--font-size-h2); }
+
+/* 참여자 목록 */
+.participant-list { list-style: none; margin: 0; padding: 0; }
+.stack-s > * + .participant-list { margin-top: var(--spacing-m); }
+.participant { display: flex; align-items: center; gap: var(--spacing-m); min-height: 64px; padding: var(--spacing-m) var(--spacing-l); border-bottom: 1px solid var(--c-line); }
+.participant:last-child { border-bottom: 0; }
+.participant.is-me { background: var(--c-lime-soft); }
+.participant__rank { flex: none; min-width: 32px; font-weight: var(--fw-black); font-size: var(--font-size-h3); }
+.participant__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.participant__name { display: flex; align-items: center; gap: var(--spacing-s); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.participant__me, .participant__done { flex: none; padding: 0 var(--spacing-s); border-radius: var(--radius-pill); font-size: var(--font-size-caption); font-weight: var(--fw-bold); background: var(--c-dark); color: var(--c-white); }
+.participant__done { background: var(--c-lime); color: var(--c-dark); }
+.participant__sub { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.participant__rate { flex: none; font-size: var(--font-size-h2); font-weight: var(--fw-black); }
+
+/* 사진 모음 */
+.photo-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-s); }
+.photo-cell { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: var(--radius-input); overflow: hidden; background: var(--c-card); }
+.photo-cell__img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-cell__name { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px var(--spacing-s); font-size: var(--font-size-caption); font-weight: var(--fw-bold);
+  color: var(--c-white); background: rgba(31, 77, 58, 0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.photo-cell.is-empty { display: flex; align-items: center; justify-content: center; color: var(--c-gray-text); }
+.photo-cell.is-empty .photo-cell__name { position: static; background: none; color: var(--c-gray-text); }
+.photo-cell:focus-visible { outline: 2px solid var(--c-dark); outline-offset: 2px; }
+.photo-grid__more { margin-top: var(--spacing-l); }
+
+/* 10 오늘 우리 반 카드 */
+.class-card__body { flex: 1; min-width: 0; }
+.class-card__actions { display: flex; gap: var(--spacing-s); margin-top: var(--spacing-m); flex-wrap: wrap; }
+.class-card__actions .btn { flex: 1; min-width: 120px; }
+
+.challenge-find { margin-top: var(--spacing-l); }
+.board-skeleton { height: 120px; }
+.chip-group.is-three.is-two { grid-template-columns: repeat(2, 1fr); }

@@ -784,7 +784,14 @@ def test_P20_이번_판_메뉴는_통_번호_차례로_처음_나온_것만_같�
     assert prep_api_schema("PlanResultResponse", body) == []
     assert body["mealDates"] == DAY_TEXTS
     assert body["menus"] == [
-        {"kind": "MY_MENU", "recipeId": None, "recipeVersion": None, "name": name, "myMenuId": first_ids[name]}
+        {
+            "kind": "MY_MENU",
+            "recipeId": None,
+            "recipeVersion": None,
+            "name": name,
+            "myMenuId": first_ids[name],
+            "imageKey": None,
+        }
         for name in ["닭가슴살 카레", "두부 샐러드", "제육 덮밥"]
     ]
 
@@ -975,4 +982,10 @@ def test_아침_작업_기록은_JSON으로_남음(morning, clock, reset_jobs):
         "failed": 0,
     }
     # JSONB는 키 차례를 지키지 않음 → 단계 이름 모음만 봄 (차례는 실행 결과 steps로 시험)
-    assert set(counts) == {"END_DUE_PLANS", "SEND_NOTIFICATIONS", "RETRY_WITHDRAWAL_CLEANUP", "PURGE_IDEMPOTENCY"}
+    assert set(counts) == {
+        "END_DUE_PLANS",
+        "END_CHALLENGE_PERIOD",
+        "SEND_NOTIFICATIONS",
+        "RETRY_WITHDRAWAL_CLEANUP",
+        "PURGE_IDEMPOTENCY",
+    }

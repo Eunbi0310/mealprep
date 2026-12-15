@@ -1,10 +1,16 @@
-import { createBrowserRouter, RouterProvider, type RouteObject } from 'react-router'
+import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'react-router'
+import { GuideCoach } from '@/components/guide/GuideCoach'
 import StepLayout from '@/layouts/StepLayout'
 import TabLayout from '@/layouts/TabLayout'
 import type { ReactElement } from 'react'
-import AuthCallbackPage from '@/pages/auth/AuthCallbackPage'
+import LoginPage from '@/pages/auth/LoginPage'
+import SignupPage from '@/pages/auth/SignupPage'
+import ChallengeBoardPage from '@/pages/challenge/ChallengeBoardPage'
+import ChallengeJoinPage from '@/pages/challenge/ChallengeJoinPage'
+import ChallengeNewPage from '@/pages/challenge/ChallengeNewPage'
 import ContainersPage from '@/pages/containers/ContainersPage'
 import HistoryPage from '@/pages/history/HistoryPage'
+import GuidePage from '@/pages/me/GuidePage'
 import MePage from '@/pages/me/MePage'
 import WithdrawPage from '@/pages/me/WithdrawPage'
 import NotFound from '@/pages/NotFound'
@@ -19,13 +25,15 @@ import ScreenPlaceholder from '@/pages/ScreenPlaceholder'
 import StartPage from '@/pages/start/StartPage'
 import StorageGuidePage from '@/pages/storage/StorageGuidePage'
 import TodayPage from '@/pages/today/TodayPage'
-import { AUTH_CALLBACK_PATH, ROUTE_SCREENS, type RouteScreenName, type ScreenLayout } from './screens'
+import { ROUTE_SCREENS, type RouteScreenName, type ScreenLayout } from './screens'
 
 /** 만든 화면 (화면 이름 → 부품). 없는 화면은 자리표시 화면 */
 const SCREEN_ELEMENTS: Partial<Record<RouteScreenName, () => ReactElement>> = {
   today: () => <TodayPage />,
   plan: () => <PlanPage />,
   start: () => <StartPage />,
+  signup: () => <SignupPage />,
+  login: () => <LoginPage />,
   planDays: () => <PlanDaysPage />,
   planCount: () => <PlanCountPage />,
   privacy: () => <PrivacyPage />,
@@ -37,6 +45,10 @@ const SCREEN_ELEMENTS: Partial<Record<RouteScreenName, () => ReactElement>> = {
   history: () => <HistoryPage />,
   me: () => <MePage />,
   withdraw: () => <WithdrawPage />,
+  guide: () => <GuidePage />,
+  challengeNew: () => <ChallengeNewPage />,
+  challengeJoin: () => <ChallengeJoinPage />,
+  challengeBoard: () => <ChallengeBoardPage />,
 }
 
 function screenRoutes(layout: ScreenLayout): RouteObject[] {
@@ -46,16 +58,28 @@ function screenRoutes(layout: ScreenLayout): RouteObject[] {
   }))
 }
 
+/** 모든 화면 위에 따라하기 말풍선(G-6)을 얹는 뿌리 틀 */
+function RootLayout() {
+  return (
+    <>
+      <Outlet />
+      <GuideCoach />
+    </>
+  )
+}
+
 const routes: RouteObject[] = [
-  { element: <TabLayout />, children: screenRoutes('tab') },
   {
-    element: <StepLayout />,
+    element: <RootLayout />,
     children: [
-      ...screenRoutes('step'),
-      { path: AUTH_CALLBACK_PATH, element: <AuthCallbackPage /> },
+      { element: <TabLayout />, children: screenRoutes('tab') },
+      {
+        element: <StepLayout />,
+        children: screenRoutes('step'),
+      },
+      { path: '*', element: <NotFound /> },
     ],
   },
-  { path: '*', element: <NotFound /> },
 ]
 
 const router = createBrowserRouter(routes)

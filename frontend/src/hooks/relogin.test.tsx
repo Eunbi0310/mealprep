@@ -8,6 +8,8 @@ import { FeedbackProvider } from '@/components/common/FeedbackProvider'
 import StartPage from '@/pages/start/StartPage'
 import { PATHS } from '@/router/screens'
 import { ApiError } from '@/services/api/errors'
+import { hasLoginSession } from '@/services/auth/login'
+import { resetTokenSessionForTest, setSessionFromResponse } from '@/services/auth/tokenSession'
 import { closeDeviceDb, deviceDb } from '@/services/device/db'
 import { addOutboxItem, resetOutboxMirror } from '@/services/outbox/outboxStore'
 import { resetOutboxSync } from '@/services/outbox/outboxSync'
@@ -18,7 +20,7 @@ import { ReloginNavigator } from './useRelogin'
 /**
  * 로그인이 풀렸을 때 막다른 길 없애기 (제품 검증 1차 M6, TC-026 · TC-006)
  * - 화면 조회가 401 → 알림 띠 "다시 로그인해 주세요" + "다시 로그인" 단추
- * - 누르면 이 기기 로그인을 지우고 01로, 다시 로그인 창이 열린 채. 보낼 목록에 남은 체크는 그대로
+ * - 누르면 이 기기 로그인을 지우고 01로 (v1.1: 회원가입 · 로그인 · 체험판 단추). 보낼 목록에 남은 체크는 그대로
  */
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
@@ -51,6 +53,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup()
+  resetTokenSessionForTest()
   delete window.__runtime_config__
   vi.unstubAllGlobals()
 })
@@ -99,7 +102,7 @@ function renderApp() {
 
 describe('로그인 풀림 → 다시 로그인 (M6)', () => {
   it('조회 401: 알림 띠에 "다시 로그인" 단추 → 01 다시 로그인 창, 못 보낸 체크는 남고 01 위쪽에 개수', async () => {
-    localStorage.setItem('mealprep.devLogin', 'tester-a')
+    setSessionFromResponse({ accessToken: 'e30.e30.sig', tokenType: 'Bearer', expiresIn: 1800, account: { accountType: 'TRIAL', loginId: null, nickname: null } })
     await addOutboxItem('tester-a', {
       kind: 'statusChange',
       planId: 7,
@@ -110,14 +113,11 @@ describe('로그인 풀림 → 다시 로그인 (M6)', () => {
     expect(await screen.findByText('다시 로그인해 주세요')).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: '다시 로그인' }))
     await waitFor(() => expect(router.state.location.pathname).toBe(PATHS.start))
-    // 01이 10으로 튕기지 않고 다시 로그인 창이 열린 채
-    const sheet = await waitFor(() => {
-      const open = document.querySelector('dialog[open]')
-      expect(open).toBeTruthy()
-      return open as HTMLDialogElement
-    })
-    expect(sheet.textContent).toContain('다시 로그인해 주세요')
-    expect(localStorage.getItem('mealprep.devLogin')).toBeNull()
+    // 01이 10으로 튕기지 않고 세 단추(회원가입 · 로그인 · 체험판으로 진행)를 보임
+    expect(await screen.findByRole('link', { name: '회원가입' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '로그인' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '체험판으로 진행' })).toBeTruthy()
+    expect(hasLoginSession()).toBe(false)
     // 보낼 목록은 지우지 않음
     const db = await deviceDb()
     expect(await db?.count('outbox')).toBe(1)

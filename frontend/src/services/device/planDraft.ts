@@ -99,6 +99,8 @@ export function clearStartedPlan(): void {
 export interface MenuChoice {
   myMenuId: number
   name: string
+  /** 고른 그림 열쇠 (옛 기기 저장분은 없음 = null, G-4) */
+  imageKey?: string | null
 }
 
 export interface ContainersForm {

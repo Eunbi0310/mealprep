@@ -1,11 +1,12 @@
-"""P06 판 시작 (+ 첫 가입) (UFR-PREP-020·060·100, 결정 3).
+"""P06 판 시작 (UFR-PREP-020·060·100, v1.1 D-60·D-63).
 
-한 트랜잭션: 멱등 키 넣기 → (처음 보는 sub면 동의 확인 후 회원 만들기) → 회원 줄 잠금 → 진행 중 판 확인 →
-지난 판 찾기·이어 하기 판정 → 판 넣기(상태 통 기록 전, 출시 번호·규칙 버전 남김) → 지난 판 다음 판 시작 표시·
-보내기 전 알림 예약 취소 → 응답 요약 남기고 확정.
+한 트랜잭션: 멱등 키 넣기 → 회원 확인(없으면 401 `MEMBER_NOT_FOUND`) → 회원 줄 잠금 → 진행 중 판 확인 →
+지난 판 찾기·이어 하기 판정 → 판 넣기(상태 통 기록 전, 출시 번호·규칙 버전 남김) → 챌린지 묶기(참여 뒤 처음 판이고
+첫 먹을 날이 챌린지 기간 안이면) → 지난 판 다음 판 시작 표시·보내기 전 알림 예약 취소 → 응답 요약 남기고 확정.
 
-- 이미 가입한 회원이 동의 값을 보내도 처음 동의 기록을 다시 쓰지 않음
-- 1통 지름길·챌린지 묶기는 v1.1 (D-04: 지름길 true는 controller가 400으로 막음, 챌린지 칸은 만들지 않음)
+- v1.1: 회원은 가입(A01)·체험판(A03)이 만듦. 이 경로는 회원을 만들지 않고 `memberCreated`는 늘 false.
+  본문의 동의 값(`consent`)은 받아도 쓰지 않음
+- 1통 지름길은 v1.1 이후 (D-04: 지름길 true는 controller가 400으로 막음)
 """
 
 from collections.abc import Mapping
@@ -14,9 +15,8 @@ from datetime import date
 from typing import Any
 
 from mealprep.common.time import Clock
-from mealprep.prep.member.domain.errors import MemberNotFoundError
-from mealprep.prep.member.domain.member import Member, SignupConsentRecord
-from mealprep.prep.member.usecase.interfaces import MemberRepository, PendingCleanupRepository
+from mealprep.prep.challenge.usecase.plan_query import ChallengeBinder, NoChallenge
+from mealprep.prep.member.usecase.interfaces import MemberRepository
 from mealprep.prep.plan.domain.errors import PlanInProgressExistsError
 from mealprep.prep.plan.domain.plan import Plan
 from mealprep.prep.plan.usecase.interfaces import PlanRepository, PlanRules, PlanRulesSource
@@ -43,7 +43,6 @@ class StartPlanCommand:
         confirmed_container_count: 확정 통 수
         suggested_container_count: 안내 통 수
         guide_rule_no: 쓴 안내 규칙 번호
-        consent: 첫 가입 동의 값 (없으면 None)
     """
 
     sub: str
@@ -52,7 +51,6 @@ class StartPlanCommand:
     confirmed_container_count: int
     suggested_container_count: int
     guide_rule_no: int
-    consent: SignupConsentRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -61,7 +59,7 @@ class StartPlanResult:
 
     Attributes:
         plan_id: 새 판 번호
-        member_created: 이 요청으로 회원을 새로 만들었는지
+        member_created: 이 요청으로 회원을 새로 만들었는지 (v1.1부터 늘 False)
         start_date: 판 시작 날 (첫 먹을 날)
         container_id: 1통 지름길로 만든 통 번호 (v1.0은 늘 None)
         previous_plan_id: 본인 마지막 끝난 판 번호 (첫 판이면 None)
@@ -96,7 +94,7 @@ class StartPlanResult:
 
 
 class StartPlanUseCase:
-    """판을 시작함 (처음 보는 sub면 회원도 만듦).
+    """판을 시작함 (회원은 이미 있어야 함, 챌린지에 묶임).
 
     Args:
         executor: 멱등 키 한 트랜잭션
@@ -104,7 +102,7 @@ class StartPlanUseCase:
         plans: 판 저장소
         rules: 판 규칙 숫자
         clock: 시계
-        cleanups: 탈퇴 뒷정리 대기 저장소 (탈퇴 표시, D-43)
+        challenge: 챌린지 묶기 (기본은 챌린지 없음)
     """
 
     def __init__(
@@ -114,12 +112,13 @@ class StartPlanUseCase:
         plans: PlanRepository,
         rules: PlanRulesSource,
         clock: Clock,
-        cleanups: PendingCleanupRepository,
+        *,
+        challenge: ChallengeBinder | None = None,
     ) -> None:
         self._executor = executor
         self._members = members
         self._plans = plans
-        self._cleanups = cleanups
+        self._challenge = challenge or NoChallenge()
         self._rules = rules
         self._clock = clock
 
@@ -134,8 +133,7 @@ class StartPlanUseCase:
 
         Raises:
             OutOfRangeError: 먹을 날 수·통 수·안내 규칙 번호가 설정 범위 밖
-            MemberNotFoundError: 처음 보는 sub인데 탈퇴 표시(뒷정리 대기 줄)가 있음 (동의 검사보다 먼저, D-43)
-            ConsentRequiredError: 첫 가입인데 동의 값이 없거나 만 14세 확인 안 됨
+            MemberNotFoundError: 회원 없음 (가입 전·탈퇴 뒤 남은 토큰)
             PlanInProgressExistsError: 통 기록 전·진행 중 판이 이미 있음
         """
         rules = self._rules.current()
@@ -173,7 +171,7 @@ class StartPlanUseCase:
 
     def _start(self, command: StartPlanCommand, rules: PlanRules) -> StartPlanResult:
         now = self._clock.now()
-        member, created = self._find_or_sign_up(command)
+        member = self._members.require_by_sub(command.sub)
         self._members.lock(member.id)
         in_progress = self._plans.find_active_plan_id(member.id)
         if in_progress is not None:
@@ -194,26 +192,14 @@ class StartPlanUseCase:
                 now=now,
             )
         )
+        self._challenge.bind_if_joined(member.id, plan.id, plan.start_date)
         if previous is not None:
             self._plans.mark_next_started(previous.plan_id)
             self._plans.cancel_reserved_reminders(previous.plan_id)
         return StartPlanResult(
             plan_id=plan.id,
-            member_created=created,
+            member_created=False,
             start_date=plan.start_date,
             container_id=None,
             previous_plan_id=plan.previous_plan_id,
         )
-
-    def _find_or_sign_up(self, command: StartPlanCommand) -> tuple[Member, bool]:
-        existing = self._members.find_by_sub(command.sub)
-        if existing is not None:
-            return existing, False
-        if self._cleanups.exists_by_sub(command.sub):
-            # 탈퇴 뒤 남은 토큰: 동의 검사보다 먼저 막아 같은 sub로 다시 가입하지 않게 함 (D-43)
-            raise MemberNotFoundError()
-        inserted = self._members.add_if_absent(Member.sign_up(command.sub, command.consent, self._clock.now()))
-        if inserted is None:
-            # 같은 sub의 첫 가입이 다른 요청에서 먼저 확정됨 → 그 회원으로 이어 감
-            return self._members.require_by_sub(command.sub), False
-        return inserted, True

@@ -43,24 +43,27 @@ function endedToday(endedDate: string): TodayResponse {
       mealDates: [addDays(endedDate, -1), endedDate],
       myMenus: [],
       containers: [
-        { containerId: 1, mealDayOrder: 1, status: 'EATEN', checkedDate: addDays(endedDate, -1), menu: null },
-        { containerId: 2, mealDayOrder: 2, status: 'NOT_EATEN', checkedDate: endedDate, menu: null },
+        { containerId: 1, mealDayOrder: 1, status: 'EATEN', checkedDate: addDays(endedDate, -1), challengePhotoId: null, menu: null },
+        { containerId: 2, mealDayOrder: 2, status: 'NOT_EATEN', checkedDate: endedDate, challengePhotoId: null, menu: null },
       ],
     },
   } as TodayResponse
 }
 
+/** P20 챌린지 완주 값 (UFR-PREP-380) */
+let challengeCase: { completed: boolean | null; noRecord: boolean }
+
 function result(minDays: number) {
   return {
     planId: 7,
-    noContainerRecord: false,
+    noContainerRecord: challengeCase.noRecord,
     mealDates: [],
     menus: [],
     numbers: { madeCount: 2, eatenCount: 1, notEatenCount: 1, safeDiscardCount: 0, blankCount: 0, completionRate: 0.5 },
     cheerMessageType: 'EATEN_FIRST',
     personalStandard: standard,
     nextSchedule: { defaultDays: DEFAULT_DAYS, minDays, scheduledDate: null, firstDays: null },
-    challengeCompleted: null,
+    challengeCompleted: challengeCase.completed,
   }
 }
 
@@ -107,6 +110,7 @@ beforeEach(async () => {
     APP_VERSION: '0.1.0',
   }
   puts = []
+  challengeCase = { completed: null, noRecord: false }
   putReply = null
   elapsed = 1
   minDaysOverride = null
@@ -407,5 +411,42 @@ describe('17 나만의 기준 카드: 제목은 P19 정해짐·고쳐짐, 까닭
     await renderAfterReflection()
     expect(await screen.findByText('까닭을 남기지 않아 이번 판 2통을 다음 판 기준으로 둬요')).toBeTruthy()
     expect(screen.queryByText(/지난 기준/)).toBeNull()
+  })
+})
+
+describe('17 챌린지 완주 표시 (UFR-PREP-380)', () => {
+  beforeEach(() => {
+    elapsed = 0
+  })
+
+  it('완주 true: "챌린지 완주" 카드가 보임', async () => {
+    challengeCase = { completed: true, noRecord: false }
+    renderResult()
+    const notice = await screen.findByTestId('challenge-notice')
+    expect(notice.textContent).toContain('챌린지 완주')
+    expect(notice.className).toContain('is-good')
+  })
+
+  it('완주 false + 빈칸 남음: 완주 아님 + 다음 챌린지 안내, 탓하는 말 없음', async () => {
+    challengeCase = { completed: false, noRecord: false }
+    renderResult()
+    const notice = await screen.findByTestId('challenge-notice')
+    expect(notice.textContent).toContain('완주로 세지 못했어요')
+    expect(notice.textContent).toContain('다음 챌린지에서 다시 해 봐요')
+    expect(notice.className).not.toContain('is-good')
+  })
+
+  it('완주 false + 통 기록 없음: "다음 판은 만든 통 수부터 적어 봐요"', async () => {
+    challengeCase = { completed: false, noRecord: true }
+    renderResult()
+    const notice = await screen.findByTestId('challenge-notice')
+    expect(notice.textContent).toContain('다음 판은 만든 통 수부터 적어 봐요')
+  })
+
+  it('챌린지 판이 아니면(null) 아무것도 안 보임', async () => {
+    challengeCase = { completed: null, noRecord: false }
+    renderResult()
+    expect(await screen.findByText('이번 판 결과')).toBeTruthy()
+    expect(screen.queryByTestId('challenge-notice')).toBeNull()
   })
 })

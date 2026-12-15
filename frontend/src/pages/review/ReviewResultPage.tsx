@@ -44,10 +44,19 @@ import { PATHS } from '@/router/screens'
 import { ApiError } from '@/services/api/errors'
 import { clearReviewDraft, loadReviewDraft, saveReviewDraft } from '@/services/device/reviewDraft'
 import { addDays, diffDays, formatDate } from '@/utils/kstDate'
-import resultImage from '@/assets/images/g4-result.jpg'
+import { Scene } from '@/components/common/Scene'
 import './review.css'
 
 type NextScheduleResponse = PrepSchema<'NextScheduleResponse'>
+
+/** 챌린지 완주 표시 (P20 challengeCompleted, UFR-PREP-380): 챌린지 판이 아니면 null → 안 보임. 탓하는 말 없이 */
+function challengeNoticeOf(completed: boolean | null | undefined, noRecord: boolean) {
+  if (completed === true) return { good: true, title: '챌린지 완주', body: '이번 판을 끝까지 체크했어요. 수고했어요!' }
+  if (completed !== false) return null
+  return noRecord
+    ? { good: false, title: '이번 챌린지는 완주로 세지 못했어요', body: '다음 판은 만든 통 수부터 적어 봐요' }
+    : { good: false, title: '이번 챌린지는 완주로 세지 못했어요', body: '체크하지 못한 칸이 남았어요. 다음 챌린지에서 다시 해 봐요' }
+}
 
 /** 다음 판 정하기가 끊김으로 안 될 때 (서버 문구가 없을 때만) */
 const SCHEDULE_OFFLINE_TEXT = '연결을 확인한 뒤 다시 눌러 주세요'
@@ -104,6 +113,7 @@ export default function ReviewResultPage() {
         ? cellsFromNumbers(data.numbers)
         : []
   const noRecord = data ? data.noContainerRecord : !!copyPlan && copyPlan.containers.length === 0
+  const challengeNotice = challengeNoticeOf(data?.challengeCompleted, noRecord)
   // 메뉴 그림 줄은 서버 값(P20 menus, D-41)이 기준. 서버 값이 없을 때(끊겨 기기 숫자만 있을 때)만 기기 판 사본에서 씀
   const menus = data?.menus ?? copyPlan?.containers.map((c) => c.menu) ?? []
 
@@ -218,6 +228,7 @@ export default function ReviewResultPage() {
         <main id="main" className="page">
           {result.isError ? (
             <div className="empty-state" role="alert">
+              <Scene name="error" />
               <p className="t-h3">판 결과를 불러오지 못했어요</p>
               <button type="button" className="btn btn-secondary" onClick={() => void result.refetch()}>
                 다시 불러오기
@@ -243,11 +254,20 @@ export default function ReviewResultPage() {
       {header}
       <main id="main" className="page stack-xxl">
         <div className="stack-xxl" data-appear="">
-          <img className="illust illust--banner" src={resultImage} alt="" width={350} height={120} />
+          <Scene name={stats.made > 0 && stats.eaten === stats.made ? 'result-done' : 'result-miss'} />
           <section aria-labelledby="result-title" className="stack">
             <h2 className="t-h1" id="result-title">
               이번 판 결과
             </h2>
+            {challengeNotice && (
+              <div className={`card-guide cheer-card${challengeNotice.good ? ' is-good' : ''}`} data-testid="challenge-notice">
+                <IconMark name={challengeNotice.good ? 'check' : 'target'} badge={32} tone={challengeNotice.good ? 'done' : 'soft'} />
+                <div className="card-guide__body">
+                  <p className="t-h2">{challengeNotice.title}</p>
+                  <p className="t-body2">{challengeNotice.body}</p>
+                </div>
+              </div>
+            )}
             {noRecord ? (
               <p className="card-info t-body1">만든 통 수를 적지 않은 판이에요. 다음 판에는 다 담은 뒤 적어 볼까요?</p>
             ) : (

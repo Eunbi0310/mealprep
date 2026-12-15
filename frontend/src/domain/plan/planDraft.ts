@@ -203,9 +203,13 @@ export function groupByMenu(
   return groups
 }
 
-/** 내 메뉴(번호 · 이름)를 통 메뉴 모양으로 (v1.0은 내 메뉴만, D-29) */
-export function asContainerMenu(m: { myMenuId: number; name: string } | null | undefined): ContainerMenu | null {
-  return m ? { kind: 'MY_MENU', recipeId: null, recipeVersion: null, name: m.name, myMenuId: m.myMenuId } : null
+/** 내 메뉴(번호 · 이름 · 그림 열쇠)를 통 메뉴 모양으로 (v1.0은 내 메뉴만, D-29). 열쇠가 없으면(옛 기기 저장분) null */
+export function asContainerMenu(
+  m: { myMenuId: number; name: string; imageKey?: string | null } | null | undefined,
+): ContainerMenu | null {
+  return m
+    ? { kind: 'MY_MENU', recipeId: null, recipeVersion: null, name: m.name, myMenuId: m.myMenuId, imageKey: m.imageKey ?? null }
+    : null
 }
 
 /* ---------------------------------------------------------------- 09 내 메뉴 이름 */

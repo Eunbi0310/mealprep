@@ -8,7 +8,7 @@ import { ApiError, normalizeHttpError } from '@/services/api/errors'
 import { createQueryClient } from '@/store'
 import { OutboxSyncBridge } from './OutboxSyncBridge'
 import { queryKeys } from './queryKeys'
-import { accountKindOf, isNewMemberError, useAccountKind } from './usePlanCreation'
+import { accountKindOf, isNewMemberError, useAccountKind, useAddMyMenu } from './usePlanCreation'
 
 const MEMBER_NOT_FOUND = {
   code: 'MEMBER_NOT_FOUND',
@@ -128,5 +128,34 @@ describe('OutboxSyncBridge 401 알림: 판 짜기 쪽 조회의 회원 없음은
     render(<Wrapper>{null}</Wrapper>)
     await reject(queryKeys.today('tester-new'))
     expect(await screen.findByText(MEMBER_NOT_FOUND.message)).toBeTruthy()
+  })
+})
+
+describe('useAddMyMenu 멱등 키 비교에 그림 열쇠도 (GA-3)', () => {
+  it('같은 이름 · 같은 그림으로 다시 보내면 같은 키, 그림이 다르면 새 키', async () => {
+    const keys: string[] = []
+    const bodies: unknown[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        keys.push(new Headers(init?.headers).get('Idempotency-Key') ?? '')
+        bodies.push(JSON.parse(String(init?.body)))
+        return json(500, { code: 'INTERNAL', message: 'x', details: [], context: null })
+      }),
+    )
+    const { result } = renderHook(() => useAddMyMenu(9), { wrapper: Wrapper })
+    const send = async (input: { name: string; imageKey?: string | null }) => {
+      await result.current.mutateAsync(input).catch(() => undefined)
+    }
+    await send({ name: '카레', imageKey: 'f-curry' })
+    await send({ name: '카레', imageKey: 'f-curry' })
+    await send({ name: '카레', imageKey: 'f-bap' })
+    await send({ name: '카레' })
+    expect(keys[0]).toBeTruthy()
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[0])
+    expect(keys[3]).not.toBe(keys[2])
+    expect(bodies[3]).toEqual({ name: '카레' })
+    expect(bodies[0]).toEqual({ name: '카레', imageKey: 'f-curry' })
   })
 })

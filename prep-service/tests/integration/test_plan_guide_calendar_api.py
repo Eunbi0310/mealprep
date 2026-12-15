@@ -316,8 +316,8 @@ def test_P05_그날_체크한_통을_판_번호_통_번호_메뉴_이름_상태�
     assert response.json() == {
         "date": "2026-12-14",
         "containers": [
-            {"planId": plan_id, "containerId": 1, "menuName": "닭가슴살 카레", "status": "EATEN"},
-            {"planId": plan_id, "containerId": 2, "menuName": None, "status": "NOT_EATEN"},
+            {"planId": plan_id, "containerId": 1, "menuName": "닭가슴살 카레", "menuImageKey": None, "status": "EATEN"},
+            {"planId": plan_id, "containerId": 2, "menuName": None, "menuImageKey": None, "status": "NOT_EATEN"},
         ],
     }
 

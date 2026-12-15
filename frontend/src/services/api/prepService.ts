@@ -43,4 +43,16 @@ export const prepService = {
       `/api/prep/plans/${planId}/containers/${containerId}/status-changes`,
       { method: 'POST', body, idempotencyKey },
     ),
+
+  /** P28 체험판을 회원으로 바꾸기 (같은 sub, 기록 그대로 이어 감, v1.1) */
+  convertTrialToMember: (body: PrepBody<'convertTrialToMember'>, idempotencyKey: string) =>
+    apiRequest<PrepJson<'convertTrialToMember'>>('prep', '/api/prep/members/me/account', {
+      method: 'POST',
+      body,
+      idempotencyKey,
+    }),
+
+  /** P29 내 계정 보기 (계정 종류·아이디·닉네임, v1.1) */
+  getMyAccount: (signal?: AbortSignal) =>
+    apiRequest<PrepJson<'getMyAccount'>>('prep', '/api/prep/members/me/profile', { signal }),
 }

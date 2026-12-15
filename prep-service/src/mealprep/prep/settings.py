@@ -9,6 +9,7 @@
 import logging
 import threading
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, Literal, Self
 
 from pydantic import (
@@ -19,6 +20,7 @@ from pydantic import (
     PositiveInt,
     SecretStr,
     ValidationError,
+    field_validator,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
@@ -95,6 +97,21 @@ class PrepSettings(BaseServiceSettings, DatabaseSettings):
         service_name: 기본 `prep-service` (작업은 `SERVICE_NAME=prep-worker`로 바꿈)
         auth_sub_header: 사용자 sub 머리글 이름 (`AUTH_SUB_HEADER`)
         auth_groups_header: 그룹 머리글 이름 (`AUTH_GROUPS_HEADER`)
+        auth_token_secret: 접근 토큰 서명 키 (`AUTH_TOKEN_SECRET`, 비밀, 32바이트 이상, auth-verifier와 같은 값.
+            API(prep-service)는 필수, 작업(prep-worker)은 안 씀)
+        auth_token_issuer: 토큰 iss (`AUTH_TOKEN_ISSUER`)
+        auth_token_audience: 토큰 aud (`AUTH_TOKEN_AUDIENCE`)
+        auth_access_token_ttl_seconds: 접근 토큰 유효 초 (`AUTH_ACCESS_TOKEN_TTL_SECONDS`, 기본 1800)
+        auth_refresh_token_ttl_days: 갱신 토큰 유효 일 (`AUTH_REFRESH_TOKEN_TTL_DAYS`, 기본 90)
+        auth_refresh_cookie_name: 갱신 토큰 쿠키 이름 (`AUTH_REFRESH_COOKIE_NAME`)
+        auth_cookie_secure: 쿠키 Secure (`AUTH_COOKIE_SECURE`, 기본 참. 로컬 http는 거짓)
+        auth_max_sessions_per_member: 한 사람 로그인 세션 수 (`AUTH_MAX_SESSIONS_PER_MEMBER`)
+        auth_login_max_failures: 잠금까지 연속 실패 횟수 (`AUTH_LOGIN_MAX_FAILURES`)
+        auth_login_lock_minutes: 잠금 분 (`AUTH_LOGIN_LOCK_MINUTES`)
+        password_hash_time_cost: argon2id time (`PASSWORD_HASH_TIME_COST`)
+        password_hash_memory_kib: argon2id memory KiB (`PASSWORD_HASH_MEMORY_KIB`)
+        password_hash_parallelism: argon2id parallelism (`PASSWORD_HASH_PARALLELISM`)
+        legacy_trial_claim_enabled: A06 켬 (`LEGACY_TRIAL_CLAIM_ENABLED`, 옮김 기간 뒤 거짓)
         cognito_backend: 탈퇴 때 계정 지우기 `cognito`·`local` (`COGNITO_BACKEND`, 필수)
         cognito_user_pool_id: 사용자 풀 (`COGNITO_USER_POOL_ID`, cognito일 때 필수)
         fcm_backend: 알림 보내기 `firebase`·`log` (`FCM_BACKEND`, 필수)
@@ -103,11 +120,32 @@ class PrepSettings(BaseServiceSettings, DatabaseSettings):
             죽은 실행으로 보고 다시 잡음, HL 5.2 가정 120분)
         cognito_timeout_seconds: Cognito 호출 한 번의 연결·읽기 시간 제한 초 (`COGNITO_TIMEOUT_SECONDS`, 가정 5초)
         fcm_timeout_seconds: FCM 보내기 한 번의 시간 제한 초 (`FCM_TIMEOUT_SECONDS`, 가정 5초)
+        photo_storage_dir: 챌린지 사진 폴더 (`PHOTO_STORAGE_DIR`, v1.1, 배포는 볼륨 `/data/photos`)
+        photo_max_bytes: 사진 한 장 상한 바이트 (`PHOTO_MAX_BYTES`, 1MB)
+        photo_max_edge_px: 사진 긴 쪽 상한 픽셀 (`PHOTO_MAX_EDGE_PX`, 1080)
+        photo_jpeg_quality: 서버가 다시 저장할 JPEG 품질 (`PHOTO_JPEG_QUALITY`)
+        profile_photo_max_bytes: 프로필 사진 상한 바이트 (`PROFILE_PHOTO_MAX_BYTES`, 512KB, v1.1 G-2)
+        profile_photo_max_edge_px: 프로필 사진 긴 쪽 상한 픽셀 (`PROFILE_PHOTO_MAX_EDGE_PX`, 512)
+        challenge_board_keep_days: 끝난 챌린지를 첫 화면·내 목록에 남기는 일수 (`CHALLENGE_BOARD_KEEP_DAYS`)
     """
 
     service_name: str = "prep-service"
     auth_sub_header: str = "X-Mealprep-User-Sub"
     auth_groups_header: str = "X-Mealprep-User-Groups"
+    auth_token_secret: SecretStr | None = None
+    auth_token_issuer: str = "mealroutine"  # noqa: S105
+    auth_token_audience: str = "mealprep-api"  # noqa: S105
+    auth_access_token_ttl_seconds: PositiveInt = 1800
+    auth_refresh_token_ttl_days: PositiveInt = 90
+    auth_refresh_cookie_name: str = "mr_refresh"
+    auth_cookie_secure: bool = True
+    auth_max_sessions_per_member: PositiveInt = 5
+    auth_login_max_failures: PositiveInt = 5
+    auth_login_lock_minutes: PositiveInt = 10
+    password_hash_time_cost: PositiveInt = 3
+    password_hash_memory_kib: PositiveInt = 65536
+    password_hash_parallelism: PositiveInt = 1
+    legacy_trial_claim_enabled: bool = True
     cognito_backend: CognitoBackend
     cognito_user_pool_id: str | None = None
     fcm_backend: FcmBackend
@@ -115,6 +153,25 @@ class PrepSettings(BaseServiceSettings, DatabaseSettings):
     morning_job_lease_minutes: PositiveInt = 120
     cognito_timeout_seconds: PositiveFloat = 5
     fcm_timeout_seconds: PositiveFloat = 5
+    photo_storage_dir: Path = Path("./.data/photos")
+    photo_max_bytes: PositiveInt = 1048576
+    photo_max_edge_px: PositiveInt = 1080
+    photo_jpeg_quality: int = Field(default=85, ge=1, le=100)
+    profile_photo_max_bytes: PositiveInt = 524288
+    profile_photo_max_edge_px: PositiveInt = 512
+    challenge_board_keep_days: int = Field(default=7, ge=0)
+
+    @field_validator("auth_token_secret", mode="before")
+    @classmethod
+    def _blank_secret_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _check_token_secret(self) -> Self:
+        # 비어 있는 값은 "안 씀"(작업). 있으면 짧은 키를 막음 (HS256 권장 32바이트 이상)
+        if self.auth_token_secret is not None and len(self.auth_token_secret.get_secret_value().encode()) < 32:
+            raise ValueError("AUTH_TOKEN_SECRET은 32바이트 이상이어야 함")
+        return self
 
     @model_validator(mode="after")
     def _check_backends(self) -> Self:
@@ -177,6 +234,12 @@ class RuleConfig(BaseModel):
         notification_retry_wait_seconds: 다시 보내기 첫 대기 초 (지수로 늘어남, 가정)
         notification_retry_max_wait_seconds: 다시 보내기 대기 상한 초 (가정)
         withdrawal_cleanup_stale_days: 탈퇴 뒷정리 대기가 이 일수보다 오래 남으면 경고 로그 (가정 7일)
+        challenge_days: 챌린지 일수 범위 (v1.1, 1 ~ 14)
+        challenge_default_days: 챌린지 일수를 안 골랐을 때 (7)
+        challenge_start_window_days: 챌린지 시작일을 오늘부터 며칠 뒤까지 고를 수 있는지 (30)
+        challenge_invite_code_length: 초대 번호 글자 수 (6)
+        challenge_invite_code_retries: 초대 번호가 겹칠 때 다시 뽑는 횟수 (5)
+        challenge_photo_list_limit: 반 사진 목록 한 번에 장수 (30)
         withdrawal_marker_hold_minutes: Cognito 계정을 지운 뒤에도 뒷정리 대기 줄을 탈퇴 표시로 남겨 둘 분
             (접근 토큰 유효 시간, 가정 60분, D-43)
     """
@@ -202,6 +265,12 @@ class RuleConfig(BaseModel):
     notification_retry_max_wait_seconds: PositiveFloat
     withdrawal_cleanup_stale_days: PositiveInt
     withdrawal_marker_hold_minutes: PositiveInt
+    challenge_days: RuleRange = RuleRange(min=1, max=14)
+    challenge_default_days: PositiveInt = 7
+    challenge_start_window_days: PositiveInt = 30
+    challenge_invite_code_length: int = Field(default=6, ge=6, le=10)
+    challenge_invite_code_retries: PositiveInt = 5
+    challenge_photo_list_limit: PositiveInt = 30
 
     @model_validator(mode="after")
     def _check_retry_wait(self) -> Self:

@@ -21,6 +21,7 @@ class ContainerMenu:
         recipe_id: 레시피 번호 (RECIPE일 때)
         recipe_version: 레시피 버전 (RECIPE일 때)
         my_menu_id: 내 메뉴 번호 (MY_MENU일 때)
+        image_key: 메뉴 그림 열쇠 (없으면 None = 화면이 첫 글자·이름으로 그림, D-82)
     """
 
     kind: MenuKind
@@ -28,6 +29,7 @@ class ContainerMenu:
     recipe_id: str | None = None
     recipe_version: int | None = None
     my_menu_id: int | None = None
+    image_key: str | None = None
 
 
 @dataclass(frozen=True)

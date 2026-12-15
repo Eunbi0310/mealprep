@@ -56,6 +56,9 @@ services:
   prep-service:
     image: mealprep/prep-service:local
     env_file: [env/prep-service.env]
+    volumes:
+      # 챌린지 먹음 사진 (PHOTO_STORAGE_DIR=/data/photos). 같은 볼륨을 아침 작업(탈퇴 뒷정리)도 씀
+      - photo-data:/data/photos
     mem_limit: 512m
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)\""]
@@ -80,6 +83,7 @@ services:
       SERVICE_NAME: prep-worker
     volumes:
       - ./worker:/opt/worker:ro
+      - photo-data:/data/photos
     init: true
     mem_limit: 384m
     healthcheck:
@@ -113,27 +117,27 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
-  # [Cognito 준비되면 다시 연결] auth-verifier 서비스와 gateway depends_on 항목, snippets의 auth_request 방식으로 되돌림
-  # auth-verifier:
-  #   build:
-  #     context: ../..
-  #     dockerfile: deployment/container/Dockerfile-backend
-  #     args:
-  #       PROJECT_FOLDER: auth-verifier
-  #       PACKAGE: mealprep-auth-verifier
-  #       APP_MODULE: mealprep.auth_verifier.main:app
-  #       SERVER_PORT: "8002"
-  #   image: mealprep/auth-verifier:local
-  #   env_file: [env/auth-verifier.env]
-  #   mem_limit: 256m
-  #   healthcheck:
-  #     test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)\""]
-  #     interval: 10s
-  #     timeout: 3s
-  #     start_period: 15s
-  #     retries: 3
-  #   logging: *default-logging
-  #   restart: unless-stopped
+  # 진입점 토큰 확인 (nginx auth_request가 부름). v1.1: 서버가 서명한 접근 토큰을 서명 키로만 확인 (local-token, DB 없음)
+  auth-verifier:
+    build:
+      context: ../..
+      dockerfile: deployment/container/Dockerfile-backend
+      args:
+        PROJECT_FOLDER: auth-verifier
+        PACKAGE: mealprep-auth-verifier
+        APP_MODULE: mealprep.auth_verifier.main:app
+        SERVER_PORT: "8002"
+    image: mealprep/auth-verifier:local
+    env_file: [env/auth-verifier.env]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)\""]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 3
+    logging: *default-logging
+    restart: unless-stopped
 
   mealprep-web:
     build:
@@ -143,6 +147,9 @@ services:
         PROJECT_FOLDER: frontend
         BUILD_FOLDER: deployment/container
     image: mealprep/mealprep-web:local
+    environment:
+      # 링크 미리 보기(og:image) 완전한 주소. 배포 서비스 공개 주소(PUBLIC_URL, 끝 / 없이). 비우면 요청 머리글로 만듦
+      PUBLIC_ORIGIN: ${PUBLIC_URL:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health || exit 1"]
       interval: 10s
@@ -177,7 +184,9 @@ services:
       recipe-service:
         condition: service_healthy
         restart: true
-      # [Cognito 준비되면 다시 연결] auth-verifier: {condition: service_healthy, restart: true}
+      auth-verifier:
+        condition: service_healthy
+        restart: true
     logging: *default-logging
     restart: unless-stopped
 
@@ -190,3 +199,4 @@ services:
 
 volumes:
   postgres-data:
+  photo-data:

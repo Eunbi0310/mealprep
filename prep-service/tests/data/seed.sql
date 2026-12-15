@@ -26,8 +26,8 @@ DECLARE
     v_menu bigint;
 BEGIN
     -- qa-seed-blank ------------------------------------------------------------
-    INSERT INTO prep.members (sub, over14_confirmed, privacy_policy_version, agreed_at)
-    VALUES ('qa-seed-blank', true, '2026-12-01', ((d - 4)::timestamp + time '09:00') AT TIME ZONE 'Asia/Seoul')
+    INSERT INTO prep.members (sub, account_type, privacy_policy_version, agreed_at)
+    VALUES ('qa-seed-blank', 'TRIAL', '2026-12-01', ((d - 4)::timestamp + time '09:00') AT TIME ZONE 'Asia/Seoul')
     RETURNING member_id INTO v_member;
 
     INSERT INTO prep.plans (member_id, status, meal_dates, confirmed_container_count, last_container_id,
@@ -55,8 +55,8 @@ BEGIN
             ((d - 3)::timestamp + time '12:30:01') AT TIME ZONE 'Asia/Seoul');
 
     -- qa-seed-norecord ---------------------------------------------------------
-    INSERT INTO prep.members (sub, over14_confirmed, privacy_policy_version, agreed_at)
-    VALUES ('qa-seed-norecord', true, '2026-12-01', ((d - 3)::timestamp + time '09:00') AT TIME ZONE 'Asia/Seoul')
+    INSERT INTO prep.members (sub, account_type, privacy_policy_version, agreed_at)
+    VALUES ('qa-seed-norecord', 'TRIAL', '2026-12-01', ((d - 3)::timestamp + time '09:00') AT TIME ZONE 'Asia/Seoul')
     RETURNING member_id INTO v_member;
 
     INSERT INTO prep.plans (member_id, status, meal_dates, confirmed_container_count, last_container_id,

@@ -15,6 +15,10 @@ from fastapi import FastAPI
 from mealprep.common.config import ConfigUnavailableError, build_config_provider
 from mealprep.common.time import Clock, SystemClock
 from mealprep.common.web import AppFactory, CurrentUserDependency, ErrorPolicy, HealthCheck
+from mealprep.prep.auth.controller.router import build_auth_router
+from mealprep.prep.auth.wiring import AuthWiring
+from mealprep.prep.challenge.controller.router import build_challenge_router
+from mealprep.prep.challenge.wiring import ChallengeWiring, build_photo_storage
 from mealprep.prep.member.controller.router import build_member_router
 from mealprep.prep.member.usecase.interfaces import CognitoGateway
 from mealprep.prep.plan.controller.calendar_router import build_calendar_router
@@ -24,6 +28,8 @@ from mealprep.prep.plan.controller.notification_router import build_notification
 from mealprep.prep.plan.controller.plan_end_router import build_plan_end_router
 from mealprep.prep.plan.controller.plan_router import build_plan_router
 from mealprep.prep.plan.controller.today_router import build_today_router
+from mealprep.prep.profile.controller.router import build_profile_router
+from mealprep.prep.profile.wiring import ProfileWiring
 from mealprep.prep.settings import PrepSettings, RuleConfigReader
 from mealprep.prep.shared.db import SUB_MAX_LENGTH, DatabaseSessionFactory, build_engine
 from mealprep.prep.wiring import PrepWiring, build_cognito_gateway
@@ -95,13 +101,31 @@ def create_app(
     session_factory = DatabaseSessionFactory(build_engine(resolved))
     config_provider = build_config_provider(resolved)
     rule_reader = RuleConfigReader(config_provider)
+    resolved_clock = clock or SystemClock()
+    current_user = CurrentUserDependency(
+        resolved.auth_sub_header, resolved.auth_groups_header, max_sub_length=SUB_MAX_LENGTH
+    )
+    photo_storage = build_photo_storage(resolved)
     wiring = PrepWiring(
         session_factory,
         rule_reader,
-        clock or SystemClock(),
-        CurrentUserDependency(resolved.auth_sub_header, resolved.auth_groups_header, max_sub_length=SUB_MAX_LENGTH),
+        resolved_clock,
+        current_user,
         cognito=cognito or build_cognito_gateway(resolved),
+        challenge_keep_days=resolved.challenge_board_keep_days,
+        photo_eraser=photo_storage,
     )
+    challenge_wiring = ChallengeWiring(
+        session_factory,
+        rule_reader,
+        resolved_clock,
+        current_user,
+        resolved,
+        wiring.change_container_status_on,
+        storage=photo_storage,
+    )
+    profile_wiring = ProfileWiring(session_factory, resolved_clock, current_user, resolved, photo_storage)
+    auth_wiring = AuthWiring(resolved, session_factory, resolved_clock, current_user)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -117,6 +141,7 @@ def create_app(
     )
     app = factory.create(
         routers=[
+            build_challenge_router(challenge_wiring),
             build_today_router(wiring),
             build_plan_router(wiring),
             build_calendar_router(wiring),
@@ -125,6 +150,8 @@ def create_app(
             build_next_schedule_router(wiring),
             build_notification_router(wiring),
             build_member_router(wiring),
+            build_profile_router(profile_wiring),
+            build_auth_router(auth_wiring),
         ],
         health_checks=[DatabaseHealthCheck(session_factory), RuleConfigHealthCheck(rule_reader)],
         lifespan=lifespan,
@@ -132,6 +159,7 @@ def create_app(
     app.state.session_factory = session_factory
     app.state.config_provider = config_provider
     app.state.wiring = wiring
+    app.state.auth_wiring = auth_wiring
     return app
 
 

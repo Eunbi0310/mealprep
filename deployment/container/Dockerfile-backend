@@ -33,7 +33,8 @@ ENV PATH=/opt/venv/bin:$PATH \
     APP_MODULE=${APP_MODULE} \
     SERVER_PORT=${SERVER_PORT}
 
-RUN adduser --system --group --home /home/k8s k8s && mkdir -p /app
+# /data/photos: 챌린지 먹음 사진 볼륨(photo-data) 자리. 처음 붙을 때 이 소유자가 볼륨에 이어짐
+RUN adduser --system --group --home /home/k8s k8s && mkdir -p /app /data/photos && chown k8s:k8s /data/photos
 
 COPY --from=builder /opt/venv /opt/venv
 # 서비스 폴더(alembic.ini·alembic/·content/ 등)와 규칙 설정 값 파일

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 화면 런타임 설정 만들기: 뿌리 .env → frontend/public/runtime-env.js
 # - 쓰임: frontend의 predev·prebuild가 저절로 부름. 손으로는 `bash tools/generate-runtime-env.sh [.env 경로]`
-# - 근거: docs/develop/dev-plan.md 10-6 "화면" 표 (공개 값만 넘김. 비밀 값·카카오·구글 클라이언트 값은 넘기지 않음)
+# - 근거: docs/develop/dev-plan.md 10-6 "화면" 표 (공개 값만 넘김. 비밀 값은 넘기지 않음)
 # - 값 찾는 차례: 셸 환경 변수 → .env → 아래 기본값 (D-06 포트)
 # - MOCK_MODE=true  : PREP_HOST → Prism prep(MOCK_PORT), RECIPE_HOST → Prism recipe(MOCK_RECIPE_PORT)
 #   MOCK_MODE=false : 두 HOST 모두 로컬 진입점 흉내(GATEWAY_PORT, D-01)
@@ -62,10 +62,10 @@ fi
 
 APP_ENV=$(get_env "APP_ENV" "local")
 APP_VERSION=$(get_env "APP_VERSION" "$(package_version)")
-AUTH_MODE=$(get_env "AUTH_MODE" "dev")
-# dev 로그인 시험 사용자 sub. .env에 DEV_USER_SUB가 없을 때만 이 시험 값을 씀
+# token: 서버가 주는 토큰 / dev: Prism 목업만 쓸 때 (v1.1, dev-plan 15-7)
+AUTH_MODE=$(get_env "AUTH_MODE" "token")
+# AUTH_MODE=dev일 때만 쓰는 시험 사용자 sub
 DEV_USER_SUB=$(get_env "DEV_USER_SUB" "local-tester")
-DEV_LOGIN_PROVIDER=$(get_env "DEV_LOGIN_PROVIDER" "kakao")
 
 mkdir -p "$(dirname "$OUTPUT_FILE")"
 cat > "$OUTPUT_FILE" <<EOF
@@ -79,20 +79,12 @@ window.__runtime_config__ = {
   RECIPE_HOST: $(js_str "$RECIPE_HOST"),
   AUTH_MODE: $(js_str "$AUTH_MODE"),
   DEV_USER_SUB: $(js_str "$DEV_USER_SUB"),
-  DEV_LOGIN_PROVIDER: $(js_str "$DEV_LOGIN_PROVIDER"),
-  COGNITO_REGION: $(js_str "$(get_env COGNITO_REGION "")"),
-  COGNITO_USER_POOL_ID: $(js_str "$(get_env COGNITO_USER_POOL_ID "")"),
-  COGNITO_APP_CLIENT_ID: $(js_str "$(get_env COGNITO_APP_CLIENT_ID "")"),
-  COGNITO_DOMAIN: $(js_str "$(get_env COGNITO_DOMAIN "")"),
-  OAUTH_REDIRECT_URI: $(js_str "$(get_env OAUTH_REDIRECT_URI "http://localhost:${FRONTEND_PORT}/auth/callback")"),
-  COGNITO_IDP_KAKAO: $(js_str "$(get_env COGNITO_IDP_KAKAO "")"),
-  COGNITO_IDP_GOOGLE: $(js_str "$(get_env COGNITO_IDP_GOOGLE "Google")"),
   FIREBASE_API_KEY: $(js_str "$(get_env FIREBASE_API_KEY "")"),
   FIREBASE_PROJECT_ID: $(js_str "$(get_env FIREBASE_PROJECT_ID "")"),
   FIREBASE_APP_ID: $(js_str "$(get_env FIREBASE_APP_ID "")"),
   FIREBASE_MESSAGING_SENDER_ID: $(js_str "$(get_env FIREBASE_MESSAGING_SENDER_ID "")"),
   FIREBASE_VAPID_KEY: $(js_str "$(get_env FIREBASE_VAPID_KEY "")"),
-  PRIVACY_POLICY_VERSION: $(js_str "$(get_env PRIVACY_POLICY_VERSION "2026-12-01")"),
+  PRIVACY_POLICY_VERSION: $(js_str "$(get_env PRIVACY_POLICY_VERSION "2026-12-15")"),
 };
 EOF
 

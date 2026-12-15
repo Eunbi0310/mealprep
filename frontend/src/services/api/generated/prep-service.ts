@@ -141,9 +141,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 내 메뉴 이름 적기 (1 ~ 20자)
+         * 내 메뉴 적기 (이름 1 ~ 20자 + 그림 고르기)
          * @description P07. 본인 판에만 딸린 메뉴 이름. 보관 방법은 늘 "확인 안 됨". 건강 정보 칸 0개 (SC2).
          *     이름은 앞뒤 빈칸을 뺀 길이로 1 ~ 20자 (가정 값, 설정).
+         *     G-4: `imageKey`(선택)로 고른 그림을 함께 저장. 그림 붙은 메뉴 6개를 골라도 이 경로로 이름 + 열쇠를 보냄
+         *     (종류는 MY_MENU 그대로, recipe-service와 잇지 않음). 통 기록(P09) 때 이름과 함께 통에 복사됨.
+         *     열쇠 모양이 틀리면 400 `VALIDATION_ERROR`(field `imageKey`), 모양이 맞으면 화면 목록에 없는 열쇠도 저장.
+         *     빠짐·null이면 그림 없음. 적은 뒤 그림만 바꾸는 경로는 없음.
+         *     이 판이 챌린지에 묶였으면(P01 `challengeBound`) 이름·그림이 같은 반 참여자에게 보임 (P33·P39)
          */
         post: operations["addMyMenu"];
         delete?: never;
@@ -224,6 +229,8 @@ export interface paths {
          *     5) 이미 정해진 통 + 방법 `AT_THE_TIME` + 다른 상태: 판에 "안 정함" 통이 0개면 409 `ALL_CONTAINERS_CHECKED`,
          *        남아 있으면 나중 것이 덮어씀 (두 기기)
          *     마지막 통을 체크해도 판을 바로 끝내지 않음 (직후 되돌리기를 막지 않기 위함). 통 기록 전 판은 통이 없어 404.
+         *     6) v1.1: 참여 중 챌린지에 묶인 판에서 사진 없는 통을 EATEN으로 → 409 `PHOTO_REQUIRED` (1번 검사 뒤, 2번 앞).
+         *        이미 사진 있는 통(P32로 먹음 뒤 되돌린 통)은 P11로 다시 EATEN 가능
          */
         post: operations["changeContainerStatus"];
         delete?: never;
@@ -244,6 +251,7 @@ export interface paths {
         /**
          * 지난 통 몰아 체크 (판 끝 전, v1.1)
          * @description P12 (보낼 목록 경로). 요청 하나 = 멱등 키 하나, 통째로 반영하거나 통째로 되돌림. 통마다 P11과 같은 규칙,
+         *     챌린지 판에서 사진 없는 통 "먹음"이 하나라도 있으면 통째로 409 `PHOTO_REQUIRED` (v1.1, info 참고).
          *     방법은 늘 "그때". 판 끝 뒤 빈칸은 P18로 감 (409 `PLAN_ENDED`). 없는 통 번호가 하나라도 있으면 404.
          *     구현 주의: 이 고정 경로를 `containers/{containerId}`보다 먼저 맞춤 (R11).
          */
@@ -338,9 +346,10 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * 탈퇴 (기록 모두 지움, Cognito 계정 지우기)
-         * @description P16. 한 트랜잭션으로 본인 기록을 모두 지우고 "뒷정리 대기"를 남긴 뒤 Cognito 계정을 지움.
-         *     Cognito 지우기가 실패해도 기록 지움은 끝났으므로 204 (prep-worker 아침 작업이 다시 함).
+         * 탈퇴 (계정·기록·세션·챌린지 사진 모두 지움)
+         * @description P16. 한 트랜잭션으로 본인 계정(아이디·비밀번호 해시·닉네임)·기록·로그인 세션·사진 줄을 모두 지우고 "뒷정리 대기"를
+         *     남긴 뒤 사진 파일 폴더를 지움 (v1.1, Cognito 지우기는 없어짐). 응답은 갱신 토큰 쿠키를 지우는 `Set-Cookie`를 함께 줌.
+         *     파일 지우기가 실패해도 기록 지움은 끝났으므로 204 (prep-worker 아침 작업이 다시 함).
          *     뒷정리 대기 줄은 Cognito 지우기가 성공해도 바로 지우지 않고 "탈퇴 표시"로 둠: 접근 토큰 유효 시간(가정 1시간)이
          *     지난 뒤 첫 아침 작업이 지움. 그동안 남은 토큰의 P06 다시 가입을 막음 (D-43).
          *     DELETE라 멱등 키 없음. 회원이 이미 없어도(다시 부름) 401이 아니라 204 (이 경로만 예외).
@@ -385,6 +394,7 @@ export interface paths {
          * 판 끝 빈칸 메우기 (방법 "판 끝에 메움")
          * @description P18 (보낼 목록 경로). `fills` 목록과 `allEaten` 중 하나만 보냄. "안 정함" 통만 바꾸고 이미 정해진 통은 건너뜀.
          *     확정 값 = "판 마쳐짐" 때 값 + 판 끝 빈칸 메우기 (가정, 확인 필요). 챌린지 판이면 완주를 다시 판정 (v1.1).
+         *     챌린지 판에서 사진 없는 통을 "먹음"으로 메우면 409 `PHOTO_REQUIRED` (`allEaten` 포함, 화면은 먹음 칸을 숨김).
          *     메운 통은 달력(P04·P05)의 "기록 있는 날"에 잡히지 않음 (메운 날은 먹은 날이 아님, D-46).
          *     "지금은 넘어갈게요"는 요청 없음.
          */
@@ -447,6 +457,7 @@ export interface paths {
          * 판 결과 고치기 (최신 값만, 다음 판 시작 전, v1.1)
          * @description P21. 보낼 목록에 넣지 않고 응답을 기다림 (멱등 키 필수). 통 상태·최신 값·나만의 기준·완주를 한 트랜잭션으로 고침.
          *     확정 값은 그대로 (NFR-C5). 진행 중 판은 P11 `CORRECTION`으로 고침 (409 `PLAN_IN_PROGRESS`).
+         *     챌린지 판에서 사진 없는 통을 "먹음"으로 고치면 409 `PHOTO_REQUIRED` (v1.1).
          */
         patch: operations["correctPlanResult"];
         trace?: never;
@@ -492,8 +503,10 @@ export interface paths {
         };
         /**
          * 초대 번호로 반 챌린지 안내 찾기 (v1.1)
-         * @description P24. 초대 번호 방식은 확정 (2026-12-12 사용자 팀 결정, 결정 9). 챌린지 여는 사람은 아직 정하지 않음.
-         *     챌린지가 없거나 기간이 끝났으면 404. 반 진행 숫자는 참여자 5명 이상일 때만 (5명 미만이면 null, NFR-S5).
+         * @description P24. 초대 번호 방식 (2026-12-12 결정). 챌린지는 앱 안에서 누구나 엶 (P30, 2026-12-15 결정 C-1).
+         *     초대 번호는 앞뒤 빈칸·하이픈을 빼고 대문자로 바꿔 찾음 (화면도 같은 처리). 체험판 계정도 찾기는 됨.
+         *     챌린지가 없거나 기간이 끝났으면 404. 참여자 수는 몇 명이든 보임 (C-5, 5명 미만 숨김 규칙 뺌).
+         *     진입점이 이 경로에 요청 수 제한을 둠 (초대 번호 맞히기 막기).
          */
         get: operations["findChallengeByInvite"];
         put?: never;
@@ -515,8 +528,12 @@ export interface paths {
         put?: never;
         /**
          * 반 챌린지 참여 (v1.1)
-         * @description P25. 본문 없음 (멱등 키 머리글만). 챌린지 판 = 참여 뒤 처음 시작하는 판 (지금 판은 세지 않음).
-         *     판 묶기는 참여 뒤 처음 P06 판 시작이 같은 트랜잭션에서 함. 안내를 연 채 기간이 지나면 409 `CHALLENGE_ENDED`.
+         * @description P25. 본문 없음 (멱등 키 머리글만). 진행 중 판(통 기록 전·진행 중)의 먹을 날이 챌린지 기간과 하루라도 겹치면 그 판을 바로 연결 (H-1, D-63을 바꿈) → countsFromNextPlan false. 겹치지 않으면 연결하지 않고 다음에 시작하는 판부터 셈(true).
+         *     판 묶기는 참여 뒤 처음 P06 판 시작이 같은 트랜잭션에서 함 (첫 먹을 날이 챌린지 기간 안일 때만).
+         *     안내를 연 채 기간이 지나면 409 `CHALLENGE_ENDED`.
+         *     v1.1 (2026-12-15): 회원 계정만 (체험판 403 `MEMBER_ACCOUNT_REQUIRED`). 한 사람은 끝나지 않은 참여 챌린지를 1개만 가짐
+         *     (다른 챌린지에 참여 중이면 409 `CHALLENGE_ALREADY_JOINED` + `context.challengeId`). 그만둔 챌린지에 다시 참여하면
+         *     같은 줄을 JOINED로 되돌림 (묶인 판 그대로).
          */
         post: operations["joinChallenge"];
         delete?: never;
@@ -533,9 +550,17 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 반 진행 숫자 (5명 미만이면 반 숫자 뺌, v1.1)
-         * @description P26. 읽을 때 계산 (캐시 없음). 내 판 숫자는 챌린지 판(없으면 지금 판) 기준. 이름·순위는 주지 않음.
-         *     실패(5xx)는 화면이 반 숫자 줄만 숨김, 끼니 체크와 무관.
+         * 반 화면 (참여자 닉네임·먹은 통·완료율·순위·사진 수, v1.1)
+         * @description P26. 2026-12-15 결정 C-2 ~ C-5로 응답을 바꿈 (이전: 이름·순위 없는 숫자, 5명 미만 숨김).
+         *     읽을 때 계산 (캐시 없음). 참여 중(JOINED) 참여자만 줄로 보임 (그만둔 사람·탈퇴한 사람은 빠짐), 몇 명이든 모두.
+         *     각 줄 숫자는 그 사람의 챌린지 판 최신 값 (통 상태 지금 값). 판이 아직 없거나 통 기록 전이면 madeCount 0·
+         *     completionRate null·rank null.
+         *     G-2: 줄마다 `participationId`(이 챌린지 안 사람 번호, 닉네임은 겹칠 수 있어 화면이 줄·달력을 잇는 열쇠로 씀)와
+         *     `profile`(프로필 그림)을 줌. 회원 번호는 주지 않음.
+         *     순위: 완료율(먹은 통 ÷ 만든 통) 큰 차례, 같으면 먹은 통 수 큰 차례, 둘 다 같으면 같은 순위 (1, 2, 2, 4).
+         *     완료율 비교는 나눗셈 없이 a.eaten × b.made 와 b.eaten × a.made로 함. 순위 없는 줄은 맨 아래 (참여 차례).
+         *     볼 수 있는 사람: 이 챌린지에 JOINED인 본인. 아니면 404 `PARTICIPATION_NOT_FOUND`.
+         *     실패(5xx)는 화면이 반 화면에 "잠시 뒤 다시" 안내, 끼니 체크와 무관.
          */
         get: operations["getChallengeProgress"];
         put?: never;
@@ -559,9 +584,387 @@ export interface paths {
         /**
          * 챌린지 그만두기 (판 기록은 그대로, v1.1)
          * @description P27. 참가 상태만 "챌린지 포기됨"으로 남기고 판·통·상태 이력은 지우지 않음. 이미 포기했으면 바뀜 없이 같은 200.
+         *     v1.1: 그만두면 반 화면 목록·사진 목록·달력(P39)·프로필 사진(P38, 다른 챌린지도 같이 안 하면)에서 빠짐 (사진 파일은 탈퇴 때 지움). 그 판의 사진 필수도 풀림.
          *     DELETE라 멱등 키 없음. 다음 챌린지 안내에 이번 판 먹은 끼니를 먼저 보이도록 본문을 줌 (그래서 204가 아닌 200).
          */
         delete: operations["quitChallenge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 회원가입 (아이디 + 비밀번호 + 닉네임, v1.1)
+         * @description A01. 새 회원(계정 종류 MEMBER)을 만들고 바로 로그인 상태로 토큰을 줌. 이메일 받지 않음 → 비밀번호 찾기 없음 (A-1).
+         *     아이디는 소문자로 바꿔 저장·비교. 비밀번호는 argon2id 해시로만 저장. 이미 있는 아이디면 409 `LOGIN_ID_TAKEN`.
+         *     체험판으로 쓰던 사람은 이 경로가 아니라 P28 (기록 이어 감, A-3). 진입점이 요청 수 제한을 둠.
+         *     응답 `Set-Cookie`: 갱신 토큰 쿠키 (`AUTH_REFRESH_COOKIE_NAME`, HttpOnly, Secure, SameSite=Strict, Path=/api/auth).
+         */
+        post: operations["signup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 로그인 (v1.1)
+         * @description A02. 아이디가 없거나 비밀번호가 틀리면 같은 401 `INVALID_CREDENTIALS` (어느 쪽인지 알리지 않음, 없는 아이디도 해시
+         *     계산을 한 번 해 걸리는 시간을 맞춤). 같은 아이디로 연달아 5번(설정 값) 틀리면 10분(설정 값) 잠금 → 429 `LOGIN_LOCKED`
+         *     + `context.retryAfterSeconds`. 성공하면 실패 횟수를 0으로. 한 사람 로그인 세션은 5개(설정 값)까지, 넘으면 가장 오래된
+         *     세션을 지움. 진입점이 요청 수 제한을 둠.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 체험판으로 진행 (v1.1)
+         * @description A03. 아이디·비밀번호 없이 체험판 계정(계정 종류 TRIAL)을 만들고 토큰을 줌. sub는 서버가 만든 UUID.
+         *     체험판은 갱신 토큰 쿠키가 유일한 열쇠 → 로그아웃·쿠키 지우기·기기 바꾸기 뒤에는 다시 들어올 수 없음 (화면이 미리 알림).
+         *     회원 전용 기능(챌린지 만들기·참여)은 403. P28로 회원이 되면 기록을 이어 감. 진입점이 요청 수 제한을 둠.
+         */
+        post: operations["startTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/token/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 접근 토큰 다시 받기 (갱신 토큰 쿠키, v1.1)
+         * @description A04. 본문 없음. 갱신 토큰 쿠키를 확인하고 새 접근 토큰 + 새 갱신 토큰(돌려 바꿈, 옛 값은 바로 못 씀)을 줌.
+         *     만료 시각은 다시 90일(설정 값)로 늘어남. 쿠키 없음·모름·만료·회원 없음은 401 `REFRESH_TOKEN_INVALID` + 쿠키 지움.
+         *     화면은 앱을 열 때 1번, API가 401을 받으면 1번 부르고 같은 요청을 다시 보냄 (두 번째 401이면 첫 화면).
+         */
+        post: operations["refreshToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 로그아웃 (v1.1)
+         * @description A05. 본문 없음. 쿠키의 세션을 지우고 쿠키를 지움. 쿠키가 없거나 이미 지운 세션이어도 204 (멱등).
+         *     이미 받은 접근 토큰은 만료(30분)까지 진입점을 지나지만 화면이 메모리에서 버림 (트레이드오프, dev-plan 15장).
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/trial/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * v1.0 기기별 체험 번호를 새 토큰으로 옮기기 (한 번만, v1.1)
+         * @description A06. 배포된 v1.0 체험 계정(`trial-{UUID}`, 기기 localStorage)을 v1.1 토큰으로 옮기는 한 번짜리 경로.
+         *     `members.legacy_claimable = true`인 줄만, 한 번 옮기면 false가 되어 같은 번호로 다시 못 옮김.
+         *     번호 모양이 `^trial-[0-9a-f-]{36}$`가 아니거나, 없거나, 이미 옮겼으면 같은 401 `INVALID_CREDENTIALS`.
+         *     `LEGACY_TRIAL_CLAIM_ENABLED=false`면 404 (옮김 기간이 끝나면 끔). 진입점이 요청 수 제한을 둠.
+         */
+        post: operations["claimLegacyTrial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/members/me/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 체험판을 회원으로 바꾸기 (기록 이어 감, v1.1)
+         * @description P28. 같은 회원 줄(member_id·sub 그대로)에 아이디·비밀번호 해시·닉네임을 채우고 계정 종류를 MEMBER로 바꿈 →
+         *     판·체크 기록이 그대로 이어짐 (A-3). 이미 회원이면 409 `ALREADY_MEMBER`, 아이디가 있으면 409 `LOGIN_ID_TAKEN`.
+         *     토큰은 다시 받지 않아도 됨 (토큰에는 sub만 있음).
+         */
+        post: operations["convertTrialToMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/members/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 계정 보기 (계정 종류·아이디·닉네임·프로필, v1.1)
+         * @description P29. 21 내 정보·첫 화면 분기·반 화면 "나" 표시에 씀. 회원 없음은 401 `MEMBER_NOT_FOUND`.
+         *     G-2: `profile`을 함께 줌 (체험판은 두 칸 모두 null). 로그인 응답(A01 ~ A06)의 `account`에는 넣지 않음.
+         */
+        get: operations["getMyAccount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 챌린지 목록 (참여 중 + 끝난 지 7일 안, v1.1)
+         * @description P31. 첫 화면·10 오늘·21 내 정보의 "우리 반" 입구. JOINED 줄 중 끝날 + 7일(설정 값) ≥ 오늘인 것, 시작일 늦은 차례.
+         *     그만둔 챌린지는 빠짐. 체험판은 빈 목록.
+         */
+        get: operations["listMyChallenges"];
+        put?: never;
+        /**
+         * 챌린지 만들기 (시작일·일수, 초대 번호 생김, v1.1)
+         * @description P30. 결정 C-1. 회원 계정만 (체험판 403). 만든 사람은 바로 참여(JOINED)됨 → 다른 챌린지에 참여 중이면 409
+         *     `CHALLENGE_ALREADY_JOINED`. 시작일은 오늘(KST) ~ 오늘 + 30일(설정 값), 일수 1 ~ 14(설정 값, 기본 7).
+         *     끝날 = 시작일 + 일수 − 1. 이름을 비우면 "우리 반 {일수}일 완주 챌린지".
+         *     진행 중 판의 먹을 날이 기간과 하루라도 겹치면 같은 트랜잭션에서 그 판을 연결 (H-1) → countsFromNextPlan false,
+         *     겹치지 않으면 연결하지 않고 true. 예전에 그만둔 챌린지에 묶였던 판이면 그 묶음을 풀고 새 참가로 옮김.
+         *     초대 번호: 헷갈리는 글자(0·O·1·I·L) 뺀 대문자·숫자 31자에서 6자(설정 값)를 `secrets`로 뽑음, 겹치면 5번까지 다시 뽑음.
+         */
+        post: operations["createChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/plans/{planId}/containers/{containerId}/eaten-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 챌린지 판 "먹음" + 사진 (연결됐을 때만, v1.1)
+         * @description P32. 결정 C-6·C-7. multipart 한 요청에 사진과 누른 시각을 함께 받아 한 트랜잭션으로 사진 줄 저장 + 통 EATEN.
+         *     보낼 목록에 넣지 않음: 화면은 연결됐을 때만 부르고, 끊겼으면 "연결되면 다시 눌러 주세요"를 보이며 기록하지 않음.
+         *     통 상태 규칙은 P11과 같음 (방법은 AT_THE_TIME 또는 CORRECTION, 판 끝 뒤 늦은 체크 규칙도 같음).
+         *     이미 EATEN인 통에 다시 보내면 사진만 바꿈 (`alreadyApplied` true, 옛 파일 지움). PUT이라 멱등 키 없음.
+         *     사진: `image/jpeg`만, 1MB(설정 값) 이하, 긴 쪽 1080px(설정 값) 이하. 서버가 열어 보고 다시 저장해 찍은 곳·기기 정보를 뗌.
+         *     파일은 `PHOTO_STORAGE_DIR/{sub 해시 32자}/{사진 UUID}.jpg` (VM 디스크 볼륨). 파일을 먼저 쓰고 DB 커밋, 커밋 실패면 파일 지움.
+         *     참여 중 챌린지에 묶인 판이 아니면 409 `NOT_CHALLENGE_PLAN` (챌린지 밖 판 사진은 지금처럼 기기 안).
+         */
+        put: operations["checkEatenWithPhoto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/challenges/{challengeId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 반 사진 목록 (같은 챌린지 참여자만, v1.1)
+         * @description P33. 결정 C-7. 요청한 사람이 이 챌린지에 JOINED가 아니면 404 `PARTICIPATION_NOT_FOUND`.
+         *     JOINED 참여자의 챌린지 판에서 지금 상태가 EATEN인 통의 사진만, 올린 시각 늦은 차례. `nickname` 질의로 한 사람만.
+         *     한 번에 30장(설정 값), 다음은 `cursor`(앞 응답의 `nextCursor`).
+         */
+        get: operations["listChallengePhotos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/challenges/{challengeId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 반 사진 한 장 (그림 파일, v1.1)
+         * @description P34. P33과 같은 권한 검사 + 그 사진이 이 챌린지의 보이는 사진이 아니면 404 `PHOTO_NOT_FOUND` (남의 챌린지 사진도 같은 404).
+         *     `Cache-Control: private, max-age=3600`. 화면은 `<img src>`로 못 부름(Authorization 머리글 필요) → fetch 뒤 blob 주소로 그림.
+         */
+        get: operations["getChallengePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/members/me/profile-avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 프로필 기본 그림 고르기 (G-2, v1.1)
+         * @description P35. 회원만 (체험판 403 `MEMBER_ACCOUNT_REQUIRED`). 기본 그림 열쇠를 저장하고, 올린 사진이 있으면 함께 지움
+         *     (고른 그림이 바로 보이게. 사진 줄은 같은 트랜잭션, 파일은 커밋 뒤). null이면 닉네임 첫 글자로 돌아감.
+         *     열쇠 모양이 틀리면 400 (field `avatarKey`). 같은 값 = 같은 결과라 멱등 키 없음.
+         */
+        put: operations["chooseProfileAvatar"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/members/me/profile-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 프로필 사진 올리기·바꾸기 (G-2, v1.1)
+         * @description P36. 회원만 (체험판 403). multipart 칸 `photo` 하나. `image/jpeg`만, 512KB(설정 값) 이하, 긴 쪽 512px(설정 값) 이하.
+         *     검사·다시 저장(찍은 곳·기기 정보 뗌)·파일 위치(`PHOTO_STORAGE_DIR/{sub 해시 32자}/{UUID}.jpg`)는 P32와 같은 코드.
+         *     올릴 때마다 사진 번호가 새로 생김 (화면이 옛 그림을 붙잡지 않게). 옛 줄은 같은 트랜잭션에서, 옛 파일은 커밋 뒤 지움.
+         *     골라 둔 `avatarKey`는 그대로 둠 (사진을 지우면 그 그림으로 돌아감). 연결됐을 때만, 보낼 목록에 넣지 않음.
+         */
+        put: operations["uploadProfilePhoto"];
+        post?: never;
+        /**
+         * 프로필 사진 지우기 (G-2, v1.1)
+         * @description P37. 사진 줄과 파일을 지우고 남은 프로필(골라 둔 기본 그림 또는 첫 글자)을 줌. 사진이 없어도 같은 200.
+         *     체험판도 200 (지울 것이 없음). 화면이 다음에 그릴 값이 필요해 204가 아닌 200.
+         */
+        delete: operations["deleteProfilePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/profile-photos/{profilePhotoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 프로필 사진 한 장 (그림 파일, G-2, v1.1)
+         * @description P38. 볼 수 있는 사람: 사진 주인 본인, 또는 주인과 같은 챌린지에 둘 다 JOINED인 사람 (기간이 끝난 챌린지 포함).
+         *     그 밖(그만둠·남의 반·없는 번호·지운 사진)은 모두 같은 404 `PHOTO_NOT_FOUND`.
+         *     `Cache-Control: private, max-age=3600`. P34처럼 fetch 뒤 blob 주소로 그림.
+         */
+        get: operations["getProfilePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prep/challenges/{challengeId}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 챌린지 달력 (날짜마다 누가 무엇을 먹었는지, G-3, v1.1)
+         * @description P39. 기간 전체를 한 번에 줌 (쪽 나누기·날짜 질의 없음). 볼 수 있는 사람은 P26과 같음: 이 챌린지에 JOINED인 본인,
+         *     아니면 404 `PARTICIPATION_NOT_FOUND`. 끝난 챌린지도 JOINED면 봄.
+         *     - 담는 통: JOINED 참가에 묶인 판에서 **지금 상태가 EATEN**인 통만. 못 먹음·상해서 버림·안 정함은 넣지 않음.
+         *       챌린지에 묶이지 않은 판은 날짜가 겹쳐도 넣지 않음
+         *     - 날짜: 그 통이 마지막으로 "먹음"이 된 이력의 누른 시각의 한국 날짜. 통 하나는 한 날짜에만 나옴.
+         *       판 끝 뒤 바꿈(`PLAN_END_FILL`·`RESULT_CORRECTION`)으로 먹음이 된 통은 누른 날이 먹은 날이 아니라서 그 통의 먹을 날
+         *     - 한 사람의 달력 통 수 합 = 같은 때 P26 `eatenCount`
+         *     - 기간 밖 날짜(미리 먹음·늦은 체크)도 올 수 있음 → 화면은 기간과 `days`의 첫·끝 날짜를 합친 범위를 그림
+         *     - 그만둔 사람·탈퇴한 사람은 지난 날짜에서도 빠짐 (P26·P33과 같음). 다시 참여하면 다시 보임
+         *     - 먹은 시각은 주지 않음 (날짜만)
+         */
+        get: operations["getChallengeCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -579,7 +982,7 @@ export interface components {
              * @example PLAN_ENDED
              * @enum {string}
              */
-            code: "VALIDATION_ERROR" | "OUT_OF_RANGE" | "CONSENT_REQUIRED" | "NOT_ASKABLE_CONTAINER" | "UNAUTHORIZED" | "MEMBER_NOT_FOUND" | "PLAN_NOT_FOUND" | "CONTAINER_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "PARTICIPATION_NOT_FOUND" | "PLAN_IN_PROGRESS_EXISTS" | "CONTAINERS_ALREADY_RECORDED" | "CONTAINERS_NOT_RECORDED" | "BELOW_CHECKED_COUNT" | "ALL_CONTAINERS_CHECKED" | "PLAN_ENDED" | "PLAN_IN_PROGRESS" | "NEXT_PLAN_STARTED" | "ALREADY_ANSWERED" | "NOTIFICATION_CONSENT_REQUIRED" | "CHALLENGE_ENDED" | "INTERNAL_ERROR" | "TOO_MANY_REQUESTS";
+            code: "VALIDATION_ERROR" | "OUT_OF_RANGE" | "CONSENT_REQUIRED" | "NOT_ASKABLE_CONTAINER" | "UNAUTHORIZED" | "MEMBER_NOT_FOUND" | "PLAN_NOT_FOUND" | "CONTAINER_NOT_FOUND" | "CHALLENGE_NOT_FOUND" | "PARTICIPATION_NOT_FOUND" | "PLAN_IN_PROGRESS_EXISTS" | "CONTAINERS_ALREADY_RECORDED" | "CONTAINERS_NOT_RECORDED" | "BELOW_CHECKED_COUNT" | "ALL_CONTAINERS_CHECKED" | "PLAN_ENDED" | "PLAN_IN_PROGRESS" | "NEXT_PLAN_STARTED" | "ALREADY_ANSWERED" | "NOTIFICATION_CONSENT_REQUIRED" | "CHALLENGE_ENDED" | "INTERNAL_ERROR" | "TOO_MANY_REQUESTS" | "LOGIN_ID_TAKEN" | "INVALID_CREDENTIALS" | "LOGIN_LOCKED" | "REFRESH_TOKEN_INVALID" | "ALREADY_MEMBER" | "MEMBER_ACCOUNT_REQUIRED" | "CHALLENGE_ALREADY_JOINED" | "PHOTO_REQUIRED" | "NOT_CHALLENGE_PLAN" | "PHOTO_TOO_LARGE" | "PHOTO_TYPE_NOT_ALLOWED" | "PHOTO_NOT_FOUND";
             /**
              * @description 화면에 그대로 보여도 되는 한국어 문구 (탓하는 말 0건)
              * @example 이미 끝난 판이에요. 판 결과에서 고칠 수 있어요
@@ -592,7 +995,8 @@ export interface components {
              *     `inProgressPlanId`(PLAN_IN_PROGRESS_EXISTS), `containers`·`progress`(CONTAINERS_ALREADY_RECORDED),
              *     `checkedCount`(BELOW_CHECKED_COUNT), `progress`(ALL_CONTAINERS_CHECKED),
              *     `consentStatus`(NOTIFICATION_CONSENT_REQUIRED), `containerIds`(CONTAINER_NOT_FOUND),
-             *     `minDays`(P22 예정일이 오늘보다 이른 OUT_OF_RANGE, D-45)
+             *     `minDays`(P22 예정일이 오늘보다 이른 OUT_OF_RANGE, D-45),
+             *     v1.1: `retryAfterSeconds`(LOGIN_LOCKED), `challengeId`(CHALLENGE_ALREADY_JOINED), `containerIds`(PHOTO_REQUIRED)
              * @example {
              *       "inProgressPlanId": 1042
              *     }
@@ -662,6 +1066,33 @@ export interface components {
              * @example null
              */
             myMenuId?: number | null;
+            /**
+             * @description 통에 복사해 둔 메뉴 그림 열쇠 (G-4). 그림을 안 골랐거나 G-4 전에 적은 메뉴는 null → 화면은 이름 첫 글자.
+             *     이름이 그림 메뉴와 같아도 화면이 짐작해 붙이지 않음
+             * @example null
+             */
+            imageKey?: string | null;
+        };
+        /** @description 메뉴 이름 + 그림 열쇠 (G-4, 메뉴를 보이기만 하는 곳) */
+        MenuLabel: {
+            /** @example 제육볶음 */
+            name: string;
+            /** @example m-jeyuk */
+            imageKey: string | null;
+        };
+        /**
+         * @description 프로필 그림 (G-2). 보이는 차례: photoId(사진, P38로 받음) → avatarKey(화면의 기본 그림) → 닉네임 첫 글자.
+         *     화면이 모르는 avatarKey는 첫 글자로
+         */
+        ProfileImage: {
+            /** @example p-rice */
+            avatarKey: string | null;
+            /**
+             * Format: int64
+             * @description 올린 사진 번호 (바꿀 때마다 새 번호). 없으면 null
+             * @example null
+             */
+            photoId: number | null;
         };
         Container: {
             /** @example 3 */
@@ -735,10 +1166,22 @@ export interface components {
             appNotices: components["schemas"]["AppNotice"][];
             /**
              * Format: int64
-             * @description 참여 중 챌린지 번호 (v1.1)
+             * @description 참여 중(JOINED) 챌린지 번호 (v1.1). 기간이 끝나도 반 화면을 볼 수 있게 끝난 뒤 7일(설정 값)까지 채움
              * @example null
              */
             challengeId?: number | null;
+            /**
+             * @description planId 판이 참여 중 챌린지에 묶였으면 true (v1.1). true면 "먹음"은 P32(사진 필수, 연결됐을 때만)로 보냄
+             * @example false
+             */
+            challengePhotoRequired?: boolean;
+            /**
+             * @description planId 판이 챌린지에 묶였으면 true, **그만둔 챌린지도 포함** (G-3). 다시 참여하면 이 판의 메뉴 이름이 반에 다시 보이므로
+             *     09 메뉴 이름 안내 글은 `challengePhotoRequired`가 아니라 이 값으로 가름. 판은 만들기·참여(P30·P25) 때 기간과 겹치는 진행 중 판이 있거나 판 시작(P06) 때만 묶이므로
+             *     false인 판은 (참여·만들기 때 기간과 겹치지 않으면) 반에 보이지 않음
+             * @example false
+             */
+            challengeBound?: boolean;
             /**
              * @description 예정일 알림 동의 상태 (회원 칸 `notification_status`). NOT_ASKED 안 물음, ACCEPTED 받음, DECLINED 안 받음.
              *     21 내 정보 알림 스위치의 지금 값 (2026-12-12 보완). 회원이 있으면 늘 채움
@@ -812,6 +1255,13 @@ export interface components {
              * @example 2026-12-09
              */
             checkedDate: string | null;
+            /**
+             * Format: int64
+             * @description 반에 올린 먹음 사진 번호 (v1.1, H-1). 사진이 없거나 판이 참여 중 챌린지에 묶이지 않았으면 null.
+             *     화면은 먹은(EATEN) 통 중 이 값이 null인 통을 "아직 반에 안 올린 통"으로 보고 P32로 사진을 올림
+             * @example null
+             */
+            challengePhotoId: number | null;
         };
         MyMenuSummary: {
             /**
@@ -821,6 +1271,11 @@ export interface components {
             myMenuId: number;
             /** @example 엄마표 제육 */
             name: string;
+            /**
+             * @description 고른 그림 열쇠 (G-4, 없으면 null)
+             * @example m-jeyuk
+             */
+            imageKey?: string | null;
         };
         EndedPlanListResponse: {
             plans: components["schemas"]["EndedPlanSummary"][];
@@ -837,12 +1292,20 @@ export interface components {
              */
             startDate: string;
             /**
+             * Format: date
+             * @description 판이 끝난 날 (판 결과의 끝난 날, 한국 날짜)
+             * @example 2026-12-12
+             */
+            endDate: string;
+            /**
              * @description 통에 복사된 메뉴 이름 (겹침 없이)
              * @example [
              *       "닭가슴살 카레"
              *     ]
              */
             menuNames: string[];
+            /** @description menuNames와 같은 차례·같은 개수에 그림 열쇠를 붙인 것 (G-4). 이름이 같고 그림이 다르면 통 번호가 앞선 통의 그림 */
+            menus: components["schemas"]["MenuLabel"][];
             /** @example 5 */
             madeCount: number;
             /** @example 4 */
@@ -932,6 +1395,11 @@ export interface components {
              * @example 닭가슴살 카레
              */
             menuName?: string | null;
+            /**
+             * @description 통에 복사된 메뉴 그림 열쇠 (G-4, 없으면 null)
+             * @example null
+             */
+            menuImageKey?: string | null;
             status: components["schemas"]["ContainerStatus"];
         };
         StartPlanRequest: {
@@ -958,7 +1426,7 @@ export interface components {
              * @example 1
              */
             guideRuleNo: number;
-            /** @description 첫 가입 때만. 가입한 사람이 보내면 무시 */
+            /** @description v1.1부터 무시 (동의는 A01·A03에서 받음). 옛 화면 호환 때문에 칸만 남김 */
             consent?: components["schemas"]["SignupConsent"] | null;
             /**
              * @description 오늘 1통 지름길 (v1.1). true면 먹을 날 [오늘] 하나, 확정 통 수 1
@@ -969,10 +1437,11 @@ export interface components {
         };
         SignupConsent: {
             /**
-             * @description 만 14세 이상 확인 (true가 아니면 400 `CONSENT_REQUIRED`)
+             * @deprecated
+             * @description v1.1에서 14세 확인을 뺌 (사용자 팀 결정 K-1). 보내도 무시
              * @example true
              */
-            over14Confirmed: boolean;
+            over14Confirmed?: boolean;
             /**
              * @description 본 개인정보 처리방침 판 번호 (가정 형식)
              * @example 2026-12-01
@@ -986,10 +1455,17 @@ export interface components {
              */
             planId: number;
             /**
-             * @description 이 요청으로 회원이 새로 만들어졌는지
+             * @description 이 요청으로 회원이 새로 만들어졌는지 (v1.1부터 늘 false, 회원은 A01·A03이 만듦)
              * @example false
              */
             memberCreated: boolean;
+            /**
+             * Format: int64
+             * @description 이 판이 묶인 챌린지 (v1.1). 참여 중 챌린지가 있고 첫 먹을 날이 챌린지 기간 안이면 같은 트랜잭션에서 묶음.
+             *     null이면 챌린지 밖 판 (사진 선택·기기 안)
+             * @example null
+             */
+            challengeId?: number | null;
             /**
              * Format: date
              * @example 2026-12-15
@@ -1013,6 +1489,11 @@ export interface components {
              * @example 엄마표 멸치볶음
              */
             name: string;
+            /**
+             * @description 고른 그림 열쇠 (선택, G-4). 빠짐·null = 그림 없음. 빈 글자는 400
+             * @example m-gamja
+             */
+            imageKey?: string | null;
         };
         MyMenuResponse: components["schemas"]["IdempotentResult"] & {
             /**
@@ -1022,6 +1503,11 @@ export interface components {
             myMenuId: number;
             /** @example 엄마표 멸치볶음 */
             name: string;
+            /**
+             * @description 저장된 그림 열쇠 (없으면 null)
+             * @example m-gamja
+             */
+            imageKey?: string | null;
             /**
              * @description 보관 방법 상태. 내 메뉴는 늘 UNVERIFIED (확인 안 됨)
              * @example UNVERIFIED
@@ -1563,20 +2049,13 @@ export interface components {
             /** @example 쉬어도 기록은 그대로 남아요 */
             message: string;
         };
-        /** @description 반 숫자 (참여자 5명 이상일 때만, 이름·순위 없음) */
-        ClassProgress: {
-            /** @example 12 */
-            participantCount: number;
-            /** @example 7 */
-            checkedTodayCount: number;
-        };
         MyPlanNumbers: {
             /** @example 5 */
             madeCount: number;
             /** @example 3 */
             eatenCount: number;
         };
-        ChallengeInviteResponse: {
+        ChallengeSummary: {
             /**
              * Format: int64
              * @example 31
@@ -1584,6 +2063,13 @@ export interface components {
             challengeId: number;
             /** @example 우리 반 7일 완주 챌린지 */
             name: string;
+            /** @example K7M2QX */
+            inviteCode: string;
+            /**
+             * @description 만든 사람 닉네임 (만든 사람이 탈퇴했으면 null)
+             * @example 도시락왕
+             */
+            hostNickname: string | null;
             /**
              * Format: date
              * @example 2027-02-01
@@ -1596,11 +2082,18 @@ export interface components {
             endDate: string;
             /** @example 7 */
             days: number;
-            /** @example false */
+            /**
+             * @description 요청한 사람이 JOINED인지
+             * @example false
+             */
             joined: boolean;
-            /** @description 5명 미만이면 null */
-            classProgress?: components["schemas"]["ClassProgress"] | null;
+            /**
+             * @description JOINED 참여자 수 (몇 명이든 보임, C-5)
+             * @example 12
+             */
+            participantCount: number;
         };
+        ChallengeInviteResponse: components["schemas"]["ChallengeSummary"];
         JoinChallengeResponse: components["schemas"]["IdempotentResult"] & {
             /**
              * Format: int64
@@ -1608,20 +2101,102 @@ export interface components {
              */
             challengeId: number;
             /**
-             * @description 진행 중 판이 있어 다음에 시작하는 판부터 세면 true
+             * @description 기간과 겹치는 진행 중 판이 없어 다음에 시작하는 판부터 세면 true (겹치는 판을 바로 연결했으면 false, H-1)
              * @example true
              */
             countsFromNextPlan: boolean;
         };
-        ChallengeProgressResponse: {
+        CreateChallengeRequest: {
+            /**
+             * Format: date
+             * @description 시작일 (오늘 ~ 오늘 + 30일, 설정 값)
+             * @example 2027-02-01
+             */
+            startDate: string;
+            /**
+             * @description 일수 (1 ~ 14, 기본 7, 설정 값)
+             * @default 7
+             * @example 7
+             */
+            days: number;
+            /**
+             * @description 비우면 "우리 반 {일수}일 완주 챌린지"
+             * @example null
+             */
+            name?: string | null;
+        };
+        CreateChallengeResponse: components["schemas"]["IdempotentResult"] & {
+            challenge: components["schemas"]["ChallengeSummary"];
+            /**
+             * @description 만든 사람이 진행 중 판이 있어 다음 판부터 세면 true
+             * @example false
+             */
+            countsFromNextPlan: boolean;
+        };
+        MyChallengeListResponse: {
+            challenges: (components["schemas"]["ChallengeSummary"] & {
+                periodStatus: components["schemas"]["ChallengePeriodStatus"];
+            })[];
+        };
+        /**
+         * @description BEFORE_START 시작 전, IN_PERIOD 기간 중, ENDED 끝남 (한국 날짜 기준)
+         * @example IN_PERIOD
+         * @enum {string}
+         */
+        ChallengePeriodStatus: "BEFORE_START" | "IN_PERIOD" | "ENDED";
+        ChallengeParticipantRow: {
             /**
              * Format: int64
-             * @example 31
+             * @description 이 챌린지 안 사람 번호 (G-2). 화면 줄 열쇠, 달력(P39)과 잇는 값
+             * @example 501
              */
-            challengeId: number;
+            participationId: number;
+            profile: components["schemas"]["ProfileImage"];
+            /** @example 밥심 */
+            nickname: string;
+            /** @example false */
+            isMe: boolean;
+            /**
+             * @description 챌린지 판 통 수 (판 없음·통 기록 전 0)
+             * @example 5
+             */
+            madeCount: number;
+            /** @example 5 */
+            eatenCount: number;
+            /**
+             * @description 먹은 통 ÷ 만든 통 (소수 넷째 자리 반올림, 표시용). 만든 통 0이면 null
+             * @example 1
+             */
+            completionRate: number | null;
+            /**
+             * @description 순위 (완료율 → 먹은 통 수, 같으면 같은 순위). 만든 통 0이면 null
+             * @example 1
+             */
+            rank: number | null;
+            /**
+             * @description NOT_STARTED 챌린지 판 없음·통 기록 전, IN_PROGRESS 진행 중, ENDED 판 끝남
+             * @example IN_PROGRESS
+             * @enum {string}
+             */
+            planStatus: "NOT_STARTED" | "IN_PROGRESS" | "ENDED";
+            /**
+             * @description 완주 판정 (UFR-PREP-380). 판이 끝나기 전 null
+             * @example null
+             */
+            completed: boolean | null;
+            /**
+             * @description 보이는 사진 수 (EATEN 통의 사진)
+             * @example 5
+             */
+            photoCount: number;
+        };
+        /** @description 반 화면 (P26, 이름은 호환 때문에 그대로) */
+        ChallengeProgressResponse: {
+            challenge: components["schemas"]["ChallengeSummary"];
+            periodStatus: components["schemas"]["ChallengePeriodStatus"];
             myPlan: components["schemas"]["MyPlanNumbers"];
-            /** @description 5명 미만이면 null (NFR-S5) */
-            classProgress?: components["schemas"]["ClassProgress"] | null;
+            /** @description JOINED 참여자 모두 (순위 차례, 순위 없는 줄은 뒤) */
+            participants: components["schemas"]["ChallengeParticipantRow"][];
         };
         QuitChallengeResponse: {
             /**
@@ -1633,8 +2208,275 @@ export interface components {
             quit: boolean;
             myPlan: components["schemas"]["MyPlanNumbers"];
         };
+        EatenPhotoRequest: {
+            /**
+             * Format: binary
+             * @description JPEG, 1MB 이하, 긴 쪽 1080px 이하 (화면이 720px로 줄여 보냄)
+             */
+            photo: string;
+            /**
+             * @example AT_THE_TIME
+             * @enum {string}
+             */
+            method: "AT_THE_TIME" | "CORRECTION";
+            /**
+             * Format: date-time
+             * @example 2027-02-02T12:31:05+09:00
+             */
+            pressedAt: string;
+            /**
+             * Format: date-time
+             * @example 2027-02-02T12:30:58+09:00
+             */
+            screenOpenedAt?: string | null;
+        };
+        EatenPhotoResponse: components["schemas"]["StatusChangeResponse"] & {
+            /**
+             * Format: int64
+             * @example 9001
+             */
+            photoId: number;
+        };
+        ChallengePhoto: {
+            /**
+             * Format: int64
+             * @example 9001
+             */
+            photoId: number;
+            /**
+             * Format: int64
+             * @example 500
+             */
+            participationId: number;
+            profile: components["schemas"]["ProfileImage"];
+            /** @example 도시락왕 */
+            nickname: string;
+            /** @example true */
+            isMe: boolean;
+            /** @example 2 */
+            mealDayOrder: number;
+            /** @example 닭가슴살 볶음밥 */
+            menuName: string | null;
+            /** @example m-broccoli */
+            menuImageKey: string | null;
+            /**
+             * Format: date-time
+             * @example 2027-02-02T12:31:05+09:00
+             */
+            uploadedAt: string;
+        };
+        ChallengePhotoListResponse: {
+            photos: components["schemas"]["ChallengePhoto"][];
+            /**
+             * Format: int64
+             * @example null
+             */
+            nextCursor: number | null;
+        };
+        ChallengeCalendarResponse: {
+            /**
+             * Format: int64
+             * @example 31
+             */
+            challengeId: number;
+            /**
+             * Format: date
+             * @example 2027-02-01
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @example 2027-02-07
+             */
+            endDate: string;
+            /** @description JOINED 참여자 모두 (먹은 통이 없어도, participationId 오름차순). 프로필은 여기 한 번만 담음 */
+            participants: components["schemas"]["ChallengeCalendarParticipant"][];
+            /** @description 먹은 통이 있는 날만 (날짜 오름차순, 없으면 빈 목록) */
+            days: components["schemas"]["ChallengeCalendarDay"][];
+        };
+        ChallengeCalendarParticipant: {
+            /**
+             * Format: int64
+             * @example 501
+             */
+            participationId: number;
+            /** @example 밥심 */
+            nickname: string;
+            /** @example false */
+            isMe: boolean;
+            profile: components["schemas"]["ProfileImage"];
+        };
+        ChallengeCalendarDay: {
+            /**
+             * Format: date
+             * @description 먹은 날 (한국 날짜)
+             * @example 2027-02-01
+             */
+            date: string;
+            /**
+             * @description 그날 반이 먹은 통 수 (people의 meals 개수 합)
+             * @example 3
+             */
+            eatenCount: number;
+            /** @description 그날 먹은 사람 (participationId 오름차순) */
+            people: {
+                /**
+                 * Format: int64
+                 * @description participants에 꼭 있는 번호
+                 * @example 501
+                 */
+                participationId: number;
+                /** @description 그날 먹은 통 (통 번호 오름차순, 1개 이상) */
+                meals: components["schemas"]["ChallengeCalendarMeal"][];
+            }[];
+        };
+        ChallengeCalendarMeal: {
+            /**
+             * @description 통에 복사된 메뉴 이름 (메뉴를 안 붙였으면 null)
+             * @example 두부조림
+             */
+            menuName: string | null;
+            /** @example m-dubu */
+            menuImageKey: string | null;
+            /**
+             * Format: int64
+             * @description 먹음 사진 번호 (P34로 받음). 그만둔 동안 사진 없이 먹음으로 남긴 통은 null
+             * @example 9003
+             */
+            photoId: number | null;
+        };
+        ProfileAvatarRequest: {
+            /**
+             * @description 고른 기본 그림 열쇠. null = 닉네임 첫 글자 (빠지면 400)
+             * @example p-rice
+             */
+            avatarKey: string | null;
+        };
+        ProfilePhotoRequest: {
+            /**
+             * Format: binary
+             * @description JPEG, 512KB 이하, 긴 쪽 512px 이하 (화면이 줄여 보냄)
+             */
+            photo: string;
+        };
+        SignupRequest: {
+            /**
+             * @description 아이디 4 ~ 20자, 영문·숫자·밑줄. 서버가 소문자로 바꿔 저장·비교
+             * @example bab_sim01
+             */
+            loginId: string;
+            /**
+             * Format: password
+             * @description 8 ~ 64자, 영문과 숫자를 함께, 아이디와 같으면 안 됨 (서버 검사, 400 `VALIDATION_ERROR`)
+             * @example dosirak-2027
+             */
+            password: string;
+            /**
+             * @description 닉네임 2 ~ 10자, 한글·영문·숫자 (겹쳐도 됨, 앞뒤 빈칸은 서버가 뗌)
+             * @example 밥심
+             */
+            nickname: string;
+            /**
+             * @description 본 개인정보 처리방침 판 번호 (화면 `PRIVACY_POLICY_VERSION`)
+             * @example 2026-12-15
+             */
+            privacyPolicyVersion: string;
+        };
+        LoginRequest: {
+            /** @example bab_sim01 */
+            loginId: string;
+            /**
+             * Format: password
+             * @example dosirak-2027
+             */
+            password: string;
+        };
+        TrialRequest: {
+            /** @example 2026-12-15 */
+            privacyPolicyVersion: string;
+        };
+        LegacyClaimRequest: {
+            /**
+             * @description v1.0 기기 localStorage `mealprep.deviceSub` 값
+             * @example trial-3f2c9a7e-5b1d-4c8e-9f0a-1b2c3d4e5f60
+             */
+            legacySub: string;
+        };
+        AccountInfo: {
+            /**
+             * @description TRIAL 체험판, MEMBER 회원
+             * @example MEMBER
+             * @enum {string}
+             */
+            accountType: "TRIAL" | "MEMBER";
+            /**
+             * @description 체험판이면 null
+             * @example bab_sim01
+             */
+            loginId: string | null;
+            /**
+             * @description 체험판이면 null
+             * @example 밥심
+             */
+            nickname: string | null;
+        };
+        AuthTokenResponse: {
+            /**
+             * @description 접근 토큰 (JWT HS256). 화면은 메모리에만 둠
+             * @example eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIuLi4ifQ.sig
+             */
+            accessToken: string;
+            /**
+             * @example Bearer
+             * @enum {string}
+             */
+            tokenType: "Bearer";
+            /**
+             * @description 접근 토큰 남은 초 (`AUTH_ACCESS_TOKEN_TTL_SECONDS`)
+             * @example 1800
+             */
+            expiresIn: number;
+            account: components["schemas"]["AccountInfo"];
+        };
+        AccountResponse: components["schemas"]["IdempotentResult"] & components["schemas"]["AccountInfo"] & {
+            profile: components["schemas"]["ProfileImage"];
+        };
     };
     responses: {
+        /** @description 체험판 계정은 프로필을 바꿀 수 없음 (코드는 반 챌린지와 같고 문구만 다름) */
+        ProfileMemberRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "code": "MEMBER_ACCOUNT_REQUIRED",
+                 *       "message": "프로필은 회원가입 뒤에 바꿀 수 있어요. 지금 기록은 그대로 이어져요",
+                 *       "details": [],
+                 *       "context": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description 체험판 계정은 쓸 수 없는 기능 (회원 전용) */
+        MemberAccountRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                /**
+                 * @example {
+                 *       "code": "MEMBER_ACCOUNT_REQUIRED",
+                 *       "message": "반 챌린지는 회원가입 뒤에 할 수 있어요. 지금 기록은 그대로 이어져요",
+                 *       "details": [],
+                 *       "context": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description 형식·범위 밖 (Pydantic 형식 오류는 422 대신 400) */
         BadRequest: {
             headers: {
@@ -1733,6 +2575,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description 갱신 토큰 쿠키 (이름은 `AUTH_REFRESH_COOKIE_NAME`, 기본 `mr_refresh`) */
+        RefreshCookieParam: string;
         /** @description 판 번호. 본인 판이 아니면 없는 판과 같이 404 (가정 타입, 데이터 설계에서 확정) */
         PlanId: number;
         /** @description 판 안 통 번호 (1부터). 지운 번호는 다시 쓰지 않아 빈 번호가 있을 수 있음 (가정) */
@@ -1750,7 +2594,14 @@ export interface components {
         IdempotencyKey: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /**
+         * @description 갱신 토큰 쿠키. 이름 `AUTH_REFRESH_COOKIE_NAME`(기본 `mr_refresh`), 값 = 무작위 32바이트(base64url),
+         *     HttpOnly; Secure(`AUTH_COOKIE_SECURE`); SameSite=Strict; Path=/api/auth; Max-Age = 90일(설정 값).
+         *     서버는 값의 SHA-256만 저장
+         */
+        RefreshCookie: string;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -1801,9 +2652,20 @@ export interface operations {
                      *         {
                      *           "planId": 1042,
                      *           "startDate": "2026-12-08",
+                     *           "endDate": "2026-12-12",
                      *           "menuNames": [
                      *             "닭가슴살 카레",
                      *             "제육볶음"
+                     *           ],
+                     *           "menus": [
+                     *             {
+                     *               "name": "닭가슴살 카레",
+                     *               "imageKey": null
+                     *             },
+                     *             {
+                     *               "name": "제육볶음",
+                     *               "imageKey": "m-jeyuk"
+                     *             }
                      *           ],
                      *           "madeCount": 5,
                      *           "eatenCount": 4
@@ -2030,6 +2892,7 @@ export interface operations {
                      *           "planId": 1042,
                      *           "containerId": 1,
                      *           "menuName": "닭가슴살 카레",
+                     *           "menuImageKey": null,
                      *           "status": "EATEN"
                      *         }
                      *       ]
@@ -2063,7 +2926,8 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "name": "엄마표 멸치볶음"
+                 *       "name": "엄마표 멸치볶음",
+                 *       "imageKey": "m-gamja"
                  *     }
                  */
                 "application/json": components["schemas"]["MyMenuCreateRequest"];
@@ -2080,6 +2944,7 @@ export interface operations {
                      * @example {
                      *       "myMenuId": 77,
                      *       "name": "엄마표 멸치볶음",
+                     *       "imageKey": "m-gamja",
                      *       "storageInfo": "UNVERIFIED",
                      *       "alreadyApplied": true
                      *     }
@@ -2097,6 +2962,7 @@ export interface operations {
                      * @example {
                      *       "myMenuId": 77,
                      *       "name": "엄마표 멸치볶음",
+                     *       "imageKey": "m-gamja",
                      *       "storageInfo": "UNVERIFIED",
                      *       "alreadyApplied": false
                      *     }
@@ -3283,14 +4149,13 @@ export interface operations {
                      * @example {
                      *       "challengeId": 31,
                      *       "name": "우리 반 7일 완주 챌린지",
+                     *       "inviteCode": "K7M2QX",
+                     *       "hostNickname": "도시락왕",
                      *       "startDate": "2027-02-01",
                      *       "endDate": "2027-02-07",
                      *       "days": 7,
                      *       "joined": false,
-                     *       "classProgress": {
-                     *         "participantCount": 12,
-                     *         "checkedTodayCount": 7
-                     *       }
+                     *       "participantCount": 12
                      *     }
                      */
                     "application/json": components["schemas"]["ChallengeInviteResponse"];
@@ -3370,6 +4235,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["MemberAccountRequired"];
             /** @description 챌린지 없음 */
             404: {
                 headers: {
@@ -3387,20 +4253,12 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description 챌린지 기간 끝남 */
+            /** @description 챌린지 기간 끝남 또는 다른 챌린지에 참여 중 */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "code": "CHALLENGE_ENDED",
-                     *       "message": "챌린지 기간이 끝났어요",
-                     *       "details": [],
-                     *       "context": null
-                     *     }
-                     */
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
@@ -3427,15 +4285,72 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "challengeId": 31,
+                     *       "challenge": {
+                     *         "challengeId": 31,
+                     *         "name": "우리 반 7일 완주 챌린지",
+                     *         "inviteCode": "K7M2QX",
+                     *         "hostNickname": "도시락왕",
+                     *         "startDate": "2027-02-01",
+                     *         "endDate": "2027-02-07",
+                     *         "days": 7,
+                     *         "joined": true,
+                     *         "participantCount": 3
+                     *       },
+                     *       "periodStatus": "IN_PERIOD",
                      *       "myPlan": {
                      *         "madeCount": 5,
                      *         "eatenCount": 3
                      *       },
-                     *       "classProgress": {
-                     *         "participantCount": 12,
-                     *         "checkedTodayCount": 7
-                     *       }
+                     *       "participants": [
+                     *         {
+                     *           "participationId": 501,
+                     *           "nickname": "밥심",
+                     *           "isMe": false,
+                     *           "profile": {
+                     *             "avatarKey": null,
+                     *             "photoId": 7001
+                     *           },
+                     *           "madeCount": 5,
+                     *           "eatenCount": 5,
+                     *           "completionRate": 1,
+                     *           "rank": 1,
+                     *           "planStatus": "IN_PROGRESS",
+                     *           "completed": null,
+                     *           "photoCount": 5
+                     *         },
+                     *         {
+                     *           "participationId": 500,
+                     *           "nickname": "도시락왕",
+                     *           "isMe": true,
+                     *           "profile": {
+                     *             "avatarKey": "p-rice",
+                     *             "photoId": null
+                     *           },
+                     *           "madeCount": 5,
+                     *           "eatenCount": 3,
+                     *           "completionRate": 0.6,
+                     *           "rank": 2,
+                     *           "planStatus": "IN_PROGRESS",
+                     *           "completed": null,
+                     *           "photoCount": 3
+                     *         },
+                     *         {
+                     *           "participationId": 502,
+                     *           "nickname": "새내기",
+                     *           "isMe": false,
+                     *           "profile": {
+                     *             "avatarKey": null,
+                     *             "photoId": null
+                     *           },
+                     *           "madeCount": 0,
+                     *           "eatenCount": 0,
+                     *           "completionRate": null,
+                     *           "rank": null,
+                     *           "planStatus": "NOT_STARTED",
+                     *           "completed": null,
+                     *           "photoCount": 0
+                     *         }
+                     *       ]
                      *     }
                      */
                     "application/json": components["schemas"]["ChallengeProgressResponse"];
@@ -3476,6 +4391,921 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["QuitChallengeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ParticipationNotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    signup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "loginId": "bab_sim01",
+                 *       "password": "dosirak-2027",
+                 *       "nickname": "밥심",
+                 *       "privacyPolicyVersion": "2026-12-15"
+                 *     }
+                 */
+                "application/json": components["schemas"]["SignupRequest"];
+            };
+        };
+        responses: {
+            /** @description 가입됨 + 로그인됨 */
+            201: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description 이미 있는 아이디 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "LOGIN_ID_TAKEN",
+                     *       "message": "이미 쓰는 아이디예요. 다른 아이디를 적어 주세요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "loginId": "bab_sim01",
+                 *       "password": "dosirak-2027"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description 로그인됨 */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description 아이디 또는 비밀번호가 맞지 않음 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVALID_CREDENTIALS",
+                     *       "message": "아이디 또는 비밀번호가 맞지 않아요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 실패가 많아 잠깐 잠김 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "LOGIN_LOCKED",
+                     *       "message": "여러 번 틀려서 잠깐 잠겼어요. 10분 뒤 다시 해 주세요",
+                     *       "details": [],
+                     *       "context": {
+                     *         "retryAfterSeconds": 540
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "privacyPolicyVersion": "2026-12-15"
+                 *     }
+                 */
+                "application/json": components["schemas"]["TrialRequest"];
+            };
+        };
+        responses: {
+            /** @description 체험판 계정 만들어짐 + 로그인됨 */
+            201: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    refreshToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /** @description 갱신 토큰 쿠키 (이름은 `AUTH_REFRESH_COOKIE_NAME`, 기본 `mr_refresh`) */
+                mr_refresh?: components["parameters"]["RefreshCookieParam"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 새 토큰 */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            /** @description 갱신 토큰 없음·모름·만료 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "REFRESH_TOKEN_INVALID",
+                     *       "message": "다시 로그인해 주세요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                /** @description 갱신 토큰 쿠키 (이름은 `AUTH_REFRESH_COOKIE_NAME`, 기본 `mr_refresh`) */
+                mr_refresh?: components["parameters"]["RefreshCookieParam"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 로그아웃됨 (쿠키 지우는 Set-Cookie 포함) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    claimLegacyTrial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "legacySub": "trial-3f2c9a7e-5b1d-4c8e-9f0a-1b2c3d4e5f60"
+                 *     }
+                 */
+                "application/json": components["schemas"]["LegacyClaimRequest"];
+            };
+        };
+        responses: {
+            /** @description 옮김 + 로그인됨 (계정 종류 TRIAL 그대로) */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description 옮길 수 없는 번호 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "INVALID_CREDENTIALS",
+                     *       "message": "이전 체험 기록을 찾지 못했어요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 옮김 기간 끝남 (경로 꺼짐) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    convertTrialToMember: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description 요청마다 붙이는 고유 번호 (R9). 화면이 만든 UUID v4 권장 (가정). 같은 사용자의 같은 키가 다시 오면
+                 *     처음 결과를 200 `alreadyApplied: true`로 돌려줌. 빠지면 400.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupRequest"];
+            };
+        };
+        responses: {
+            /** @description 회원이 됨 (같은 멱등 키 다시 오면 `alreadyApplied` true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description 이미 회원 또는 아이디 겹침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getMyAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 내 계정 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listMyChallenges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 내 챌린지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChallengeListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createChallenge: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description 요청마다 붙이는 고유 번호 (R9). 화면이 만든 UUID v4 권장 (가정). 같은 사용자의 같은 키가 다시 오면
+                 *     처음 결과를 200 `alreadyApplied: true`로 돌려줌. 빠지면 400.
+                 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "startDate": "2027-02-01",
+                 *       "days": 7,
+                 *       "name": null
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateChallengeRequest"];
+            };
+        };
+        responses: {
+            /** @description 같은 멱등 키로 이미 반영됨 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateChallengeResponse"];
+                };
+            };
+            /** @description 만들어짐 + 참여됨 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "challenge": {
+                     *         "challengeId": 31,
+                     *         "name": "우리 반 7일 완주 챌린지",
+                     *         "inviteCode": "K7M2QX",
+                     *         "hostNickname": "도시락왕",
+                     *         "startDate": "2027-02-01",
+                     *         "endDate": "2027-02-07",
+                     *         "days": 7,
+                     *         "joined": true,
+                     *         "participantCount": 1
+                     *       },
+                     *       "countsFromNextPlan": false,
+                     *       "alreadyApplied": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["CreateChallengeResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["MemberAccountRequired"];
+            /** @description 다른 챌린지에 참여 중 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    checkEatenWithPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 판 번호. 본인 판이 아니면 없는 판과 같이 404 (가정 타입, 데이터 설계에서 확정) */
+                planId: components["parameters"]["PlanId"];
+                /** @description 판 안 통 번호 (1부터). 지운 번호는 다시 쓰지 않아 빈 번호가 있을 수 있음 (가정) */
+                containerId: components["parameters"]["ContainerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["EatenPhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description 먹음 + 사진 저장됨 (P11 응답 + 사진 번호) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "container": {
+                     *         "containerId": 3,
+                     *         "mealDayOrder": 2,
+                     *         "status": "EATEN",
+                     *         "menu": null
+                     *       },
+                     *       "progress": {
+                     *         "madeCount": 5,
+                     *         "eatenCount": 3,
+                     *         "remainingCount": 2
+                     *       },
+                     *       "lunchboxDays": 13,
+                     *       "lateCheck": false,
+                     *       "alreadyApplied": false,
+                     *       "photoId": 9001
+                     *     }
+                     */
+                    "application/json": components["schemas"]["EatenPhotoResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["PlanOrContainerNotFound"];
+            /** @description 챌린지 판 아님·모든 통 체크됨·판 끝남 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 사진이 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PHOTO_TOO_LARGE",
+                     *       "message": "사진이 너무 커요. 다시 골라 주세요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 사진 형식 아님 */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PHOTO_TYPE_NOT_ALLOWED",
+                     *       "message": "사진 파일만 넣을 수 있어요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listChallengePhotos: {
+        parameters: {
+            query?: {
+                /** @description 앞 응답의 nextCursor (마지막 사진 번호) */
+                cursor?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description 챌린지 번호 (가정 타입) */
+                challengeId: components["parameters"]["ChallengeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 사진 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "photos": [
+                     *         {
+                     *           "photoId": 9001,
+                     *           "participationId": 500,
+                     *           "nickname": "도시락왕",
+                     *           "isMe": true,
+                     *           "profile": {
+                     *             "avatarKey": "p-rice",
+                     *             "photoId": null
+                     *           },
+                     *           "mealDayOrder": 2,
+                     *           "menuName": "닭가슴살 볶음밥",
+                     *           "menuImageKey": "m-broccoli",
+                     *           "uploadedAt": "2027-02-02T12:31:05+09:00"
+                     *         }
+                     *       ],
+                     *       "nextCursor": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChallengePhotoListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["ParticipationNotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getChallengePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 챌린지 번호 (가정 타입) */
+                challengeId: components["parameters"]["ChallengeId"];
+                photoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG 그림 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description 참여자 아님 또는 사진 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PHOTO_NOT_FOUND",
+                     *       "message": "사진을 찾을 수 없어요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    chooseProfileAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "avatarKey": "p-rice"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ProfileAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description 바뀐 프로필 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "avatarKey": "p-rice",
+                     *       "photoId": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProfileImage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ProfileMemberRequired"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    uploadProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ProfilePhotoRequest"];
+            };
+        };
+        responses: {
+            /** @description 바뀐 프로필 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "avatarKey": "p-rice",
+                     *       "photoId": 7002
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProfileImage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["ProfileMemberRequired"];
+            /** @description 사진이 너무 큼 */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PHOTO_TOO_LARGE",
+                     *       "message": "사진이 너무 커요. 다시 골라 주세요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 사진 형식 아님 */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PHOTO_TYPE_NOT_ALLOWED",
+                     *       "message": "사진 파일만 넣을 수 있어요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 남은 프로필 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "avatarKey": "p-rice",
+                     *       "photoId": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ProfileImage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 프로필 사진 번호 (`ProfileImage.photoId`) */
+                profilePhotoId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JPEG 그림 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description 볼 수 없는 사진 또는 없는 사진 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PHOTO_NOT_FOUND",
+                     *       "message": "사진을 찾을 수 없어요",
+                     *       "details": [],
+                     *       "context": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getChallengeCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 챌린지 번호 (가정 타입) */
+                challengeId: components["parameters"]["ChallengeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 챌린지 달력 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "challengeId": 31,
+                     *       "startDate": "2027-02-01",
+                     *       "endDate": "2027-02-07",
+                     *       "participants": [
+                     *         {
+                     *           "participationId": 500,
+                     *           "nickname": "도시락왕",
+                     *           "isMe": true,
+                     *           "profile": {
+                     *             "avatarKey": "p-rice",
+                     *             "photoId": null
+                     *           }
+                     *         },
+                     *         {
+                     *           "participationId": 501,
+                     *           "nickname": "밥심",
+                     *           "isMe": false,
+                     *           "profile": {
+                     *             "avatarKey": null,
+                     *             "photoId": 7001
+                     *           }
+                     *         },
+                     *         {
+                     *           "participationId": 502,
+                     *           "nickname": "새내기",
+                     *           "isMe": false,
+                     *           "profile": {
+                     *             "avatarKey": null,
+                     *             "photoId": null
+                     *           }
+                     *         }
+                     *       ],
+                     *       "days": [
+                     *         {
+                     *           "date": "2027-02-01",
+                     *           "eatenCount": 3,
+                     *           "people": [
+                     *             {
+                     *               "participationId": 500,
+                     *               "meals": [
+                     *                 {
+                     *                   "menuName": "제육볶음",
+                     *                   "menuImageKey": "m-jeyuk",
+                     *                   "photoId": 9000
+                     *                 }
+                     *               ]
+                     *             },
+                     *             {
+                     *               "participationId": 501,
+                     *               "meals": [
+                     *                 {
+                     *                   "menuName": "두부조림",
+                     *                   "menuImageKey": "m-dubu",
+                     *                   "photoId": 9003
+                     *                 },
+                     *                 {
+                     *                   "menuName": null,
+                     *                   "menuImageKey": null,
+                     *                   "photoId": 9004
+                     *                 }
+                     *               ]
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "date": "2027-02-02",
+                     *           "eatenCount": 1,
+                     *           "people": [
+                     *             {
+                     *               "participationId": 500,
+                     *               "meals": [
+                     *                 {
+                     *                   "menuName": "닭가슴살 볶음밥",
+                     *                   "menuImageKey": "m-broccoli",
+                     *                   "photoId": 9001
+                     *                 }
+                     *               ]
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ChallengeCalendarResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

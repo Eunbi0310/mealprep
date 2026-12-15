@@ -36,7 +36,14 @@ from mealprep.prep.plan.usecase.interfaces import (
     PlanRepository,
     StatusHistoryRepository,
 )
-from mealprep.prep.plan.usecase.read_models import CalendarDayEntry, CalendarSummary, MyMenuSummary
+from mealprep.prep.plan.usecase.list_ended_plans import EndedPlanReadRepository
+from mealprep.prep.plan.usecase.read_models import (
+    CalendarDayEntry,
+    CalendarSummary,
+    EndedPlanItem,
+    MenuLabel,
+    MyMenuSummary,
+)
 from mealprep.prep.shared.db import SqlAlchemyUnitOfWork
 
 ACTIVE_STATUSES = (PlanStatus.BEFORE_RECORD.value, PlanStatus.IN_PROGRESS.value)
@@ -72,6 +79,7 @@ def _to_container(row: ContainerRow) -> Container:
             recipe_id=row.recipe_id,
             recipe_version=row.recipe_version,
             my_menu_id=row.my_menu_id,
+            image_key=row.menu_image_key,
         )
     return Container(
         container_id=row.container_id,
@@ -90,6 +98,7 @@ def _apply_container(row: ContainerRow, container: Container) -> None:
     row.recipe_version = menu.recipe_version if menu else None
     row.menu_name = menu.name if menu else None
     row.my_menu_id = menu.my_menu_id if menu else None
+    row.menu_image_key = menu.image_key if menu else None
 
 
 def _to_plan(row: PlanRow, containers: list[Container]) -> Plan:
@@ -259,10 +268,21 @@ class SqlAlchemyPlanRepository(PlanRepository, PlanLifecycleRepository, StatusHi
 
     def add_my_menu(self, my_menu: MyMenu) -> MyMenu:
         """내 메뉴 줄을 넣고 번호를 채움."""
-        row = MyMenuRow(plan_id=my_menu.plan_id, name=my_menu.name, storage_info=my_menu.storage_info)
+        row = MyMenuRow(
+            plan_id=my_menu.plan_id,
+            name=my_menu.name,
+            storage_info=my_menu.storage_info,
+            image_key=my_menu.image_key,
+        )
         self._session.add(row)
         self._session.flush()
-        return MyMenu(my_menu_id=row.my_menu_id, plan_id=row.plan_id, name=row.name, storage_info=row.storage_info)
+        return MyMenu(
+            my_menu_id=row.my_menu_id,
+            plan_id=row.plan_id,
+            name=row.name,
+            storage_info=row.storage_info,
+            image_key=row.image_key,
+        )
 
     def find_my_menus(self, plan_id: int, my_menu_ids: Iterable[int]) -> Mapping[int, MyMenu]:
         """이 판의 내 메뉴 중 주어진 번호만."""
@@ -271,7 +291,11 @@ class SqlAlchemyPlanRepository(PlanRepository, PlanLifecycleRepository, StatusHi
         ).scalars()
         return {
             row.my_menu_id: MyMenu(
-                my_menu_id=row.my_menu_id, plan_id=row.plan_id, name=row.name, storage_info=row.storage_info
+                my_menu_id=row.my_menu_id,
+                plan_id=row.plan_id,
+                name=row.name,
+                storage_info=row.storage_info,
+                image_key=row.image_key,
             )
             for row in rows
         }
@@ -322,11 +346,11 @@ class SqlAlchemyPlanRepository(PlanRepository, PlanLifecycleRepository, StatusHi
     def list_my_menus(self, plan_id: int) -> list[MyMenuSummary]:
         """이 판의 내 메뉴 (번호 오름차순)."""
         rows = self._session.execute(
-            select(MyMenuRow.my_menu_id, MyMenuRow.name)
+            select(MyMenuRow.my_menu_id, MyMenuRow.name, MyMenuRow.image_key)
             .where(MyMenuRow.plan_id == plan_id)
             .order_by(MyMenuRow.my_menu_id)
         ).all()
-        return [MyMenuSummary(my_menu_id=row.my_menu_id, name=row.name) for row in rows]
+        return [MyMenuSummary(my_menu_id=row.my_menu_id, name=row.name, image_key=row.image_key) for row in rows]
 
     # ------------------------------------------------------------ 상태 이력 (B3)
 
@@ -394,7 +418,7 @@ class SqlAlchemyPlanRepository(PlanRepository, PlanLifecycleRepository, StatusHi
         return {row.container_id: row.day for row in rows}
 
 
-class SqlAlchemyPlanReadRepository(PlanReadRepository):
+class SqlAlchemyPlanReadRepository(PlanReadRepository, EndedPlanReadRepository):
     """읽기 전용 조회 (안내 바탕·달력).
 
     Args:
@@ -441,6 +465,36 @@ class SqlAlchemyPlanReadRepository(PlanReadRepository):
         """통 기록 전·진행 중 판 번호."""
         return _active_plan_id(self._session, member_id)
 
+    def find_ended_plans(self, member_id: int) -> list[EndedPlanItem]:
+        """끝난 판(판 결과가 있는 판)을 시작 날 최근 순으로. 같은 시작 날은 판 번호 큰 쪽 먼저."""
+        rows = self._session.execute(
+            select(PlanRow.plan_id, PlanRow.meal_dates[1], PlanResultRow.ended_date, PlanResultRow.latest_numbers)
+            .join(PlanResultRow, PlanResultRow.plan_id == PlanRow.plan_id)
+            .where(PlanRow.member_id == member_id, PlanRow.status == PlanStatus.ENDED.value)
+            .order_by(PlanRow.meal_dates[1].desc(), PlanRow.plan_id.desc())
+        ).all()
+        menus: dict[int, list[MenuLabel]] = {}
+        container_rows = self._session.execute(
+            select(ContainerRow.plan_id, ContainerRow.menu_name, ContainerRow.menu_image_key)
+            .where(ContainerRow.plan_id.in_([row[0] for row in rows]), ContainerRow.menu_name.is_not(None))
+            .order_by(ContainerRow.plan_id, ContainerRow.container_id)
+        ).all()
+        for plan_id, name, image_key in container_rows:
+            # 이름이 같고 그림이 다르면 통 번호가 앞선 통의 그림 (명세 `menus`: menuNames와 같은 차례·개수)
+            if all(label.name != name for label in menus.setdefault(plan_id, [])):
+                menus[plan_id].append(MenuLabel(name=name, image_key=image_key))
+        return [
+            EndedPlanItem(
+                plan_id=plan_id,
+                start_date=start_date,
+                end_date=ended_date,
+                menus=tuple(menus.get(plan_id, ())),
+                made_count=int(numbers["made_count"]),
+                eaten_count=int(numbers["eaten_count"]),
+            )
+            for plan_id, start_date, ended_date, numbers in rows
+        ]
+
     def find_calendar(self, member_id: int, start: date, end: date) -> CalendarSummary:
         """첫 판 시작 날(먹을 날 첫 날 중 가장 이른 날)과 기간 안 기록 있는 날 (판 안에서 누른 바꿈만, D-46)."""
         first_start = self._session.execute(
@@ -473,7 +527,13 @@ class SqlAlchemyPlanReadRepository(PlanReadRepository):
         """그날 통마다 마지막으로 누른 상태 (안 정함으로 되돌린 통은 뺌, 판 안에서 누른 바꿈만, D-46)."""
         history = ContainerStatusHistoryRow
         rows = self._session.execute(
-            select(history.plan_id, history.container_id, history.after_status, ContainerRow.menu_name)
+            select(
+                history.plan_id,
+                history.container_id,
+                history.after_status,
+                ContainerRow.menu_name,
+                ContainerRow.menu_image_key,
+            )
             .join(PlanRow, PlanRow.plan_id == history.plan_id)
             .outerjoin(
                 ContainerRow,
@@ -493,6 +553,7 @@ class SqlAlchemyPlanReadRepository(PlanReadRepository):
                 plan_id=row.plan_id,
                 container_id=row.container_id,
                 menu_name=row.menu_name,
+                menu_image_key=row.menu_image_key,
                 status=ContainerStatus(row.after_status),
             )
             for row in rows

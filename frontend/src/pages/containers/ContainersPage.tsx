@@ -18,6 +18,7 @@ import { StorageChip } from '@/components/common/StorageChip'
 import { CommonStorageCard } from '@/components/plan/CommonStorageCard'
 import { MenuPickSheet, type MenuPickState } from '@/components/plan/MenuPickSheet'
 import { MyMenuSheet } from '@/components/plan/MyMenuSheet'
+import type { PictureChoice } from '@/components/common/menuImages'
 import { rangeErrorText } from '@/domain/plan/containerCount'
 import { asContainerMenu, mealDayOrderOf, numberRangeText } from '@/domain/plan/planDraft'
 import type { SnapshotContainer } from '@/domain/plan/types'
@@ -25,6 +26,7 @@ import {
   useContainersPlan,
   usePlanGuideState,
   useRecordContainers,
+  useAddMyMenu,
   type ContainersPlan,
 } from '@/hooks/usePlanCreation'
 import { PATHS } from '@/router/screens'
@@ -74,10 +76,12 @@ function ContainersForm({ plan }: { plan: ContainersPlan }) {
   const [pickOpen, setPickOpen] = useState(false)
   const [mineOpen, setMineOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const addPicture = useAddMyMenu(plan.planId)
 
   const myMenus: MenuChoice[] = useMemo(() => {
     const seen = new Map<number, MenuChoice>()
-    for (const m of [...plan.myMenus, ...form.myMenus]) seen.set(m.myMenuId, { myMenuId: m.myMenuId, name: m.name })
+    for (const m of [...plan.myMenus, ...form.myMenus])
+      seen.set(m.myMenuId, { myMenuId: m.myMenuId, name: m.name, imageKey: m.imageKey ?? null })
     return [...seen.values()]
   }, [plan.myMenus, form.myMenus])
 
@@ -104,6 +108,27 @@ function ContainersForm({ plan }: { plan: ContainersPlan }) {
   const openBox = (no: number) => {
     setPick({ box: no, menu: null })
     setPickOpen(true)
+  }
+
+  // 그림 메뉴 6개: 같은 이름 · 같은 그림으로 이미 만든 내 메뉴가 있으면 그것을 씀, 없으면 P07로 이름 + 열쇠를 저장
+  const onPickPicture = (choice: PictureChoice) => {
+    if (addPicture.isPending) return
+    const existing = myMenus.find((m) => m.name === choice.label && m.imageKey === choice.key)
+    if (existing) {
+      setPick((p) => (p ? { ...p, menu: existing } : p))
+      return
+    }
+    addPicture.mutate(
+      { name: choice.label, imageKey: choice.key },
+      {
+        onSuccess: (res) => {
+          const saved = { myMenuId: res.myMenuId, name: res.name, imageKey: res.imageKey ?? choice.key }
+          setForm({ ...form, myMenus: [...form.myMenus.filter((m) => m.myMenuId !== saved.myMenuId), saved] })
+          setPick((p) => (p ? { ...p, menu: saved } : p))
+        },
+        onError: () => announce('저장하지 못했어요. 다시 눌러 주세요'),
+      },
+    )
   }
 
   const onApply = (nos: number[]) => {
@@ -136,6 +161,7 @@ function ContainersForm({ plan }: { plan: ContainersPlan }) {
       containerId: no,
       mealDayOrder: mealDayOrderOf(no, dayCount),
       status: 'UNDECIDED',
+      challengePhotoId: null,
       checkedDate: null,
       menu: asContainerMenu(menuAt(no - 1)),
     }))
@@ -241,6 +267,8 @@ function ContainersForm({ plan }: { plan: ContainersPlan }) {
         count={form.count}
         assigned={boxes.map((no) => menuAt(no - 1))}
         onPickMenu={(menu) => setPick((p) => (p ? { ...p, menu } : p))}
+        onPickPicture={onPickPicture}
+        pictureBusy={addPicture.isPending}
         onAddMine={() => {
           setPickOpen(false)
           setMineOpen(true)
@@ -251,9 +279,10 @@ function ContainersForm({ plan }: { plan: ContainersPlan }) {
       <MyMenuSheet
         open={mineOpen}
         planId={plan.planId}
+        challengeBound={plan.challengeBound}
         onDismiss={() => setMineOpen(false)}
         onSaved={(saved) => {
-          const choice = { myMenuId: saved.myMenuId, name: saved.name }
+          const choice = { myMenuId: saved.myMenuId, name: saved.name, imageKey: saved.imageKey ?? null }
           setForm({ ...form, myMenus: [...form.myMenus.filter((m) => m.myMenuId !== saved.myMenuId), saved] })
           setMineOpen(false)
           // 저장한 메뉴로 붙일 통 고르기를 이어서 (통 칸에서 왔으면 그 통, 아니면 첫 빈 통 기준)

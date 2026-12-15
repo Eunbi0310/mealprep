@@ -1,9 +1,10 @@
 """prep-worker 입구: `python -m mealprep.prep.worker morning` (tools/run-local.py `worker morning`이 부름).
 
-아침 작업 단계 차례 (고정): 판 끝 판정(END_DUE_PLANS) → 알림 보내기(SEND_NOTIFICATIONS) →
+아침 작업 단계 차례 (고정): 판 끝 판정(END_DUE_PLANS) → 챌린지 기간 끝남(END_CHALLENGE_PERIOD, v1.1) →
+알림 보내기(SEND_NOTIFICATIONS) →
 탈퇴 뒷정리 다시 하기(RETRY_WITHDRAWAL_CLEANUP) → 멱등 키 정리(PURGE_IDEMPOTENCY).
-판 끝을 먼저 해야 "예정일"·"새 판 없음" 판정이 오늘 기준으로 맞음. 챌린지 기간 끝(END_CHALLENGE_PERIOD)은 v1.1이라
-붙이지 않음. 한 단계가 실패해도 다음 단계는 계속함 (JobRunner).
+판 끝을 먼저 해야 "예정일"·"새 판 없음" 판정이 오늘 기준으로 맞고 챌린지 기간 끝남 기록도 판 상태를 바로 봄.
+탈퇴 뒷정리 단계는 사진 폴더도 다시 지움 (v1.1). 한 단계가 실패해도 다음 단계는 계속함 (JobRunner).
 종료 코드: 0 성공·겹친 실행 건너뜀, 1 일부 단계 실패, 2 잘못된 사용.
 """
 
@@ -16,6 +17,7 @@ from mealprep.common.config import build_config_provider
 from mealprep.common.time import Clock, SystemClock
 from mealprep.common.web import CurrentUserDependency
 from mealprep.common.web.logging_setup import logging_setup
+from mealprep.prep.challenge.wiring import build_photo_storage
 from mealprep.prep.member.usecase.interfaces import CognitoGateway
 from mealprep.prep.plan.usecase.interfaces import FcmGateway
 from mealprep.prep.settings import PrepSettings, RuleConfigReader
@@ -26,6 +28,7 @@ from mealprep.prep.worker.job_runner import JobName, JobRunner, JobStep
 
 MORNING = "morning"
 END_DUE_PLANS = "END_DUE_PLANS"
+END_CHALLENGE_PERIOD = "END_CHALLENGE_PERIOD"
 SEND_NOTIFICATIONS = "SEND_NOTIFICATIONS"
 RETRY_WITHDRAWAL_CLEANUP = "RETRY_WITHDRAWAL_CLEANUP"
 PURGE_IDEMPOTENCY = "PURGE_IDEMPOTENCY"
@@ -61,9 +64,12 @@ def build_morning_runner(
         CurrentUserDependency(settings.auth_sub_header, settings.auth_groups_header, max_sub_length=SUB_MAX_LENGTH),
         cognito=cognito or build_cognito_gateway(settings),
         fcm=fcm or build_fcm_gateway(settings, reader),
+        challenge_keep_days=settings.challenge_board_keep_days,
+        photo_eraser=build_photo_storage(settings),
     )
     steps = [
         JobStep(END_DUE_PLANS, wiring.end_due_plans().execute),
+        JobStep(END_CHALLENGE_PERIOD, wiring.end_challenge_period().execute),
         JobStep(SEND_NOTIFICATIONS, wiring.send_notifications().execute),
         JobStep(RETRY_WITHDRAWAL_CLEANUP, wiring.retry_withdrawal_cleanup().execute),
         JobStep(PURGE_IDEMPOTENCY, wiring.purge_idempotency().execute),

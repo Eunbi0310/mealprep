@@ -853,3 +853,237 @@
 - 서비스는 띄우지 않음 (run-local 안 건드림). 8080 경유 확인은 가디언 다시 시험 몫. TestClient 통합 시험으로 상태 코드만 확인  
 - 함께 알릴 것: `tests/unit/test_api_schema_check.py`의 맞는 본문에 `minDays`를 더함 (아키가 yaml에 required로 더해  
   고치기 전부터 빨강이었음). 가디언 시험 도구(`tests/data/`)의 기대 값은 고치지 않음
+
+## v1.1 백B (2026-12-15)
+
+반 챌린지·사진·완주 판정 (dev-plan 15-5 백B 6개 항목). 코드는 `prep-service/src/mealprep/prep/challenge/`  
+(controller·usecase·domain·gateway 4층, 판 칸과 같은 방식)이고 판 칸은 지정된 줄만 고침.  
+
+### 한 일
+
+- B-1 0003 마이그레이션·표 모델·저장소·도메인  
+  - `alembic/versions/20261215_0003_challenge_photos.py`: 설계 9-2 문장 그대로 + 아래 "설계와 다른 점" 1건  
+  - 도메인: 초대 번호(31자 · 6자리 · `secrets`), 챌린지 만들기 규칙(1 ~ 14일, 시작일 오늘 ~ +30일), 순위(곱셈 비교, 같으면 같은 순위),  
+    완주 판정(만든 통 > 0 이고 빈칸 0), 사진 규칙(`PhotoRule`)  
+- B-2 P30 만들기 · P24 초대 번호 찾기 · P25 참여 · P31 내 목록 · P27 그만두기  
+- B-3 P26 반 화면(참여 중인 사람만, 완료율 → 먹은 통 순, 판 없음은 맨 아래)  
+- B-4 P06 묶기(참여 뒤 첫 판, 첫 먹을 날이 기간 안일 때만) · P01 `challengeId`·`challengePhotoRequired` · 판 끝 완주 남기기  
+  - P06은 회원을 만들지 않음(없으면 401 `MEMBER_NOT_FOUND`), `memberCreated`는 늘 false, 본문 `consent`는 받아도 무시  
+- B-5 P32 먹음 + 사진 · P33 사진 목록 · P34 사진 한 장 · P11·P18 사진 규칙(없으면 409 `PHOTO_REQUIRED` + `containerIds`)  
+  - 사진: JPEG만, 1MB, 긴 쪽 1080 이하, Pillow로 다시 저장(EXIF 없음), `{해시 32자}/{uuid}.jpg`, 폴더는 `PHOTO_STORAGE_DIR`  
+- B-6 탈퇴 때 사진 폴더 지우기(실패해도 204, 아침 작업 뒷정리 단계가 같은 폴더를 다시 지움) +  
+  아침 작업 새 단계 `END_CHALLENGE_PERIOD`(끝날이 지난 참가마다 끝남 기록 1줄, 판 끝 판정 다음 차례)  
+
+### 바꾼 파일
+
+- 새로: `prep/challenge/` 전체, `alembic/versions/20261215_0003_challenge_photos.py`,  
+  시험 `tests/unit/test_challenge_domain.py`·`test_challenge_photo.py`, `tests/integration/challenge/`(conftest·support·  
+  `test_challenge_api.py`·`test_photo_api.py`·`test_migration_0003.py`)  
+- 판 칸(내 줄만): `change_container_status.py`(사진 규칙·`apply_change` 공개)·`fill_blanks.py`·`get_today.py`·`judge_plan_end.py`·  
+  `start_plan.py`(회원 안 만듦 + 묶기)·`plan_router.py`·`dto.py`(`challengeId`·`challengePhotoRequired`, 동의 값 선택)  
+- 공유: `settings.py`(사진·챌린지 설정), `wiring.py`·`main.py`(라우터·조립), `worker/__main__.py`(새 단계),  
+  `member/usecase/withdraw_member.py`·`retry_withdrawal_cleanup.py`(사진 폴더), `config/rule-config.local.json`,  
+  `.env.example`(끝에 챌린지 사진 블록), `tests/unit/test_plan_usecases.py`(P06 기대: 회원 안 만듦)  
+
+### 설계와 다른 점·알릴 것
+
+- 0003이 멱등 키 `operation` 허용 목록에 `createChallenge`를 더함(P30이 같은 틀을 쓰는데 목록에 없어 INSERT가 막힘).  
+  0002의 `convertTrialToMember`는 지키며 내림 때는 `createChallenge` 줄을 먼저 지우고 0002 목록으로 되돌림(시험으로 확인)  
+- `python-multipart`가 설치돼 있지 않아 P32는 표준 라이브러리 `email`로 multipart를 읽음. 본문이 설정 크기 + 64KB를 넘으면  
+  읽기 전에 413. 외부 묶음을 더하면 `Form`·`UploadFile`로 바꿀 수 있음  
+- 명세 검사 도구(`prep_api_schema`)는 `allOf` 스키마의 맨 위 칸 목록을 못 읽어 `CreateChallengeResponse`·`JoinChallengeResponse`·  
+  `EatenPhotoResponse`는 "명세에 없는 칸" 알림만 빼고 검사함  
+- 참여한 챌린지가 끝나도 반 화면은 계속 보임(명세: JOINED 본인). 몇 일 남기는지는 `CHALLENGE_BOARD_KEEP_DAYS`가 오늘 화면(`challengeId`)에만 씀  
+- `tests/integration/test_initial_migration.py`의 표 수·HEAD 기대는 0002·0003이 더해져 백A·메인이 고침(이번에 건드리지 않음)  
+
+### 안 한 것
+
+- P12·P21(명세에 있지만 이 저장소에 없음)의 사진 규칙, P20 `challengeCompleted`(여전히 None), 서비스 띄워 curl 한 바퀴(통합 시험으로 대신)  
+- 사진 폴더 용량·정리(운영 볼륨), nginx 업로드 한도(배포 칸)  
+
+## v1.1 백A (2026-12-15, 데브-백)
+
+dev-plan 15-5 백A 작업 A-1 ~ A-4. 입력: dev-plan 15장, prep-service-api.yaml(A01 ~ A06·P28·P29), DB 설계 9-1,  
+v1.1-사용자팀결정-20261215.md
+
+### 한 일
+
+- A-1 DB·의존성  
+  - `20261215_0002_auth_accounts.py` (down_revision `20261212_0001`): 14세 확인 칸·제약 빼기, 계정 칸 8개와 제약 더하기,  
+    `trial-{UUID}` 옛 행에 `legacy_claimable` 표시, `auth_sessions` 표 만들기. 되돌리기 있음  
+  - 설계 빈틈 보정: `ck_idempotency_records_operation`에 `convertTrialToMember` 더함 (P28이 멱등 키를 쓰는데 허용 목록에 없어  
+    500이 났음). 백B 0003 목록에도 들어간 것을 확인함  
+  - `pyproject.toml`·`uv.lock`: PyJWT 2.15.1, argon2-cffi 25.1.0, pillow 13.0.0 (`==` 고정). argon2id가 Python 3.15에서 돌아  
+    scrypt 대체는 안 씀  
+  - 회원 Row·도메인: `over14_confirmed` 삭제, `AccountType`·`account_type` 더함
+- A-2 API  
+  - `prep/auth/` (Clean 4겹): A01 가입, A02 로그인(5회 연속 실패 시 10분 잠금 429 `LOGIN_LOCKED`), A03 체험판, A04 토큰 갱신  
+    (갱신 토큰은 돌려쓰기, DB엔 SHA-256만), A05 로그아웃, A06 v1.0 체험 번호 옮기기, P28 체험 → 회원 변환(멱등), P29 내 계정  
+  - 접근 토큰 JWT HS256 30분(iss·aud·typ 포함), 갱신 토큰은 HttpOnly 쿠키 `mr_refresh` (Path `/api/auth`, SameSite Strict, 90일)  
+  - P16 탈퇴가 갱신 쿠키를 지움. 서명 키는 `AUTH_TOKEN_SECRET`(32바이트 이상)으로만 받음, 코드에 값 없음  
+  - P28·P29는 설계상 member 쪽이지만 같은 계정 모듈이라 `build_auth_router` 한 곳에 둠 (경로·응답은 명세 그대로)
+- A-3 auth-verifier  
+  - `local_token.py`(`LocalTokenVerifier`): 머리글 모양 → HS256만 → 서명 → 만료·발급 시각(오차 60초) → iss·aud → `typ=access` → sub 모양  
+  - `AUTH_VERIFIER_MODE=local-token`(기본)·`cognito` 둘 다 지원. 모드별 필수 설정 검사. 로컬 실행 땐 뿌리 `.env`를 읽고 시험에선 끔
+- A-4 진입점·로컬 기동  
+  - 배포 게이트웨이(`deployment/compose`): `auth_request` 방식 켬, `dev_sub` 길 없앰, `/api/auth/` 요청 수 제한(분당 30·버스트 20),  
+    초대 경로 제한(분당 30·버스트 10), 사진 올리기 경로만 본문 2m, auth-verifier 서비스·`photo-data` 볼륨(prep-service·worker),  
+    env 예시 갱신. 공통 부분은 `snippets/prep-protected.conf`로 뺌  
+  - 로컬 게이트웨이(`docker/gateway/default.conf.template`·`docker-compose.yml`): 같은 규칙, CORS `Allow-Credentials: true`  
+  - `tools/run-local.py`: `auth-verifier`(`AUTH_VERIFIER_PORT`) 추가  
+  - 뿌리 `.env`(git 미추적)를 v1.1 값으로 맞춤: `AUTH_MODE=token`, 처리방침 `2026-12-15`, 서명 키 새로 만듦(값은 적지 않음),  
+    `COGNITO_*`·`DEV_LOGIN_PROVIDER`·`OAUTH_REDIRECT_URI` 줄 지움. `.env.example`도 같은 방향으로 고침
+
+### 바뀐 파일
+
+- 새로: `prep-service/src/mealprep/prep/auth/**`, `prep-service/alembic/versions/20261215_0002_auth_accounts.py`,  
+  `auth-verifier/src/mealprep/auth_verifier/local_token.py`, `deployment/compose/snippets/prep-protected.conf`,  
+  시험 `prep-service/tests/unit/test_auth_{domain,gateway,usecases,settings}.py`,  
+  `tests/integration/test_{auth_api,migration_0002}.py`, `auth-verifier/tests/test_local_token.py`
+- 고침: `prep/main.py`·`settings.py`, `prep/member/**`(over14 삭제·`account_type`·P16 쿠키 지움), `tests/conftest.py`·`integration/conftest.py`·  
+  `data/seed.sql`·`test_initial_migration.py`(0001 고정 + 끝나면 head로), auth-verifier `main.py`·`settings.py`·시험,  
+  `deployment/compose/**`, `deployment/container/Dockerfile-backend`(`/data/photos`), `docker/gateway/`, `docker-compose.yml`,  
+  `tools/run-local.py`·`tools/tests/test_run_local.py`, `.env.example`
+- 다른 사람 파일에 닿은 것: 백B의 `20261215_0003_challenge_photos.py`에 `ruff format`이 줄 모양만 바꿨을 수 있음 (내용 변경 없음)
+
+### 시험 (실제로 돌린 것)
+
+| 명령 | 결과 |
+|------|------|
+| `pytest prep-service/tests/unit/test_auth_*.py` | 통과 (도메인 23·게이트웨이 5·유스케이스 33·설정 6) |
+| `pytest prep-service/tests/integration/test_auth_api.py` | 46 통과 |
+| `pytest prep-service/tests/integration/test_migration_0002.py test_initial_migration.py` | 12 통과 |
+| `pytest auth-verifier/tests` | 97 통과 |
+| `pytest tools/tests` | 46 통과 |
+| `pytest prep-service/tests` 전체 (14분 15초) | 711 통과, 13 실패 (아래, 모두 백B 영역) |
+| `ruff check`·`ruff format` (auth-verifier·auth·member·0002) | 통과 |
+| TODO·FIXME·HACK (내 파일) | 0건 |
+
+- 진입점 curl (http://127.0.0.1:8080, run-local 3개 서비스 + 게이트웨이 컨테이너)  
+  - 가입 201 + `Set-Cookie: mr_refresh; HttpOnly; Path=/api/auth; SameSite=strict`, `Cache-Control: no-store`, 응답에 `Allow-Credentials`  
+  - 가입·로그인으로 받은 토큰 → `GET /api/prep/members/me/profile` 200 (A·B 각자 자기 계정), `GET /api/prep/today` 200  
+  - 토큰 없음 401, `Bearer dev-...` 401, 서명 변조 401 (모두 `{"message":"Unauthorized"}`)  
+  - 토큰 A + 위조 `X-Mealprep-User-Sub: someone-else` → 여전히 A 계정 (덮어쓰기 확인)  
+  - 갱신 쿠키로 `POST /api/auth/token/refresh` 200 두 번 연속 (돌려쓰기)  
+  - `/api/auth/token/refresh` 60번 연타 → 401 25 + 429 35 (요청 수 제한 켜짐)  
+  - 배포 설정은 `nginx -t`(upstreams + gateway-locations) 문법 통과만 확인. 배포 VM에는 올리지 않음
+
+### 전체 시험 실패 13개 (내 영역 아님, 고치지 않고 알림)
+
+- `challenge/test_challenge_api.py` 4개, `test_meal_check_plan_end_api` 1·`test_next_plan_notification_withdrawal_api` 2개:  
+  백B가 아침 작업에 `END_CHALLENGE_PERIOD` 단계를 더해 기존 단계 차례 기대와 어긋남, 챌린지 시험은 백B 진행 중  
+- `test_start_plan_api` 5개·`test_..._withdrawal_api::test_D43_...` 1개: P06 첫 가입 경로가 401을 돌려줌 (14세 확인 · 첫 가입 폐지, D-60 백B 몫).  
+  기대를 새 규칙(401 또는 P28 가입 뒤 호출)으로 고쳐야 함
+
+### 하지 않은 것
+
+- 배포 VM 반영·인증서·EKS/Fargate: 이번 범위 아님
+- 가입 화면 연동 확인: 프론트A 몫 (A-4 알림 보냄)
+- P06의 옛 첫 가입 코드 (`Member.sign_up`, `SignupConsentRecord`)는 백B가 지울 때까지 남김
+- 사진 저장 폴더 `PHOTO_STORAGE_DIR` 설정 값 읽기는 백B 쪽 (compose 볼륨·env 예시만 준비함)
+
+### 실제 실행 확인 (2026-12-15)
+
+- 시험 DB: 별도 `prep_test_b` (`TEST_DATABASE_URL`을 이 DB로 지정, 사진 폴더는 시험마다 임시 폴더)  
+- `python -m pytest prep-service` 전체 762개 통과·0 실패 (15분 1초, 마지막 코드 수정 뒤 한 번)  
+  - 새 시험: 단위 61개(`test_challenge_domain.py` 42 + `test_challenge_photo.py` 19), 통합 `tests/integration/challenge/` 36개  
+    (`test_challenge_api.py` 35개 중 P30·P24·P25·P31·P06 묶기·P11/P18 사진 규칙·P26·P27·한 바퀴, `test_photo_api.py` 19개,  
+    `test_migration_0003.py` 1개: 내림 → 올림 + 허용 목록에 `convertTrialToMember`·`createChallenge` 둘 다 있음)  
+  - 기대를 바꾼 기존 시험: `test_start_plan_api.py`(첫 가입 5개 → 회원 안 만듦 401 등), `test_next_plan_notification_withdrawal_api.py`
+    (단계 차례에 `END_CHALLENGE_PERIOD`, D43 2개), `test_meal_check_plan_end_api.py`(기록 단계 이름 모음), `test_plan_usecases.py`  
+  - 호환 껍데기 정리: `Member.sign_up`·`SignupConsentRecord`·`ConsentRequiredError` 지움 (`test_repositories.py`는 `Member(...)`로 직접 만듦)  
+- `ruff check`·`ruff format --check` 통과, `prep-service` src·tests·alembic TODO·FIXME·HACK 0건  
+- 게이트웨이(8080) 경유 한 바퀴 (prep-service만 다시 띄움, 가입 토큰 사용, 스크립트는 scratchpad의 `flow.py`):  
+  가입 2명 → P30 201(초대 번호) → P24 200 → P25 201 → P06 201 `memberCreated=false`(둘 다 챌린지에 묶임) → P05 통 기록 →  
+  P01 `challengeId`·`challengePhotoRequired=true` → P11 사진 없이 먹음 409 `PHOTO_REQUIRED` → P32 200(`photoId`, 통 EATEN) →  
+  P26 200(반 화면) → P33 200(사진 1장) → P34 200 `image/jpeg`·`private, max-age=3600` → P31 200  
+  - 로컬 개발 DB에 시험 챌린지·회원이 남음 (챌린지 3개, 이름 `host`·`mate` 숫자 닉네임)  
+
+### 추가 (2026-12-15): P20 완주 표시 · P02 지난 판 목록
+
+- P20 `challengeCompleted`: 참여 중 챌린지에 묶인 판이면 지금 통 상태로 셈(`judge_completion`, 빈칸 메우기 뒤에도 최신 값),  
+  묶이지 않았거나 그만둔 참가의 판은 null (`get_plan_result.py`·`dto.py`·`wiring.py`)  
+  - 시험: 통합 3개 (`test_challenge_api.py` P20: 상해서 버림 포함 완주 true, 빈칸 false → 메운 뒤 true, 안 묶임·그만둠 null)  
+- 화면: `frontend/src/pages/review/ReviewResultPage.tsx`에 완주 카드 (true "챌린지 완주", false + 빈칸 남음 "이번 챌린지는  
+  완주로 세지 못했어요 / 체크하지 못한 칸이 남았어요. 다음 챌린지에서 다시 해 봐요", false + 통 기록 없음 "다음 판은 만든 통 수부터  
+  적어 봐요", null이면 안 보임). vitest 해당 파일 21개 통과(새 4개). 전체 vitest 319개 중 318 통과·1 실패  
+  (`PlanPage.challenge.test.tsx` 1개, 전체 병렬 때만 실패하고 그 파일만 돌리면 2개 통과 = 부하 흔들림, 프론트B 파일이라 안 고침)  
+- P02 `GET /api/prep/plans?status=ended` (F-3): 본인의 끝난 판만, 시작 날 최근 순(같으면 판 번호 큰 쪽), 개수 제한 없음.  
+  `status`가 `ended`가 아니거나 빠지면 400, 회원 없음 401. 응답 `{plans:[{planId, startDate, endDate, menuNames, madeCount,  
+  eatenCount}]}` (`endDate` = 판 결과의 끝난 날, yaml `EndedPlanSummary`에 필수로 더함, swagger-cli validate 통과)  
+  - 시험: 통합 2개 (`test_photo_api.py` P02: 정렬·본인만·진행 중 제외·메뉴 겹침 없음·숫자·endDate / 빈 목록·400·401)  
+- 바꾼 뒤 확인: 단위 전체 + `test_plan_guide_calendar_api`·`test_meal_check_plan_end_api` 포함 437개 통과, ruff 통과.  
+  prep-service 재시작 2회(P20 한 번 + P02 한 번), 게이트웨이 경유 P02 200 확인  
+
+### 가디언 e2e 결함 2건 고침 (2026-12-15, 고치기 1회)
+
+- D-1 큰 사진이 진입점에서 HTML 500 (1MB 넘는 사진)  
+  - 까닭: `auth_request` 하위 요청이 원래 요청의 본문 크기(`Content-Length`)를 `/_auth_verify` location의 기본 1m 제한으로 따로 검사함  
+  - 고침: `/_auth_verify`에 `client_max_body_size 0;` (본문은 원래 안 넘김. 실제 제한은 받는 location이 정함).  
+    로컬 `docker/gateway/default.conf.template`·배포 `deployment/compose/snippets/gateway-locations.conf` 양쪽  
+  - 덤: 진입점 413이 nginx HTML로 나가 `error_page 413 = @too_large` (`{"message":"Payload Too Large"}` JSON) 더함  
+  - 확인(curl, 게이트웨이 1회 재시작): `meal-big.jpg`(1.18MB) → 413 `PHOTO_TOO_LARGE` JSON(prep-service),  
+    2.3MB → 진입점 413 JSON, 토큰 없음 + 큰 사진 → 401. 배포 설정은 `nginx -t` 통과
+- D-3 P30 `name`이 빈 글자·공백만이면 201  
+  - 고침: `CreateChallengeRequest.name`에 `min_length=1` + 공백만 거절 검사. 빠짐·null만 기본 이름 (명세 minLength 1)  
+  - 시험: `test_challenge_api.py`에 입력 범위 밖 400 2갈래(빈·공백만)와 빠짐·null 기본 이름 2개 더함 → 파일 42개 통과  
+  - 확인(curl, prep-service 1회 재시작): `""`·`"  "` 모두 400 `VALIDATION_ERROR`
+
+## v1.1 두 번째 피드백: 메뉴 그림 열쇠·프로필 사진·챌린지 달력 (2026-12-15, 데브-백)
+
+- 입력: `dev-plan.md` 15-11 (D-71 ~ D-85, BG-1 ~ BG-4, TC-141 ~ TC-161), `prep-service-api.yaml` 1.2.0 (P35 ~ P39),  
+  `prep-service-schema.md` 9-3. 차례: BG-1 → BG-2 → BG-4 → BG-3, 시험을 함께 씀  
+- BG-1 `alembic/versions/20261215_0004_profile_menu_images.py`: 9-3 올리기 7문장·되돌리기 6문장을 원문 그대로 옮김  
+  (`members.profile_avatar_key`, 표 `profile_photos`, `my_menus.image_key`, `containers.menu_image_key`).  
+  `MemberRow`·`ProfilePhotoRow`·`MyMenuRow`·`ContainerRow`에 칸을 더함. 줄 채우기 없음 (옛 메뉴·회원은 NULL)  
+- BG-2 메뉴 그림 (D-82 ~ D-84): 열쇠는 모양(`^[a-z][a-z0-9-]{0,29}$`)만 검사 (`mealprep.common.schema.IMAGE_KEY_PATTERN`,  
+  DTO `ImageKey`). `MyMenu`·`ContainerMenu`에 `image_key`, 통을 기록할 때 내 메뉴의 열쇠를 통에 복사.  
+  P07 요청·응답, P09·P10 등 `ContainerMenu` 응답 전부, P01 `plan.myMenus[].imageKey`·`challengeBound`, P02 `menus`(`menuNames`와 같은  
+  차례·개수, 이름이 같으면 앞선 통의 그림), P05 `menuImageKey`. 멱등 기록에서 되살릴 때 `image_key`가 없으면 null  
+  - `challengeBound`(D-85): `ChallengePlanQuery.is_bound(plan_id)` 새 약속, 참가 줄에 판이 묶여 있으면 JOINED·QUIT 모두 true  
+- BG-4 달력 (D-77 ~ D-81): `challenge/usecase/get_challenge_calendar.py`, 저장소 한 문장 2개(참여자·먹은 통).  
+  먹은 통 문장은 참가의 `plan_id`에서만 시작함(9-3 문장 그대로) → 묶이지 않은 판의 메뉴 이름은 조인에 들어올 길이 없음.  
+  P26 `participationId`·`profile`, P33 `participationId`·`profile`·`menuImageKey`도 같은 저장소에서 채움 (회원 번호는 안 나감)  
+- BG-3 프로필 (D-71 ~ D-75): 새 묶음 `prep/profile/` (domain·usecase·gateway·controller·`wiring.py`).  
+  P35 그림 고르기(사진 줄·파일도 같이 지움), P36 사진 올리기(올릴 때마다 새 번호), P37 지우기(체험판도 200), P38 보기.  
+  사진 검사·저장은 챌린지 사진의 `PillowPhotoChecker`·`LocalPhotoStorage`를 상한만 프로필 값으로 다시 씀 (폴더도 같음 →  
+  탈퇴 때 폴더째 지우는 코드 그대로). 회원 줄을 `FOR UPDATE`로 잠가 같은 사람의 동시 올리기를 차례로 처리.  
+  P29 `profile` 추가 (`GetMyAccountUseCase`에 `ProfileReader`), 로그인 응답(A01 ~ A06)에는 안 넣음  
+- 설정: `PROFILE_PHOTO_MAX_BYTES=524288`·`PROFILE_PHOTO_MAX_EDGE_PX=512` → `settings.py`·`.env.example`·  
+  `deployment/compose/env.example/prep-service.env`·로컬 `.env`. 진입점은 고치지 않음 (본문 512KB + 여유 64KB가 전체 1m 안,  
+  새 경로는 `/api/prep/` 보호 location을 그대로 지남)  
+
+### 시험·확인 결과 (실제 실행)
+
+- 새 시험 71개: 단위 `test_profile_usecases.py` 16·`test_challenge_calendar.py` 5, 통합 `profile/test_profile_api.py` 22·  
+  `challenge/test_calendar_api.py` 12·`test_menu_image_api.py` 14·`test_migration_0004.py` 2 (TC-141 ~ TC-161 대응, 이름에 번호 없음)  
+- 기대를 바꾼 기존 시험 9개: 응답에 새 칸이 더해져 정확히 같은 본문을 비교하던 곳 (`test_auth_api.py` 2·P28 본문 1,  
+  `test_menu_container_api.py` 3, `test_meal_check_plan_end_api.py` 1, `test_plan_guide_calendar_api.py` 1, `test_auth_usecases.py` 가짜 환경)  
+- 전체 `pytest` 1회: 1151개 중 1146 통과 · 5 실패 (전부 위 정확 비교 시험), 고친 뒤 그 5개만 다시 돌려 통과.  
+  고친 뒤 전체를 한 번 더 돌리지는 않음. `ruff check`·`ruff format --check` 통과  
+- 로컬 DB `migrate`(0003 → 0004) + prep-service 1회 재시작. 8080 경유 curl(스크립트 `bg_flow.py`):  
+  P35 200 · P36 200(`photoId`) · P38 본인·같은 반 200 `image/jpeg`, 다른 사람 404 `PHOTO_NOT_FOUND` · 512KB 넘음 413 ·  
+  P29 `profile` · P30/P25 · P06 · P07 201(`imageKey: m-jeyuk`) · P09 `menu.imageKey` · P32 200 · P39 먹은 날·사람·통 · P26·P33 새 칸  
+- 못 본 것: 8080 경유 P38의 `Cache-Control` 머리글(앱 안 시험에서는 확인, 진입점 응답에서는 안 보였음), 화면 연결,  
+  배포용 compose 재빌드, 동시 올리기 경합 시험(잠금만 둠)  
+
+## H-1 진행 중 판 바로 연결 (2026-12-15, 데브-백)
+
+- 바뀐 규칙 (D-63 → D-86 ~ D-90): P30 만들기·P25 참여(다시 참여 포함)에서 진행 중 판의 먹을 날이 챌린지 기간과 하루라도 겹치면  
+  같은 트랜잭션에서 묶음. 겹치지 않으면 안 묶고 `countsFromNextPlan` true(진행 중 판이 있을 때만). 판 시작(P06) 길은 그대로  
+- 코드: `ParticipationRepository.link_active_plan`(새)·`Challenge.overlaps`(새), `create_challenge.py`·`join_challenge.py`가 부름.  
+  그만둔 참가에 묶인 판은 옛 줄 `plan_id`를 비우고 옮김 (참여 중인 다른 참가에 묶인 판은 안 옮김)  
+- P01: 통마다 `challengePhotoId`(`ChallengePlanQuery.photo_ids`), 챌린지 밖 판은 null. yaml 반영, swagger-cli 4.0.4 검사 통과  
+- P11: 이미 EATEN인 통의 "먹음"은 사진 검사 없이 무시(연결 전에 먹은 통). P32의 이미 EATEN 통은 사진만 바뀌고 날짜·이력 그대로
+- 새 시험 `tests/integration/challenge/test_plan_link_api.py`
+
+
+### H-1 시험·확인 결과 (실제 실행)
+
+- 새 시험 14개 `test_plan_link_api.py` (통합): 만들기·참여 연결, 겹치지 않음, 진행 중 판 없음, 끝난 판 안 묶음, 앞서 먹은 통 셈(반 화면·달력),  
+  연결 뒤 새 먹음 사진 필수, 이미 먹은 통에 사진 올려도 날짜·이력 그대로, P01 `challengePhotoId`, 그만둔 챌린지 → 새 챌린지 옮김,  
+  JOINED에 묶인 판은 안 옮김, 연결 안 된 판 이름·사진 안 샘. 기존 시험 기대값은 바꿀 곳 없이 통과(173개 관련 묶음 통과)  
+- 전체 `pytest` 1회: 856 통과 · 0 실패 (18분 50초), `ruff check`·`ruff format --check` 통과, swagger-cli 4.0.4 yaml 통과  
+- prep-service 1회 재시작(PID 4952, health 200). 로컬 DB 일회용 연결 스크립트(저장소에 안 남김): 참가 362(챌린지 201, 회원 1012)가  
+  판 619(IN_PROGRESS, 12-15 ~ 12-18)에 연결됨을 DB 조회로 확인. 사용자 기록은 지우거나 바꾸지 않음  
+- 못 본 것: 화면 연결(실제 브라우저), 배포 환경, 동시에 만들기·판 시작이 겹치는 경합 시험(회원 줄 잠금만 의존)

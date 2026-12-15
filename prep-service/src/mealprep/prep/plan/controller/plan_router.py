@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from mealprep.common.web import AuthenticatedUser
-from mealprep.prep.member.domain.member import SignupConsentRecord
 from mealprep.prep.plan.controller.dto import (
     MyMenuCreateRequest,
     MyMenuResponse,
@@ -49,14 +48,6 @@ def build_plan_router(wiring: PrepWiring) -> APIRouter:
         key: key_dep,
         use_case: Annotated[StartPlanUseCase, Depends(wiring.start_plan)],
     ) -> JSONResponse:
-        consent = (
-            SignupConsentRecord(
-                over14_confirmed=body.consent.over14_confirmed,
-                privacy_policy_version=body.consent.privacy_policy_version,
-            )
-            if body.consent is not None
-            else None
-        )
         outcome = use_case.execute(
             StartPlanCommand(
                 sub=user.sub,
@@ -65,7 +56,6 @@ def build_plan_router(wiring: PrepWiring) -> APIRouter:
                 confirmed_container_count=body.confirmed_container_count,
                 suggested_container_count=body.suggested_container_count,
                 guide_rule_no=body.guide_rule_no,
-                consent=consent,
             )
         )
         result = outcome.value
@@ -87,11 +77,16 @@ def build_plan_router(wiring: PrepWiring) -> APIRouter:
         key: key_dep,
         use_case: Annotated[AddMyMenuUseCase, Depends(wiring.add_my_menu)],
     ) -> JSONResponse:
-        outcome = use_case.execute(AddMyMenuCommand(sub=user.sub, idempotency_key=key, plan_id=plan_id, name=body.name))
+        outcome = use_case.execute(
+            AddMyMenuCommand(
+                sub=user.sub, idempotency_key=key, plan_id=plan_id, name=body.name, image_key=body.image_key
+            )
+        )
         result = outcome.value
         response = MyMenuResponse(
             my_menu_id=result.my_menu_id,
             name=result.name,
+            image_key=result.image_key,
             storage_info="UNVERIFIED",
             already_applied=outcome.already_applied,
         )

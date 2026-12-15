@@ -1,8 +1,8 @@
-"""MemberRouter: P16 탈퇴 (P02 가입 약속 확인은 P03 판 시작이 함께 받음)."""
+"""MemberRouter: P16 탈퇴 (응답에 갱신 토큰 쿠키 지우기, v1.1). P28·P29는 `prep/auth`의 AccountRouter."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from mealprep.common.web import AuthenticatedUser
 from mealprep.prep.member.usecase.withdraw_member import WithdrawMemberCommand, WithdrawMemberUseCase
@@ -26,10 +26,14 @@ def build_member_router(wiring: PrepWiring) -> APIRouter:
 
     @router.delete("/members/me", operation_id="withdrawMember", status_code=NO_CONTENT)
     def withdraw_member(
+        request: Request,
         user: user_dep,
         use_case: Annotated[WithdrawMemberUseCase, Depends(wiring.withdraw_member)],
     ) -> Response:
         use_case.execute(WithdrawMemberCommand(sub=user.sub))
-        return Response(status_code=NO_CONTENT)
+        response = Response(status_code=NO_CONTENT)
+        # 세션 줄은 회원과 함께 지워졌으므로 브라우저의 갱신 쿠키도 지움 (인증 조립은 앱 상태에서 꺼냄)
+        request.app.state.auth_wiring.cookie.clear(response)
+        return response
 
     return router

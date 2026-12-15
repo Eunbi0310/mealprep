@@ -234,38 +234,27 @@ def test_다른_경로에_쓴_멱등_키를_다시_쓰면_400(api, seed):
     assert response.json()["details"][0]["field"] == "Idempotency-Key"
 
 
-# ---------------------------------------------------------------- 5. 회원 (첫 가입)
+# ---------------------------------------------------------------- 5. 회원 (v1.1: 판 시작은 회원을 만들지 않음, D-60)
 
 
-def test_처음_보는_sub는_동의와_함께_회원을_만들고_memberCreated_true(api, seed):
-    response = api.post(PLANS, "sub-new", "key-signup-001", body(consent=CONSENT))
+def test_없는_회원은_401_MEMBER_NOT_FOUND이고_회원도_판도_멱등_키도_안_만듦(api, seed):
+    response = api.post(PLANS, "sub-new", "key-signup-001", body())
 
-    assert response.status_code == 201
-    assert response.json()["memberCreated"] is True
-    row = seed.rows("select over14_confirmed, privacy_policy_version from prep.members where sub = 'sub-new'")
-    assert tuple(row[0]) == (True, "2026-12-01")
-
-
-@pytest.mark.parametrize(
-    "consent",
-    [
-        None,
-        {"over14Confirmed": False, "privacyPolicyVersion": "2026-12-01"},
-        {"over14Confirmed": True, "privacyPolicyVersion": "  "},
-    ],
-    ids=["동의 없음", "만 14세 확인 안 됨", "판 번호 빈칸"],
-)
-def test_첫_가입인데_동의가_없거나_14세_확인_안_되면_400_CONSENT_REQUIRED(api, seed, consent):
-    response = api.post(PLANS, "sub-new", "key-consent-01", body(consent=consent))
-
-    assert response.status_code == 400
-    assert response.json()["code"] == "CONSENT_REQUIRED"
-    assert response.json()["details"][0]["field"] == "consent"
+    assert response.status_code == 401
+    assert response.json()["code"] == "MEMBER_NOT_FOUND"
     assert seed.scalar("select count(*) from prep.members") == 0
+    assert seed.scalar("select count(*) from prep.plans") == 0
     assert seed.scalar("select count(*) from prep.idempotency_records") == 0
 
 
-def test_이미_가입한_회원은_동의_값이_와도_처음_기록을_다시_쓰지_않음(api, seed):
+def test_동의_값을_보내도_받기만_하고_없는_회원은_만들지_않음(api, seed):
+    response = api.post(PLANS, "sub-new", "key-consent-01", body(consent=CONSENT))
+
+    assert response.status_code == 401
+    assert seed.scalar("select count(*) from prep.members") == 0
+
+
+def test_회원이면_동의_값이_와도_처음_기록을_다시_쓰지_않고_memberCreated는_늘_false(api, seed):
     seed.member("sub-a")
 
     response = api.post(
@@ -275,6 +264,14 @@ def test_이미_가입한_회원은_동의_값이_와도_처음_기록을_다시
     assert response.status_code == 201
     assert response.json()["memberCreated"] is False
     assert seed.scalar("select privacy_policy_version from prep.members where sub = 'sub-a'") == "2026-12-01"
+
+
+def test_만_14세_확인_칸_없이_동의_값만_보내도_받음(api, seed):
+    seed.member("sub-a")
+
+    response = api.post(PLANS, "sub-a", "key-consent-03", body(consent={"privacyPolicyVersion": "2026-12-01"}))
+
+    assert response.status_code == 201
 
 
 # ---------------------------------------------------------------- 6. 진행 중 판·지난 판
@@ -335,7 +332,9 @@ def test_다음_판을_시작하면_지난_판의_보내기_전_알림_예약만
 # ---------------------------------------------------------------- 7. 저장소 오류·정상
 
 
-def test_저장소_오류면_반쯤_만든_회원_판_없이_500(api, seed, monkeypatch):
+def test_저장소_오류면_반쯤_만든_판_없이_500(api, seed, monkeypatch):
+    seed.member("sub-new")
+
     def broken_add(self, plan):
         raise OperationalError("insert", {}, Exception("시험용 연결 끊김"))
 
@@ -345,7 +344,7 @@ def test_저장소_오류면_반쯤_만든_회원_판_없이_500(api, seed, monk
 
     assert response.status_code == 500
     assert response.json()["code"] == "INTERNAL_ERROR"
-    assert seed.scalar("select count(*) from prep.members") == 0
+    assert seed.scalar("select count(*) from prep.plans") == 0
     assert seed.scalar("select count(*) from prep.idempotency_records") == 0
 
 

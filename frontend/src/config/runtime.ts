@@ -5,8 +5,8 @@
  */
 
 export type ServiceName = 'prep' | 'recipe'
-export type AuthMode = 'dev' | 'cognito'
-export type LoginProvider = 'kakao' | 'google'
+/** token: 서버가 주는 토큰(기본), dev: Prism 목업만 쓸 때 `Bearer dev-{DEV_USER_SUB}` (dev-plan 15-7) */
+export type AuthMode = 'dev' | 'token'
 
 export interface RuntimeConfig {
   APP_ENV: string
@@ -16,14 +16,6 @@ export interface RuntimeConfig {
   RECIPE_HOST: string
   AUTH_MODE: string
   DEV_USER_SUB: string
-  DEV_LOGIN_PROVIDER: string
-  COGNITO_REGION: string
-  COGNITO_USER_POOL_ID: string
-  COGNITO_APP_CLIENT_ID: string
-  COGNITO_DOMAIN: string
-  OAUTH_REDIRECT_URI: string
-  COGNITO_IDP_KAKAO: string
-  COGNITO_IDP_GOOGLE: string
   FIREBASE_API_KEY: string
   FIREBASE_PROJECT_ID: string
   FIREBASE_APP_ID: string
@@ -74,7 +66,7 @@ export function getServiceHost(service: ServiceName): string {
 }
 
 export function getAuthMode(): AuthMode {
-  return requireConfig('AUTH_MODE') === 'cognito' ? 'cognito' : 'dev'
+  return requireConfig('AUTH_MODE') === 'dev' ? 'dev' : 'token'
 }
 
 export function getAppVersion(): string {
@@ -83,18 +75,4 @@ export function getAppVersion(): string {
 
 export function isMockMode(): boolean {
   return getRuntimeConfig().MOCK_MODE === 'true' // ALLOW: 전환 스위치 읽기
-}
-
-/**
- * 로그인 버튼으로 보일 곳 (04 가입 안내)
- * - dev: 카카오 · 구글 모두 (흉내 로그인, 동작 그대로)
- * - cognito: 연결 이름(COGNITO_IDP_*)이 빈 값이 아닌 곳만. 카카오 연결이 없으면 구글만 보임
- */
-export function getEnabledLoginProviders(): LoginProvider[] {
-  if (getAuthMode() === 'dev') return ['kakao', 'google']
-  const config = getRuntimeConfig()
-  const out: LoginProvider[] = []
-  if ((config.COGNITO_IDP_KAKAO ?? '').trim() !== '') out.push('kakao')
-  if ((config.COGNITO_IDP_GOOGLE ?? '').trim() !== '') out.push('google')
-  return out
 }

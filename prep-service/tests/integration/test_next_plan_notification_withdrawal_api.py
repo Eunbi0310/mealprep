@@ -780,7 +780,13 @@ def test_알림_예상_밖_오류는_그_단계만_실패_다음_단계는_계�
 
     assert run.exit_code == 1
     assert run.failed_steps == ("SEND_NOTIFICATIONS",)
-    assert list(run.steps) == ["END_DUE_PLANS", "SEND_NOTIFICATIONS", "RETRY_WITHDRAWAL_CLEANUP", "PURGE_IDEMPOTENCY"]
+    assert list(run.steps) == [
+        "END_DUE_PLANS",
+        "END_CHALLENGE_PERIOD",
+        "SEND_NOTIFICATIONS",
+        "RETRY_WITHDRAWAL_CLEANUP",
+        "PURGE_IDEMPOTENCY",
+    ]
     assert run.steps["RETRY_WITHDRAWAL_CLEANUP"] == {"deleted": 0, "kept": 0, "failed": 0}
     job = seed.rows(
         "select last_success_date, last_failed_steps, locked_at from prep.job_records where job_name = 'MORNING'"
@@ -886,7 +892,13 @@ def test_아침_작업_단계_차례_고정_밀린_날도_한_번에(morning, se
     run = morning.run()
 
     assert run.exit_code == 0
-    assert list(run.steps) == ["END_DUE_PLANS", "SEND_NOTIFICATIONS", "RETRY_WITHDRAWAL_CLEANUP", "PURGE_IDEMPOTENCY"]
+    assert list(run.steps) == [
+        "END_DUE_PLANS",
+        "END_CHALLENGE_PERIOD",
+        "SEND_NOTIFICATIONS",
+        "RETRY_WITHDRAWAL_CLEANUP",
+        "PURGE_IDEMPOTENCY",
+    ]
     assert seed.scalar("select count(*) from prep.idempotency_records where owner_sub = 'sub-old'") == 0
     job = seed.rows("select last_success_date, locked_at from prep.job_records where job_name = 'MORNING'")[0]
     assert tuple(job) == (date(2026, 12, 17), None)
@@ -1095,22 +1107,21 @@ def test_D43_탈퇴_뒤_남은_토큰으로_P06이면_401_MEMBER_NOT_FOUND_회�
     assert seed.scalar("select count(*) from prep.plans") == 0
 
 
-def test_D43_탈퇴_표시는_동의_검사보다_먼저(api, seed):
+def test_D43_탈퇴_표시가_있는_sub로_P06이어도_401(api, seed):
     pending(seed, "sub-gone", kst(12, 8), attempts=0)
-    body = {key: value for key, value in START_BODY.items() if key != "consent"}
 
-    response = api.post("/api/prep/plans", "sub-gone", "key-d43-0002", body)
+    response = api.post("/api/prep/plans", "sub-gone", "key-d43-0002", START_BODY)
 
     assert (response.status_code, response.json()["code"]) == (401, "MEMBER_NOT_FOUND")
 
 
-def test_D43_탈퇴_표시가_없는_새_sub는_그대로_가입(api, seed):
+def test_D43_회원이_아닌_새_sub로_P06이면_가입_없이_401(api, seed):
     pending(seed, "sub-other", kst(12, 8), attempts=0)
 
     response = api.post("/api/prep/plans", "sub-new", "key-d43-0003", START_BODY)
 
-    assert response.status_code == 201
-    assert seed.scalar("select count(*) from prep.members where sub = 'sub-new'") == 1
+    assert (response.status_code, response.json()["code"]) == (401, "MEMBER_NOT_FOUND")
+    assert seed.scalar("select count(*) from prep.members where sub = 'sub-new'") == 0
 
 
 def test_D43_아침_작업은_Cognito_지움이어도_1시간_안_된_줄은_남김(morning, seed, clock, cognito):

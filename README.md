@@ -3,17 +3,15 @@
 > **레시피 고르기부터 마지막 통 비우기까지, 혼자 하던 밀프렙을 함께 완주함**  
 > 도시락을 싸는 사람이 만든 끼니를 버리지 않고 끝까지 먹으며, 도시락 싸기를 이어 가도록 돕는 서비스
 
-**첫 버전(v1.0) 개발과 서버 1대 배포까지 완료 (2026-12-14)**. 다음 단계는 자동 배포(CI/CD) 구성임.  
-기획(Plan) → 설계(Design) → 개발(Develop) → 배포(Deploy) 순서로 진행했고, 단계별 문서는 `docs/` 아래에 있음.
+**첫 버전(v1.0)은 개발과 서버 1대 배포까지 완료 (2026-12-14)**.  
+**v1.1(회원가입·반 챌린지·돌아보기 달력)은 로컬 개발과 시험까지 완료 (2026-12-15)**, 배포는 아직 안 함.  
+기획 → 설계 → 개발 → 배포 순서로 진행했고, 단계별 문서는 `docs/` 아래에 있음.
 
 | 바로 보기 | 주소 |
 |---------|-----|
-| **서비스 (첫 버전, 체험 계정)** | https://mealprep.16.176.230.108.nip.io |
-| 랜딩페이지 (홍보 첫 화면) | https://mealroutine.16.176.230.108.nip.io |
-| 프로토타입 (처음 상태부터) | https://prototype.16.176.230.108.nip.io/?scenario=first |
-| 흐름 발표 화면 | https://prototype.16.176.230.108.nip.io/flow-script.html |
+| **홈페이지** (홈·서비스·브랜드) | https://mealroutine.16.176.230.108.nip.io |
+| **프로토타입** (처음 상태부터 써 보기) | https://prototype.16.176.230.108.nip.io/?scenario=first |
 
-- 서비스는 아직 실제 로그인이 없고, 브라우저마다 만들어지는 **체험 계정**으로 씀 (개인정보 받지 않음)
 - 프로토타입 기록은 보는 사람의 브라우저 안에만 저장되고 서버로 보내지 않음
 - 이름은 2026-12-14에 "밀프렙 트레이너(가칭)"에서 **MealRoutine**으로 확정함. 저장소·서버 주소의 `mealprep`은 그대로 둠
 - 밀프렙: 여러 끼니를 한 번에 만들어 두고 나눠 먹는 식사 방식
@@ -60,7 +58,7 @@
   인공지능이 보관 문구를 지어낼 위험도 없앰. 나중에 붙일 자리만 설계해 둠 (`docs/design/ai-service-design.md`)
 
 ## 화면과 브랜드
-아래 탭 4개(**오늘 · 이번 판 · 돌아보기 · 내 정보**)로 구성함. 첫 버전 앱은 화면 20개, 프로토타입은 화면 24개(다음 버전 포함).
+아래 탭 4개(**오늘 · 이번 판 · 돌아보기 · 내 정보**)로 구성함. 앱 화면은 v1.0 20개, v1.1 26개이고 프로토타입은 24개임.
 
 ```
 먹을 날 고르기 → 통 수 안내 → 레시피·보관 방법 고르기 → 만든 통 기록
@@ -68,9 +66,12 @@
 ```
 
 - 로고: 4 × 2 칸 한 주 달력 기호 + Pretendard Bold 글자 (`docs/plan/design/brand/mealroutine/`)
-- 색: 숲 초록 #1F4D3A + 라임 #B4E33F. 라임은 먹은 통에만 씀. 글꼴은 Pretendard
+- 색: 숲 초록 #1F4D3A + 라임 #B4E33F. v1.1 앱은 넓은 면에 연한 숲 초록을 쓰고 라임은 체크·진행률 같은 포인트에만 씀
+- 글꼴: 앱은 Pretendard, 홈페이지 제목은 G마켓 산스
+- 그림: 평면 단색 그림으로 통일함
 - 먹음·못 먹음 버튼은 같은 크기·모양으로 나란히 두고 색으로만 구분함
-- 먹음 사진 남기기(선택)는 사진을 기기 안에만 두고, 사진으로 무엇을 판정하지 않음
+- 먹음 사진: 평소에는 선택이고 기기 안에만 둠. v1.1 반 챌린지에서는 먹음을 누를 때 필수이며,  
+  서버에 저장해 같은 챌린지 참여자에게만 보임. 사진으로 무엇을 판정하지 않음
 
 ## 성공을 재는 숫자
 | 지표 | 계산 | 왜 보는가 |
@@ -95,10 +96,13 @@
 | 기획: 솔루션·사업 | 아이디어 65개 → 후보 26개 → 핵심 솔루션, 비즈니스 모델, 서비스기획서 | 완료 |
 | 기획: 요구·화면 | 이벤트 스토밍, PRD, 유저스토리, UI/UX 설계, 프로토타입, 랜딩페이지·프로토타입 배포 | 완료 (12-09) |
 | 설계 | 패턴 선정, 논리 아키텍처, 시퀀스, API 33개, 클래스, 데이터(표 21개), AI 자리, 전체 아키텍처(결정 기록 23개) | 완료 (12-11 ~ 12-12) |
-| 개발 | 첫 버전 v1.0: 화면 20개, 서버 API 17개, 아침 작업 1개, 시험 | 완료 (12-14, 조건부 PASS) |
+| 개발 v1.0 | 화면 20개, 서버 API 17개, 아침 작업 1개, 시험 | 완료 (12-14, 조건부 PASS) |
 | 브랜드 | 이름 MealRoutine, 로고, 숲 초록 색 (앱·랜딩·프로토타입 반영) | 완료 (12-14) |
-| 배포 | AWS 서버 1대에 docker compose로 올림, HTTPS 적용, 체험 계정 | 완료 (12-14) |
-| 자동 배포 | GitHub Actions로 서버 1대 자동 배포 (`/npd:cicd-compose`) | 다음 단계 |
+| 배포 v1.0 | AWS 서버 1대에 docker compose로 올림, HTTPS 적용, 체험 계정 | 완료 (12-14) |
+| 홈페이지 | 홈·서비스·브랜드 세 쪽으로 나눔, 새 첫 화면, 출시 알림 신청, 프로토타입과 함께 AWS 서버로 옮김 | 완료 (12-15) |
+| 개발 v1.1 | 회원가입·로그인·체험판, 반 챌린지, 돌아보기 달력·지난 판 | 로컬 시험 완료 (12-15) |
+| 배포 v1.1 | 새 로그인 방식과 사진 저장소를 포함해 서버에 올림 | 시작 전 |
+| 자동 배포 | GitHub Actions로 서버 1대 자동 배포 (`/npd:cicd-compose`) | 시작 전 |
 | 실사용 검증 | 부트캠프 수강생이 실제로 써 보고 소비 완료율 재기 | 시작 전 |
 
 - 이벤트 스토밍: 서비스 안에서 일어나는 일을 시간 순서로 늘어놓고 보는 방법
@@ -110,25 +114,34 @@
 - 실제 6명은 모두 지금도 도시락을 싸는 사람이라, "그래서 그만둔다"는 부분은 실제로 확인하지 못함
 - 솔루션이 문제를 "줄인다"는 말은 모두 검증 전 가설임. 솔루션 검증 인터뷰는 설문지만 준비했고 아직 하지 않음
 - 수익·비용·손익분기점·개발 기간 숫자는 모두 가정임
-- 개발 시험은 모두 통과했으나, 제품 검증에서 고친 화면을 다시 검증하지는 않음
-- 실제 카카오·구글 로그인과 휴대폰 알림은 아직 연결하지 않음 (AWS 계정 권한과 키가 필요함)
+- v1.0은 제품 검증에서 고친 화면을 다시 검증하지 않았고, v1.1은 제품 검증을 하지 않음
+- v1.1 브라우저 시험은 폭 390px만 확인함. 실제 휴대폰 카메라와 글꼴 200%는 확인하지 않음
+- 휴대폰 알림은 아직 실제로 가지 않음 (Firebase 키가 필요함)
 
 ## 남은 결정과 다시 손볼 것
-- **로그인**: 구글 로그인은 AWS 계정 권한 제한으로 보류함. 권한을 받은 뒤 연결 (`docs/deploy-compose/구글로그인-설정안내.md`). 카카오는 그다음
+- **v1.1 배포**: 서버에 올릴지와 시점을 정해야 함. 올리기 전에 배포 DB의 챌린지 줄 수 확인과 토큰 비밀 키 설정이 필요함
+- **챌린지 빈칸 메우기**: 먹음에 사진이 필수라, 판이 끝난 뒤 빈칸을 먹음으로 메울 길이 없음
+- **보관 기간과 법률**: 오래 안 쓴 체험판과 사진을 지우는 시점, 개인정보 처리방침 법률 검토가 남음
+- **로그인**: v1.1은 아이디·비밀번호로 가입함. 구글·카카오 로그인은 쓰지 않기로 함. 이메일을 받지 않아 비밀번호 찾기는 없음
 - **휴대폰 알림**: Firebase 키를 받은 뒤 연결. 지금 서버는 알림을 로그로만 남김
 - **운영 기반**: AWS ECS 등 정식 운영 기반은 실제 배포 단계 전에 정함 (지금은 서버 1대 compose)
-- 먹음 사진, 개발 범위 (가)·(나)안은 4주차 관문 때 실제 속도로 고르기로 함
 - 고객 범위를 넓히기 전에 만든 자료: 린캔버스 그림, 서비스기획서 PDF, 페르소나·유저저니맵 PPT
-- 개발 최종 보고서의 남은 이슈 4건·개선 4건 (아래 "알려진 문제")
+- 개발 최종 보고서의 남은 이슈 4건·개선 4건 (아래 "알려진 문제"·"알려진 개선 거리")
 
-## 개발·실행 (첫 버전 v1.0)
+## 개발·실행 (v1.0 + v1.1)
 
 ### 만든 것
-- 화면 20개: 판 짜기(01 ~ 05) → 통 기록(08·09) → 오늘 끼니 체크(10 ~ 13) → 보관 안내(14) →  
-  판 끝 돌아보기(15 ~ 17) → 다음 판(18·19) → 돌아보기·내 정보·탈퇴(20 ~ 22)
-- 서버 API 17개: 밀프렙 서비스(prep-service) 16개 + 레시피 안내 서비스(recipe-service) 1개
+| 항목 | v1.0 (배포됨) | v1.1 (로컬) |
+|-----|-------------|-----------|
+| 화면 | 20개 | 26개 (가입·로그인·챌린지 화면 6개 더함) |
+| 서버 API | 17개 | 35개 (prep-service 34개 + recipe-service 1개) |
+| 로그인 | 브라우저별 체험 계정 | 아이디·비밀번호 회원가입, 체험판 (가입하면 기록 이어짐) |
+
+- 기본 흐름: 판 짜기 → 통 기록 → 오늘 끼니 체크 → 판 끝 돌아보기 → 다음 판
+- 반 챌린지(v1.1): 가입한 사람은 누구나 만들고 초대 번호로 참여함. 닉네임·먹은 통 수·완료율·순위·사진이 참여자끼리 보임
+- 돌아보기(v1.1): 달력, 지난 판 목록, 먹음 사진
 - 아침 작업(prep-worker) 1개: 판 끝 판정 → 아침 알림 → 탈퇴 뒷정리 → 오래된 중복 막기 기록 정리
-- 로그인 토큰 확인 서비스(auth-verifier): 코드만 있고, 실제 로그인을 연결할 때 씀
+- 로그인 토큰 확인 서비스(auth-verifier): v1.1부터 서버가 서명한 토큰을 진입점에서 확인함
 
 ### 기술 스택
 | 영역 | 기술 |
@@ -136,17 +149,19 @@
 | 백엔드 | Python 3.15, FastAPI 0.168, SQLAlchemy 2.1, Alembic 1.20, uv 작업공간 |
 | 프론트엔드 | React 19, Vite 8, TypeScript 5.9, TanStack Query, PWA(서비스 워커 1개), 글꼴 Pretendard |
 | 데이터베이스 | PostgreSQL 18 (로컬·배포 모두 docker 컨테이너) |
-| 로컬 진입점 | nginx로 AWS 진입점(API Gateway) 흉내, 포트 8080 (`Bearer dev-{아이디}` 로그인 흉내) |
+| 로컬 진입점 | nginx로 AWS 진입점(API Gateway) 흉내, 포트 8080. auth-verifier로 로그인 토큰 확인 |
 | 가짜 서버 | Prism 2개 (화면만 따로 만들 때, 4010·4011) |
+| 로그인 (v1.1) | 비밀번호 argon2id, 접근 토큰 JWT 30분 + 갱신 쿠키 90일 |
 | 시험 | pytest(백엔드), vitest(화면), Playwright(브라우저 처음부터 끝까지) |
 | 배포 | AWS 서버 1대, docker compose, nginx(80·443), Let's Encrypt 인증서 |
-| 운영 설계 | AWS (ECS·RDS·Cognito+카카오·구글·FCM) — 정식 운영 때 만듦 |
+| 운영 설계 | AWS (ECS·RDS·FCM 등) — 설계 문서만 있고 아직 만들지 않음 |
 
 ### 사전 준비
 - Python 3.15 + uv 0.13 (`python -m uv`로 실행)
 - Node.js 22
 - Docker Desktop (docker compose)
 - `.env.example`을 `.env`로 복사한 뒤 비밀 값(O 표시)을 채움. `.env`는 git에 올리지 않음
+- `AUTH_TOKEN_SECRET`은 32바이트 이상 무작위 값으로 채움 (v1.1 로그인에 필요, 만드는 명령은 `.env.example`에 있음)
 
 ### 실행
 ```bash
@@ -157,7 +172,7 @@ docker compose ps
 # 2. DB 표 만들기 (처음 한 번, 표가 바뀐 뒤에도)
 python tools/run-local.py migrate
 
-# 3. 백엔드 기동 (prep-service 8001 · recipe-service 8000, /health 200까지 기다림)
+# 3. 백엔드 기동 (prep-service 8001 · recipe-service 8000 · auth-verifier 8002, /health 200까지 기다림)
 python tools/run-local.py start
 python tools/run-local.py status
 
@@ -184,41 +199,46 @@ docker compose down
 ```bash
 python -m uv run pytest                 # 백엔드 전체
 cd frontend && npm test                 # 화면 단위 시험
-cd e2e && npx playwright test           # 브라우저 처음부터 끝까지 (서비스를 먼저 띄움)
+# 브라우저 처음부터 끝까지 (서비스를 먼저 띄움)
+cd e2e && npx playwright test v11-auth.spec.ts v11-challenge.spec.ts --project=m390 --workers=1
 ```
+
+- v1.0용 `scenarios.spec.ts`는 로그인 방식이 바뀌어 깨질 것으로 예상됨. 새로 맞추는 일이 남음
 
 ### 주요 API (진입점 8080 기준, 전체는 docs/design/api/)
 | 방법 | 경로 | 하는 일 |
 |------|------|--------|
+| POST | /api/auth/signup · /login · /trial | 회원가입 · 로그인 · 체험판 시작 (v1.1) |
 | GET | /api/prep/today | 오늘 화면 값 (앱 열 때 판 끝 판정 포함) |
-| POST | /api/prep/plans | 판 시작 (첫 가입 포함) |
+| POST | /api/prep/plans | 판 시작 |
 | POST | /api/prep/plans/{planId}/containers/{containerId}/status-changes | 끼니 체크 (먹음·못 먹음·상해서 버림·되돌리기) |
 | POST | /api/prep/plans/{planId}/blank-fills | 판 끝 빈칸 메우기 |
 | GET | /api/prep/plans/{planId}/result | 판 결과 (소비 완료율·나만의 기준) |
+| GET | /api/prep/calendar | 돌아보기 달력 |
+| POST | /api/prep/challenges | 반 챌린지 만들기 (v1.1) |
+| GET | /api/prep/challenges/{challengeId}/progress | 반 화면: 참여자·완료율·순위 (v1.1) |
 | GET | /api/recipes/storage-guides/common | 공통 보관 안내 3줄 (로그인 없이) |
 
-### 시험 결과 (2026-12-14)
-| 항목 | 결과 |
-|------|------|
-| 최종 판정 | 조건부 PASS — 부트캠프 수강생 실사용 검증 가능 (조건은 최종 보고서 6장) |
-| 백엔드 시험 (pytest) | 741개 통과 |
-| 화면 시험 (vitest) | 222개 통과 (배포 준비 때 체험 계정을 넣은 뒤 238개 통과) |
-| API 시험 (진입점 경유) | 340줄 모두 PASS |
-| 브라우저 처음부터 끝까지 (Playwright) | 62개 모두 PASS |
-| 제품 검증 PO·SP | Critical 0, Major 7건(겹침 1) 고침, 고친 뒤 재검증은 안 함 |
-| 핵심 지표 | 소비 완료율 손계산 = 화면·DB 일치 |
+### 시험 결과
+| 항목 | v1.0 (12-14) | v1.1 (12-15) |
+|------|------|------|
+| 백엔드 (pytest) | 741개 통과 | 1,080개 통과 |
+| 화면 (vitest) | 238개 통과 | 331개 통과 |
+| 브라우저 (Playwright) | 62개 통과 | 새 기능 97개 중 96개 통과, 1개 건너뜀 (다시 돌린 결과 합침) |
+| API (진입점 경유) | 340줄 통과 | 따로 하지 않음 |
+| 제품 검증 | 조건부 PASS, 고친 뒤 재검증 안 함 | 하지 않음 |
 
-**상세 보고서**: [Final Report](docs/develop/test/final-report.md)
+- 상세: [v1.0 최종 보고서](docs/develop/test/final-report.md), [v1.1 브라우저 시험 1회차](docs/develop/test/e2etest-v11-1.md)
 
-### 알려진 문제
+### 알려진 문제 (v1.0 최종 보고서 기준)
 | # | 심각도 | 설명 |
 |---|--------|------|
 | 1 | Minor | 회원이 아닌 아이디로 탈퇴를 부르면 탈퇴 표시 줄이 생김 (화면·지표 영향 없음) |
 | 2 | Minor | 로컬 진입점 흉내(nginx)에서 502가 드물게 남 (59회 중 1회, 로컬 한정) |
 | 3 | Minor | 기준 통 수가 같은데 17 제목이 "고쳐졌어요"로 나올 수 있음 |
-| 4 | 확인 | 실제 카카오·구글 로그인, 토큰 만료, 휴대폰 알림은 아직 확인하지 못함 |
+| 4 | 확인 | 휴대폰 알림과, v1.1 접근 토큰 만료 뒤 자동 갱신의 실제 서버 동작은 아직 확인하지 못함 |
 
-### 알려진 개선 거리
+### 알려진 개선 거리 (v1.0 최종 보고서 기준)
 | # | 관점 | 설명 |
 |---|------|------|
 | 1 | SP | 13 날짜 줄에 먹을 날 시작 전 체크 칸 보이기 |
@@ -226,19 +246,19 @@ cd e2e && npx playwright test           # 브라우저 처음부터 끝까지 (�
 | 3 | PO | "되돌리기" 표시 시간이 짧음 |
 | 4 | PO | 다 먹은 뒤 "통을 더 만들었어요" 단추가 앱을 다시 열면 사라짐 |
 
-## 배포 (서버 1대, 2026-12-14)
+## 배포 (서버 1대, v1.0 기준)
 | 항목 | 내용 |
 |------|------|
-| 주소 | https://mealprep.16.176.230.108.nip.io (http는 https로 넘어감) |
 | 서버 | AWS 서버 1대 (Ubuntu, docker compose) |
-| 올린 것 | 화면, prep-service, prep-worker(매일 08:00 한국 시간), recipe-service, PostgreSQL, 문지기 nginx |
+| 올린 것 | 홈페이지, 프로토타입, 앱 v1.0 화면, prep-service, prep-worker(매일 08:00 한국 시간), recipe-service, PostgreSQL, 문지기 nginx |
 | 바깥에 연 곳 | 문지기 80·443만. 나머지는 서버 안에서만 통함 |
 | 인증서 | Let's Encrypt 무료 인증서 (만료 2027-03-14, 매주 월요일 03:00 자동 갱신 시도) |
 | 확인 | 공개 주소에서 체험 계정 시작 → 판 저장 → 먹음 체크 → 탈퇴까지 브라우저로 확인, 콘솔 오류 0 |
 
+- 홈페이지·프로토타입은 `python tools/deploy-sites.py`로 다시 올림
 - 주소의 `nip.io`는 서버 IP를 이름처럼 쓰게 해 주는 무료 서비스임
-- 체험 계정은 브라우저마다 `trial-`로 시작하는 번호를 만들어 씀. 본인 확인이 아니므로 민감한 기록은 남기지 않도록 안내 필요
-- 지금은 손으로 올림(git bundle 방식). 다시 올리는 법과 상세 결과는 [배포 결과서](docs/deploy-compose/compose-result.md)
+- 배포된 v1.0의 체험 계정은 본인 확인이 아니므로 민감한 기록은 남기지 않아야 함. v1.1에서 서버 서명 토큰으로 바꿈
+- 앱은 손으로 올림(git bundle 방식). 다시 올리는 법과 상세 결과는 [배포 결과서](docs/deploy-compose/compose-result.md)
 - 배포 구성 파일: `deployment/container/`(Dockerfile 3종), `deployment/compose/`(compose·nginx 설정)
 
 ## 폴더 구조
@@ -251,13 +271,13 @@ mealprep/
 ├── common/                      # 백엔드 공통 코드 (mealprep.common)
 ├── prep-service/                # 밀프렙 서비스 + 아침 작업(prep-worker)
 ├── recipe-service/              # 레시피·보관 안내 서비스 (내용 파일만 읽음)
-├── auth-verifier/               # 로그인 토큰 확인 서비스 (실제 로그인 연결 때 씀)
+├── auth-verifier/               # 로그인 토큰 확인 서비스 (v1.1 로그인에 씀)
 ├── frontend/                    # 화면 (React + Vite, PWA)
 ├── e2e/                         # 브라우저 처음부터 끝까지 시험 (Playwright)
 ├── test/design-contract/        # 설계 행위 계약 (spec 38개)
 ├── config/, docker/             # 로컬 설정, 진입점 흉내 설정
 ├── deployment/                  # 배포용 Dockerfile, compose·nginx 설정
-├── supabase/migrations/         # 랜딩 버튼 누른 수 기록 표
+├── supabase/migrations/         # 홈페이지 버튼 누른 수·출시 알림 신청 기록 표
 ├── docs/
 │   ├── plan/                    # 기획 (목차: docs/plan/README.md)
 │   │   ├── define/              # 정의·고객·문제 검증
@@ -265,19 +285,20 @@ mealprep/
 │   │   └── design/              # PRD·유저스토리, uiux/(명세·프로토타입), landing/, brand/(이름·로고)
 │   ├── design/                  # 기술 설계 (아키텍처, sequence/, api/, class/, database/, review/)
 │   ├── develop/                 # 개발 계획·결과, test/ 시험 보고서
-│   └── deploy-compose/          # 배포 결과서, 로그인 설정 안내
+│   ├── deploy-compose/          # 배포 결과서, 로그인 설정 안내
+│   └── 진행기록.md              # 날짜별 진행 기록
 ├── references/                  # 문서·발표자료·엑셀·프롬프트 작성 가이드
-└── tools/                       # 실행 도구(run-local.py, run-frontend.py), 발표자료 도구
+└── tools/                       # 실행(run-local.py, run-frontend.py), 사이트 올리기(deploy-sites.py), 발표자료 도구
 ```
 
 | 단계 | 먼저 볼 문서 |
 |-----|-----------|
 | 기획 | [docs/plan/README.md](docs/plan/README.md) (목차) |
 | 설계 | [docs/design/high-level-architecture.md](docs/design/high-level-architecture.md) |
-| 개발 | [docs/develop/dev-plan.md](docs/develop/dev-plan.md), [docs/develop/test/final-report.md](docs/develop/test/final-report.md) |
+| 개발 | [docs/develop/dev-plan.md](docs/develop/dev-plan.md), [v1.1 결정](docs/develop/v1.1-사용자팀결정-20261215.md), [최종 보고서](docs/develop/test/final-report.md) |
 | 배포 | [docs/deploy-compose/compose-result.md](docs/deploy-compose/compose-result.md) |
 
-- 랜딩·프로토타입 고친 뒤 다시 올리는 법: [landing/README.md](docs/plan/design/landing/README.md),  
+- 홈페이지·프로토타입 고친 뒤 다시 올리는 법: [landing/README.md](docs/plan/design/landing/README.md),  
   [prototype/README.md](docs/plan/design/uiux/prototype/README.md)
 
 ## 팀 (AI 에이전트 협업)

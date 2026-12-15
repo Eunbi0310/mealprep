@@ -52,6 +52,12 @@ class TestKey:
         }
 
 
+@pytest.fixture(autouse=True)
+def ignore_workspace_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """뿌리 `.env`(로컬 개발 값)가 시험에 섞이지 않게 함."""
+    monkeypatch.setitem(VerifierSettings.model_config, "env_file", None)
+
+
 @pytest.fixture(scope="session")
 def main_key() -> TestKey:
     return TestKey(KID)
@@ -103,6 +109,7 @@ def jwks(main_key: TestKey) -> FakeJwks:
 @pytest.fixture
 def settings() -> VerifierSettings:
     return VerifierSettings(
+        auth_verifier_mode="cognito",
         cognito_region=REGION,
         cognito_user_pool_id=POOL_ID,
         cognito_app_client_id=CLIENT_ID,

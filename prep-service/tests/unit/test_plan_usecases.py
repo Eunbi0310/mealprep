@@ -8,8 +8,8 @@ import pytest
 
 from mealprep.common.errors import BadRequestError
 from mealprep.common.time import FixedClock
-from mealprep.prep.member.domain.errors import ConsentRequiredError, MemberNotFoundError
-from mealprep.prep.member.domain.member import Member, SignupConsentRecord
+from mealprep.prep.member.domain.errors import MemberNotFoundError
+from mealprep.prep.member.domain.member import Member
 from mealprep.prep.member.domain.pending_cleanup import PendingCleanup
 from mealprep.prep.member.usecase.interfaces import MemberRepository, PendingCleanupRepository
 from mealprep.prep.plan.domain.container import ContainerSpec
@@ -42,7 +42,6 @@ RULES = PlanRules(
     standard_increase_step=1,
     standard_decrease_step=1,
 )
-CONSENT = SignupConsentRecord(over14_confirmed=True, privacy_policy_version="2026-12-01")
 
 
 class Uow(UnitOfWork):
@@ -193,14 +192,15 @@ class Cleanups(PendingCleanupRepository):
 @pytest.fixture
 def env() -> dict[str, object]:
     uow, members, plans = Uow(), Members(), Plans()
+    # v1.1: 회원은 가입·체험판이 만들고 판 시작은 만들지 않음 (D-60)
+    members.add_if_absent(Member(None, "sub-a", "2026-12-01", NOW))
     clock = FixedClock(NOW)
     executor = IdempotentExecutor(uow, Idem(), clock)
     return {
         "uow": uow,
         "members": members,
         "plans": plans,
-        "cleanups": (cleanups := Cleanups("sub-withdrawn")),
-        "start": StartPlanUseCase(executor, members, plans, Rules(), clock, cleanups),
+        "start": StartPlanUseCase(executor, members, plans, Rules(), clock),
         "menu": AddMyMenuUseCase(executor, members, plans, Rules()),
         "record": RecordContainersUseCase(executor, members, plans, Rules()),
         "adjust": AdjustContainerCountUseCase(executor, members, plans, Rules(), clock),
@@ -215,7 +215,6 @@ def command(**overrides: object) -> StartPlanCommand:
         "confirmed_container_count": 4,
         "suggested_container_count": 4,
         "guide_rule_no": 1,
-        "consent": CONSENT,
     }
     values.update(overrides)
     return StartPlanCommand(**values)  # type: ignore[arg-type]
@@ -237,25 +236,20 @@ def test_판_시작_범위_밖은_트랜잭션_없이_거절(env, overrides):
     assert env["uow"].began == 0
 
 
-def test_처음_보는_sub는_회원을_만들고_판은_통_기록_전(env):
+def test_회원이_있으면_판은_통_기록_전이고_회원은_새로_만들지_않음(env):
     result = env["start"].execute(command())
 
-    assert result.value.member_created is True
+    assert result.value.member_created is False
     assert result.status_code == 201
     plan = env["plans"].plans[result.value.plan_id]
     assert (plan.release_no, plan.rule_version) == ("v1.0", "2026.12-1")
 
 
-def test_동의가_없으면_회원도_판도_없음(env):
-    with pytest.raises(ConsentRequiredError):
-        env["start"].execute(command(consent=None))
-    assert env["members"].by_sub == {}
-
-
-def test_탈퇴_표시_sub는_동의_검사보다_먼저_회원_없음_D43(env):
+def test_회원이_없으면_MEMBER_NOT_FOUND이고_회원도_판도_만들지_않음_D60(env):
     with pytest.raises(MemberNotFoundError):
-        env["start"].execute(command(sub="sub-withdrawn", consent=None))
-    assert env["members"].by_sub == {}
+        env["start"].execute(command(sub="sub-none"))
+    assert set(env["members"].by_sub) == {"sub-a"}
+    assert env["plans"].plans == {}
 
 
 def test_진행_중_판이_있으면_거절(env):
@@ -304,7 +298,7 @@ def test_회원이_없으면_MEMBER_NOT_FOUND(env):
 
 def test_달력_기간_검사():
     members = Members()
-    members.add_if_absent(Member.sign_up("sub-a", CONSENT, NOW))
+    members.add_if_absent(Member(None, "sub-a", "2026-12-01", NOW))
     use_case = GetCalendarUseCase(Uow(), members, Reads(GuideBasis(False)), Rules())
 
     with pytest.raises(BadRequestError):
@@ -316,7 +310,7 @@ def test_달력_기간_검사():
 
 def test_안내는_규칙_값과_결정을_합침():
     members = Members()
-    members.add_if_absent(Member.sign_up("sub-a", CONSENT, NOW))
+    members.add_if_absent(Member(None, "sub-a", "2026-12-01", NOW))
     basis = GuideBasis(True, 4, True, "NOT_ENOUGH", ())
     use_case = GetPlanGuideUseCase(Uow(), members, Reads(basis), Rules(), PortionGuidePolicy())
 

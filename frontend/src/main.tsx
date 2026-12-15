@@ -8,7 +8,7 @@ import App from './App'
 const root = document.getElementById('root')
 if (!root) throw new Error('#root 없음')
 
-// 기기에 둔 로그인(cognito 토큰)을 먼저 이어 붙인 뒤 그림 (사용자 번호를 화면이 처음부터 알도록)
+// 갱신 쿠키로 접근 토큰을 먼저 받아 온 뒤 그림 (로그인 상태를 화면이 처음부터 알도록. 실패해도 그림: 01이 보임)
 void restoreLogin().finally(() => {
   createRoot(root).render(
     <StrictMode>

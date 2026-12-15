@@ -5,6 +5,8 @@
  * - 못 먹음: 11 아래 창, 누르기 2번 안 (UFR-PREP-190)
  * - 이어 간 날 수 알약은 v1.1이라 놓지 않음 (D-21)
  * - 먹음 사진(선택, D-26): 먹음 뒤 "방금 먹은 통" 줄에서 사진 남기기 · 빼기. 먹음을 되돌리면 그 통 사진도 빠짐
+ * - 챌린지 판(v1.1 C-6): "먹음"은 28 먹음 사진 아래 창으로 (사진 필수, 연결됐을 때만 남김). 못 먹음은 그대로
+ * - 우리 반 카드(P31): 참여 중이면 27로, 아니면 만들기 · 초대 번호 넣기
  * - 서버가 409 ALL_CONTAINERS_CHECKED로 체크를 거절하면 알림 띠 대신 12 아래 창을 바로 띄움 (상태 E)
  */
 import { useEffect, useRef, useState } from 'react'
@@ -14,8 +16,12 @@ import { useFeedback } from '@/components/common/feedbackContext'
 import { Icon, IconMark } from '@/components/common/Icon'
 import { MenuThumb } from '@/components/common/MenuThumb'
 import { NextBox } from '@/components/common/NextBox'
+import { cheerStageOf, Scene } from '@/components/common/Scene'
 import { SummaryCard } from '@/components/common/SummaryCard'
 import { ContainerCountSheet, type CountSheetMode } from '@/components/plan/ContainerCountSheet'
+import { ClassCard } from '@/components/challenge/ClassCard'
+import { ClassPhotoMissing } from '@/components/challenge/ClassPhotoMissing'
+import { EatenPhotoSheet, type EatenPhotoTarget } from '@/components/challenge/EatenPhotoSheet'
 import { MissSheet } from '@/components/plan/MissSheet'
 import { JustEatenRow } from '@/components/photo/JustEatenRow'
 import { justEatenOf } from '@/domain/photo/justEaten'
@@ -32,7 +38,6 @@ import { PATHS } from '@/router/screens'
 import { onOutboxRejected } from '@/services/outbox/rejections'
 import { formatDate, kstDateTime } from '@/utils/kstDate'
 import { MOTION_MS, replayClass, useAppear, useLargeText, vibrateTap } from '@/utils/motion'
-import restImage from '@/assets/images/g2-rest.jpg'
 import './TodayPage.css'
 
 /** 빠르게 두 번 누름 막기 (프로토타입 800ms) */
@@ -54,11 +59,14 @@ export default function TodayPage() {
   // 창을 연 때의 통 (닫히는 0.25초 동안 제목이 다음 통으로 바뀌지 않게)
   const [missBox, setMissBox] = useState<{ containerId: number; menu?: ContainerMenu | null } | null>(null)
   const [countMode, setCountMode] = useState<CountSheetMode | null>(null)
+  const [eatenTarget, setEatenTarget] = useState<EatenPhotoTarget | null>(null)
+  const [eatenOpen, setEatenOpen] = useState(false)
   const lastEatAt = useRef(0)
   const eatBtn = useRef<HTMLButtonElement>(null)
   const cardRef = useRef<HTMLElement>(null)
 
   const plan = today?.plan ?? null
+  const photoRequired = today?.challengePhotoRequired === true
   const { photos, addPhoto, dropPhoto } = usePlanPhotos(plan?.planId ?? null)
   const justEaten = plan && (phase === 'active' || phase === 'review') ? justEatenOf(plan.containers, view.todayIso) : null
 
@@ -107,6 +115,12 @@ export default function TodayPage() {
       setCountMode('ask')
       return
     }
+    if (photoRequired) {
+      // 챌린지 판: 사진과 함께 한 번에 남김 (보낼 목록을 거치지 않음)
+      setEatenTarget({ planId: today.plan.planId, containerId: todayBox.containerId, menu: todayBox.menu })
+      setEatenOpen(true)
+      return
+    }
     vibrateTap()
     replayClass(eatBtn.current, 'is-tok', MOTION_MS.tok)
     void changeStatus({ planId: today.plan.planId, containerId: todayBox.containerId, newStatus: 'EATEN', method: 'AT_THE_TIME', screenOpenedAt })
@@ -129,6 +143,20 @@ export default function TodayPage() {
     afterCheck(today, missBox.containerId, status)
   }
 
+  const onEatenDone = (target: EatenPhotoTarget) => {
+    setEatenOpen(false)
+    vibrateTap()
+    if (today) afterCheck(today, target.containerId, 'EATEN')
+  }
+
+  // 판이 이미 다 정해졌으면 12 "통을 더 만들었나요"로 (보낼 목록 거절과 같은 길)
+  const onEatenRejected = (code: string | null) => {
+    if (code !== 'ALL_CONTAINERS_CHECKED') return false
+    setEatenOpen(false)
+    setCountMode('ask')
+    return true
+  }
+
   const onSubmitCount = (count: number) => {
     setCountMode(null)
     if (!plan) return
@@ -144,7 +172,8 @@ export default function TodayPage() {
 
   const summary = stats && stats.made > 0 && <SummaryCard key="summary" stats={stats} cells={cells} heading={summaryHeading} ring={64} ended={phase === 'review'} />
 
-  const photoRow = justEaten && (
+  // 챌린지 판의 사진은 서버(반 화면)에 있어 기기 안 선택 사진 줄은 놓지 않음
+  const photoRow = justEaten && !photoRequired && (
     <JustEatenRow
       key="photo"
       container={justEaten}
@@ -158,7 +187,7 @@ export default function TodayPage() {
     <div className="today-group stack-s" key="today-group">
       <section ref={cardRef} className="card card-hero is-gray today-card" aria-labelledby="todayHead">
         <div className="today-card__top">
-          <MenuThumb menu={todayBox.menu} size={64} />
+          <MenuThumb menu={todayBox.menu} size={88} />
           <div className="today-card__text">
             <p className="today-card__head" id="todayHead">
               오늘의 통 · {todayBox.containerId}번째 통
@@ -185,6 +214,7 @@ export default function TodayPage() {
       </section>
       {photoRow}
       <NextBox next={plan ? nextContainerOf(plan.containers) : null} />
+      <Scene name={`cheer-${cheerStageOf(stats?.eaten ?? 0, stats?.made ?? 0, stats?.undecided ?? 0)}`} className="cheer-scene" />
     </div>
   )
 
@@ -236,8 +266,20 @@ export default function TodayPage() {
         )}
 
         {phase === 'none' && today && <RestView today={today} onNewPlan={() => navigate(PATHS.planDays, { state: { navDir: 'forward' } })} />}
+
+        {today && <ClassPhotoMissing today={today} />}
+        {today && <ClassCard />}
       </main>
 
+      <EatenPhotoSheet
+        open={eatenOpen}
+        target={eatenTarget}
+        method="AT_THE_TIME"
+        screenOpenedAt={screenOpenedAt}
+        onDone={onEatenDone}
+        onRejected={onEatenRejected}
+        onClose={() => setEatenOpen(false)}
+      />
       <MissSheet open={missOpen} containerId={missBox?.containerId ?? null} menu={missBox?.menu} onPick={onPickMiss} onClose={() => setMissOpen(false)} />
       <ContainerCountSheet
         open={countMode !== null}
@@ -299,7 +341,7 @@ function RestView({ today, onNewPlan }: { today: TodayResponse; onNewPlan: () =>
     <div className="stack-xxl" data-appear={appearing}>
       {dayBefore && <div className="card-info t-body1">내일 새 판을 시작해 볼까요?</div>}
       <div className="empty-state rest">
-        <img className="illust illust--small" src={restImage} alt="" width={200} height={160} />
+        <Scene name="rest" />
         {today.nextPlanDate && (
           <p className="t-h2 with-icon">
             <IconMark name="calendarClock" size={20} />
@@ -336,6 +378,7 @@ function TodaySkeleton() {
 function TodayLoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="empty-state" role="alert">
+      <Scene name="offline" />
       <p className="t-h3">오늘 기록을 불러오지 못했어요</p>
       <p className="t-body1 t-sub">연결을 확인한 뒤 다시 불러와 주세요.</p>
       <button type="button" className="btn btn-secondary" onClick={onRetry}>

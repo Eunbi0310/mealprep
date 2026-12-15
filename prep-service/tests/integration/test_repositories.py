@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from mealprep.prep.member.domain.member import Member, SignupConsentRecord
+from mealprep.prep.member.domain.member import Member
 from mealprep.prep.member.gateway.repositories import SqlAlchemyMemberRepository
 from mealprep.prep.settings import PrepSettings
 from mealprep.prep.shared.db import (
@@ -79,7 +79,7 @@ def test_보관_기간이_지난_기록만_지움(session_factory):
 def test_같은_sub_회원은_한_번만_들어감(session_factory):
     uow = SqlAlchemyUnitOfWork(session_factory)
     members = SqlAlchemyMemberRepository(uow)
-    member = Member.sign_up("sub-a", SignupConsentRecord(True, "2026-12-01"), NOW)
+    member = Member(None, "sub-a", "2026-12-01", NOW)
     with uow:
         first = members.add_if_absent(member)
         uow.commit()

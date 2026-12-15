@@ -1,0 +1,11 @@
+/* 동그란 프로필 그림 (G-2). 색은 토큰만 씀 */
+.profile-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden;
+  background: var(--c-surface); color: var(--c-dark); font-weight: var(--fw-bold); line-height: 1; vertical-align: middle; }
+.profile-avatar__img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.profile-avatar__initial { user-select: none; }
+/* 겹쳐 놓기 (달력 칸) */
+.profile-stack { display: inline-flex; align-items: center; }
+.profile-stack > .profile-avatar + .profile-avatar, .profile-stack > .profile-avatar + .profile-stack__more { margin-left: -5px; }
+.profile-stack .profile-avatar { box-shadow: 0 0 0 1.5px var(--c-white); }
+.profile-stack__more { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 3px;
+  border-radius: 8px; background: var(--c-dark); color: var(--c-white); font-size: 10px; font-weight: var(--fw-bold); line-height: 1; box-shadow: 0 0 0 1.5px var(--c-white); }

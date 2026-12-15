@@ -35,6 +35,17 @@ export async function listPhotos(sub: string, planId: number): Promise<PhotoReco
   }
 }
 
+/** 이 사용자의 사진 모두 (20 돌아보기 달력 · 지난 판 대표 사진) */
+export async function listAllPhotos(sub: string): Promise<PhotoRecord[]> {
+  const db = await deviceDb()
+  if (!db) return []
+  try {
+    return await db.getAllFromIndex('photos', 'bySub', sub)
+  } catch {
+    return []
+  }
+}
+
 function isQuotaError(e: unknown): boolean {
   return e instanceof DOMException && (e.name === 'QuotaExceededError' || e.code === 22)
 }

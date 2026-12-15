@@ -15,13 +15,49 @@ class CalendarDayEntry:
         plan_id: 판 번호
         container_id: 통 번호
         menu_name: 통에 복사해 둔 메뉴 이름 (없으면 None)
+        menu_image_key: 통에 복사해 둔 메뉴 그림 열쇠 (없으면 None)
         status: 그날 마지막으로 누른 상태
     """
 
     plan_id: int
     container_id: int
     menu_name: str | None
+    menu_image_key: str | None
     status: ContainerStatus
+
+
+@dataclass(frozen=True)
+class MenuLabel:
+    """메뉴 이름 + 그림 열쇠 (보이기만 하는 곳, G-4).
+
+    Attributes:
+        name: 이름
+        image_key: 그림 열쇠 (없으면 None)
+    """
+
+    name: str
+    image_key: str | None
+
+
+@dataclass(frozen=True)
+class EndedPlanItem:
+    """지난 판 한 줄 (P02).
+
+    Attributes:
+        plan_id: 판 번호
+        start_date: 시작 날 (먹을 날 첫 날)
+        end_date: 끝난 날 (판 결과의 끝난 날)
+        menus: 통에 복사된 메뉴 (이름은 겹침 없이 통 번호 차례, 이름이 같으면 앞선 통의 그림)
+        made_count: 만든 통 수 (판 결과 최신 값)
+        eaten_count: 먹은 통 수 (판 결과 최신 값)
+    """
+
+    plan_id: int
+    start_date: date
+    end_date: date
+    menus: tuple[MenuLabel, ...]
+    made_count: int
+    eaten_count: int
 
 
 @dataclass(frozen=True)
@@ -65,10 +101,12 @@ class MyMenuSummary:
     Attributes:
         my_menu_id: 내 메뉴 번호
         name: 이름
+        image_key: 그림 열쇠 (없으면 None)
     """
 
     my_menu_id: int
     name: str
+    image_key: str | None
 
 
 @dataclass(frozen=True)

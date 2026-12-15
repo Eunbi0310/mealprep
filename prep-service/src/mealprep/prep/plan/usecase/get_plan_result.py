@@ -2,7 +2,9 @@
 
 - 화면 값은 최신 값 (회사 지표는 확정 값). 완료율 = 먹음 ÷ 만든 통, 만든 통 0이면 None
 - 사 먹었다면 약 n원 = 먹은 통 × 점심값(설정 값), 먹은 통 0이면 None
-- 처음 본 시각을 남김 (판 번호 고유, 처음만, 지표 7). 챌린지 완주 여부는 v1.1 → None
+- 처음 본 시각을 남김 (판 번호 고유, 처음만, 지표 7)
+- v1.1 챌린지 완주 여부(`challenge_completed`): 참여 중 챌린지에 묶인 판이면 지금 통 상태로 셈
+  (만든 통 > 0 이고 빈칸 0, 빈칸 메우기·결과 고치기 뒤에도 최신 값). 묶이지 않은 판은 None
 - 판 기간(먹을 날)·이번 판 메뉴를 함께 줌 (D-41). 판을 잠글 때 통도 함께 읽으므로 DB 읽기는 늘지 않음
 - 다음 판 가장 작은 일수 `minDays` = max(1, 오늘 − 마친 날)를 늘 채움 (화면 18 숫자 맞추기 최소, D-45)
 """
@@ -11,6 +13,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from mealprep.common.time import Clock, kst_date
+from mealprep.prep.challenge.domain.challenge import judge_completion
+from mealprep.prep.challenge.usecase.plan_query import ChallengePlanQuery, NoChallenge
 from mealprep.prep.member.usecase.interfaces import MemberRepository
 from mealprep.prep.plan.domain.container import ContainerMenu
 from mealprep.prep.plan.domain.next_schedule import NextSchedule
@@ -57,6 +61,7 @@ class PlanResultView:
         lunch_price_won: 셈에 쓴 점심값
         standard: 이 판에서 정해진 나만의 기준 (답하기 전 None)
         next_schedule: 다음 판 일정
+        challenge_completed: 챌린지 판이면 완주 여부, 아니면 None
     """
 
     plan_id: int
@@ -67,6 +72,7 @@ class PlanResultView:
     lunch_price_won: int
     standard: StandardView | None
     next_schedule: NextScheduleSummary
+    challenge_completed: bool | None = None
 
 
 class GetPlanResultUseCase:
@@ -82,6 +88,7 @@ class GetPlanResultUseCase:
         judge: 판 끝 판정
         rules: 판 규칙 숫자 (점심값·기본 일수)
         clock: 시계
+        challenge: 챌린지 칸 질의 (완주 여부, 기본은 챌린지 없음)
     """
 
     def __init__(
@@ -95,7 +102,10 @@ class GetPlanResultUseCase:
         judge: JudgePlanEndUseCase,
         rules: PlanRulesSource,
         clock: Clock,
+        *,
+        challenge: ChallengePlanQuery | None = None,
     ) -> None:
+        self._challenge = challenge or NoChallenge()
         self._uow = uow
         self._members = members
         self._plans = plans
@@ -130,12 +140,13 @@ class GetPlanResultUseCase:
             standard = self._standards.find_by_plan(plan.id)
             schedule = self._schedules.find_by_plan(plan.id)
             self._results.record_first_view(plan.id, now)
+            display = result.display(rules.lunch_price_won)
             view = PlanResultView(
                 plan_id=plan.id,
                 no_container_record=result.no_container_record,
                 meal_dates=plan.meal_dates,
                 menus=tuple(plan.distinct_menus()),
-                display=result.display(rules.lunch_price_won),
+                display=display,
                 lunch_price_won=rules.lunch_price_won,
                 standard=StandardView.of(standard) if standard is not None else None,
                 next_schedule=NextScheduleSummary(
@@ -144,6 +155,13 @@ class GetPlanResultUseCase:
                     first_days=schedule.first_days if schedule is not None else None,
                     min_days=NextSchedule.min_days(result.ended_date, kst_date(now)),
                 ),
+                challenge_completed=self._completed(plan.id, display),
             )
             self._uow.commit()
             return view
+
+    def _completed(self, plan_id: int, display: ResultDisplay) -> bool | None:
+        if not self._challenge.photo_rule(plan_id).required:
+            return None
+        numbers = display.numbers
+        return judge_completion(numbers.made_count, numbers.blank_count)

@@ -11,7 +11,7 @@ from datetime import datetime
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
 
-from mealprep.prep.member.domain.member import ConsentStatus, Member, NotificationConsent
+from mealprep.prep.member.domain.member import AccountType, ConsentStatus, Member, NotificationConsent
 from mealprep.prep.member.domain.pending_cleanup import PendingCleanup
 from mealprep.prep.member.gateway.rows import MemberRow, PendingCleanupRow
 from mealprep.prep.member.usecase.interfaces import (
@@ -28,10 +28,10 @@ def _to_member(row: MemberRow) -> Member:
     return Member(
         member_id=row.member_id,
         sub=row.sub,
-        over14_confirmed=row.over14_confirmed,
         privacy_policy_version=row.privacy_policy_version,
         agreed_at=row.agreed_at,
         notification_status=ConsentStatus(row.notification_status),
+        account_type=AccountType(row.account_type),
     )
 
 
@@ -56,10 +56,10 @@ class SqlAlchemyMemberRepository(MemberRepository, MemberConsentRepository, Memb
             insert(MemberRow)
             .values(
                 sub=member.sub,
-                over14_confirmed=member.over14_confirmed,
                 privacy_policy_version=member.privacy_policy_version,
                 agreed_at=member.agreed_at,
                 notification_status=member.notification_status.value,
+                account_type=member.account_type.value,
             )
             .on_conflict_do_nothing(index_elements=[MemberRow.sub])
             .returning(MemberRow.member_id)
@@ -70,10 +70,10 @@ class SqlAlchemyMemberRepository(MemberRepository, MemberConsentRepository, Memb
         return Member(
             member_id=member_id,
             sub=member.sub,
-            over14_confirmed=member.over14_confirmed,
             privacy_policy_version=member.privacy_policy_version,
             agreed_at=member.agreed_at,
             notification_status=member.notification_status,
+            account_type=member.account_type,
         )
 
     def lock(self, member_id: int) -> None:

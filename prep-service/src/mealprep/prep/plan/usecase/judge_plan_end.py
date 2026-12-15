@@ -2,13 +2,16 @@
 
 - 트랜잭션은 부른 쪽 것을 씀 (자기 트랜잭션 없음). 판은 부른 쪽이 이미 잠가 읽음
 - 판 결과는 판 번호 고유 키 `ON CONFLICT DO NOTHING` → 두 번 불러도·API와 작업이 겹쳐도 1줄
-- 판 끝은 알림을 보내지 않음. 챌린지 완주 판정(사건 PlanResultRecorded 받는 쪽)은 v1.1
+- 판 끝은 알림을 보내지 않음. v1.1 챌린지 완주 판정: 이번에 판을 마칠 때 빈칸 0 + 통 기록 있음이면 완주로 묶인 참가에
+  남김 (D-65). 그 뒤 빈칸 메우기·결과 고치기는 반 화면이 지금 통 상태로 다시 셈
 """
 
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from mealprep.prep.challenge.domain.challenge import judge_completion
+from mealprep.prep.challenge.usecase.plan_query import ChallengeCompletionRecorder, NoChallenge
 from mealprep.prep.plan.domain.errors import PlanInProgressError
 from mealprep.prep.plan.domain.plan import Plan
 from mealprep.prep.plan.domain.plan_end_policy import PlanEndPolicy
@@ -45,9 +48,18 @@ class JudgePlanEndUseCase:
         plans: 판 저장소 (판 상태·끝 시각 저장)
         results: 판 결과 저장소
         policy: 판 끝 규칙
+        completion: 챌린지 완주 남기기 (기본은 챌린지 없음)
     """
 
-    def __init__(self, plans: PlanRepository, results: PlanResultRepository, policy: PlanEndPolicy) -> None:
+    def __init__(
+        self,
+        plans: PlanRepository,
+        results: PlanResultRepository,
+        policy: PlanEndPolicy,
+        *,
+        completion: ChallengeCompletionRecorder | None = None,
+    ) -> None:
+        self._completion = completion or NoChallenge()
         self._plans = plans
         self._results = results
         self._policy = policy
@@ -71,6 +83,8 @@ class JudgePlanEndUseCase:
         self._plans.save_containers(plan)
         result = PlanResult.from_plan(plan, self._policy.ended_date(plan, ended_at))
         if self._results.insert_if_absent(result):
+            progress = plan.progress()
+            self._completion.record_completion(plan.id, judge_completion(progress.made_count, progress.remaining_count))
             return PlanEndJudgement(PlanEndOutcome.ENDED, result)
         return PlanEndJudgement(PlanEndOutcome.ALREADY_EXISTS, self._results.find(plan.id) or result)
 

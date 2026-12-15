@@ -3,12 +3,12 @@
  * - showModal이라 뒤 화면은 누를 수 없음. Esc로도 닫힘, 닫히면 초점은 연 자리로 돌아감 (브라우저 기본)
  */
 import { useEffect, useRef } from 'react'
-import type { PhotoRecord } from '@/services/device/photoTypes'
 import { PhotoImage } from './PhotoImage'
 import './photo.css'
 
 interface PhotoViewerProps {
-  photo: PhotoRecord | null
+  /** 기기 사진(PhotoRecord)도, 반 사진(그림 파일만)도 받음 */
+  photo: { blob: Blob } | null
   alt: string
   caption: string
   onClose: () => void

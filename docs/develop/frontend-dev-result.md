@@ -241,3 +241,323 @@
 - 15의 "{날짜}에 판이 끝났어요"는 판 기간이 지난 때만 보임 (Prism 예시는 기간 안이라 안 나옴)  
 - Prism은 P17 409 PLAN_IN_PROGRESS 예시를 고를 수 없어 그 안내는 화면으로 보지 못함  
 - 글꼴 200% · 360px 폭은 화면으로 확인하지 않음
+
+## v1.1 프론트A (2026-12-15)
+
+### 한 일
+- FA-1: `npm run gen:api`로 `services/api/generated/prep-service.ts` 갱신 (A01 ~ A06·P28·P29 형 포함)  
+- FA-2 토큰 세션: `services/auth/tokenSession.ts` (접근 토큰 메모리, 앱 열 때 A04 한 번, 만료 10초 전 미리 갱신),  
+  `services/api/client.ts` (진입점 401 `UNAUTHORIZED`일 때만 A04 한 번 → 같은 요청 다시, 동시 401도 A04는 하나)  
+- FA-3: 01 첫 화면 단추 3개(회원가입·로그인·체험판으로 진행), 04 체험판 시작 아래 창(처리방침 동의, 14세 확인란 없음),  
+  23 회원가입(체험판 세션이면 P28), 24 로그인(잠금 429 문구), 옛 체험 번호 A06 한 번 옮김(`restoreSession`)  
+- FA-4: 21 계정 칸(닉네임·아이디 / 체험판 + 회원으로 바꾸기, P29)·로그아웃(A05, 체험판은 확인 창 먼저),  
+  22 지워지는 것에 "반 챌린지 사진" 추가, 05 처리방침 15-8 표대로 고침(14세 한 줄, 판 2026-12-15)  
+- 지움: Cognito·카카오·구글 코드(`AuthCallbackPage`, oidc 로그인, 소셜 단추 CSS·색 변수), 14세 확인란과 `consent` 값  
+- 03 판 시작: 로그인 없으면 서버 부르지 않고 01로 (고른 날·통 수는 기기에 그대로). 판 시작 `consent`는 늘 null  
+
+### 바꾼 파일 (프론트A 몫)
+- 새로: `pages/auth/{SignupPage,LoginPage}.tsx`·`auth.css`·`auth.test.tsx`, `services/auth/tokenSession.ts`·`.test.ts`,  
+  `services/api/authService.ts`, `hooks/useAuthActions.ts`, `domain/auth/validation.ts`·`.test.ts`  
+- 고침: `pages/start/StartPage.tsx`, `components/plan/SignupSheet.tsx`(·test), `pages/planNew/PlanCountPage.tsx`(·css·test),  
+  `hooks/usePlanCreation.ts`·`useSession.ts`·`planStateSync.test.tsx`·`relogin.test.tsx`, `store/{authSession,devSub,accountInfo,index}.ts`,  
+  `services/api/{client,errors,prepService}.ts`, `services/auth/login.ts`, `config/runtime.ts`, `tools/generate-runtime-env.sh`,  
+  `pages/privacy/PrivacyPage.tsx`, `pages/me/{MePage,WithdrawPage}.tsx`, `router/{index.tsx,screens.ts,screens.test.ts}`,  
+  `main.tsx`, `styles/variables.css`, `components/common/icons.ts`(logOut 한 줄), `domain/plan/planCreation.test.ts`  
+- 지움: `pages/auth/AuthCallbackPage.tsx`, `services/auth/login.test.ts`, `store/devSub.test.ts`, `store/accountInfo.test.ts`  
+- 공유 파일은 15-5 표의 내 줄만 (screens·router·errors)  
+
+### 실행한 명령과 결과
+| 명령 | 결과 |
+|-----|-----|
+| `npm run gen:api` | 성공 (prep·recipe 형 갱신) |
+| `npx vitest run` (frontend, 프론트B 시험 포함) | 32개 파일 304개 통과 (마지막 실행) |
+| `npx tsc -b` | 오류 0 (프론트B 파일 작업 중일 때 한 번 그쪽 시험 파일 미사용 변수 오류가 있었으나 그쪽에서 고침) |
+| `npm run build` | 성공 (precache 25개 파일, 1,438,468 바이트) |
+| 스텁 게이트 (`MOCK_`·`SAMPLE_`·`FAKE_`·TODO·FIXME·HACK, 내 파일) | 0건 |
+
+- 내 새 시험: 입력 검사(validation) 8, 토큰 세션 12 (옛 번호 옮김 4 포함, 401 갱신·동시 갱신·두 번째 401), 화면(01·23·24·21·05) 20  
+- `oxlint`: 내 파일 경고 0 (남은 경고는 프론트B 파일)  
+
+### 브라우저 확인 (Playwright, Prism 목업 + 가짜 갱신 401, 개발 서버 3001)
+- 확인함: 01에 단추 3개, "체험판으로 진행" 아래 창(처리방침 동의 뒤 시작) → A03 → 02로 이동, 23 가입 화면에 14세·이메일 칸 없음과  
+  빈 칸 오류 문구 표시, 앱 열 때 A04 성공이면 01을 건너뛰고 10으로 감  
+- 개발 서버는 `runtime-env.js`를 Playwright 가로채기로 덮어 써서 공유 파일은 건드리지 않음. 내가 띄운 Prism(4012)·개발 서버(3001)는 모두 멈춤  
+- Prism은 쿠키·토큰 내용을 흉내 내지 못해 쿠키 갱신 흐름은 화면으로 보지 못함 (시험 코드로만 확인)  
+
+### 못 한 것
+- 실제 백엔드로 가입 → 판 시작 → 로그아웃 → 로그인, 체험판 → 회원 전환 뒤 기록 유지: 못 함. 이 작업 중 백엔드(8001)가 꺼져 있었고  
+  백A의 "A-4 끝" 알림을 받지 못함. 알림 뒤 `AUTH_MODE=token MOCK_MODE=false`로 다시 확인 필요  
+- 화면에서 쿠키(`credentials: include`)가 진입점과 실제로 오가는지 (로컬 CORS 포함)는 미확인  
+- 접근 토큰이 메모리에만 있어, 오프라인에서 앱을 새로 열면 01이 보임 (v1.0은 기기에 로그인이 남았음). 트레이드오프로 남김  
+- `package.json`의 `oidc-client-ts`는 이제 안 쓰지만 잠금 파일을 건드리지 않으려고 빼지 않음 (정리 필요)  
+- `.env`의 `AUTH_MODE=dev`·`COGNITO_*`·`PRIVACY_POLICY_VERSION=2026-12-01`은 내 갈래 밖(.env.example은 백A)이라 고치지 않음.  
+  `generate-runtime-env.sh` 기본값은 `AUTH_MODE=token`, 처리방침 `2026-12-15`로 바꿈 (.env에 값이 있으면 .env가 이김)  
+- 글꼴 200%·360px 폭, axe 접근성 검사는 하지 않음 (e2e는 가디언 몫)  
+
+## v1.1 프론트B (2026-12-15)
+
+작성: 데브-프론트. 범위: dev-plan 15-5 프론트B (FB-1 ~ FB-4), 반 챌린지 화면 25 ~ 28 + 10·13·15 변경  
+
+### 한 일
+
+| 일감 | 내용 | 상태 |
+|-----|-----|-----|
+| FB-1 | 25 챌린지 만들기(시작일·일수 → 초대 번호 · 복사 · 공유), 26 초대 번호 넣기(`?code=` 링크, 찾기 → 참여) | 완료 (Prism 확인) |
+| FB-2 | 27 반 화면(닉네임·먹은 통·완료율·순위·사진 수 목록, 사진 모음 + 크게 보기, 그만두기) | 완료 (Prism 확인) |
+| FB-3 | 28 먹음 사진 아래 창(10·13 챌린지 판 "먹음"), 13 "먹음"으로 고치기, 15 빈칸에서 먹음 칸·"모두 먹음" 숨김, 10 "우리 반" 카드 | 완료 (시험 + 10 화면 Prism 확인. 28 아래 창은 브라우저 미확인) |
+| FB-4 | 실제 백엔드로 만들기 → 참여 → 먹음 사진 → 반 화면 | 완료 (아래 "실제 백엔드 확인") |
+
+- 챌린지 판 "먹음": 보낼 목록을 거치지 않고 P32 한 요청(multipart). `navigator.onLine` 거짓·연결 오류·시간 초과면  
+  "연결되면 다시 눌러 주세요", 기록 안 함. 성공하면 오늘 값(사본)에 먹음을 얹고 기기 사진 저장소에도 넣음  
+- 못 먹음·상해서 버림·되돌리기는 지금처럼 P11(보낼 목록). 챌린지 밖 판은 변화 없음(누르기 1번, 사진 선택)  
+- 체험판 403 `MEMBER_ACCOUNT_REQUIRED` → "회원가입하면 지금 기록이 그대로 이어져요" + 23 가입 화면 길  
+- 409 `CHALLENGE_ALREADY_JOINED`(`context.challengeId`) → 참여 중인 반으로 가는 길  
+- 우리 반 카드 조회(P31)가 실패하면 카드만 안 그림 (끼니 체크와 무관)  
+- P32·P34는 본문이 JSON이 아니라 `challengeService`에서 부름. 공통 `apiRequest`와 같은 규칙(머리글, ApiError, 401 때 갱신 한 번)  
+
+### 바꾼 파일
+
+- 새로 만듦  
+  - `pages/challenge/` ChallengeNewPage·ChallengeJoinPage·ChallengeBoardPage·challenge.css·challenge.test.tsx  
+  - `components/challenge/` InviteCodeCard·ParticipantList·PhotoGrid·EatenPhotoSheet(+css·test)·ClassCard·MemberRequiredNotice  
+  - `services/api/challengeService.ts`, `hooks/useChallenge.ts`, `hooks/useEatenPhoto.ts`  
+  - `domain/challenge/`(types·challenge·challenge.test), `config/challenge.ts`  
+  - 시험 `pages/today/TodayPage.challenge.test.tsx`, `pages/plan/PlanPage.challenge.test.tsx`,  
+    `pages/review/ReviewBlanksPage.challenge.test.tsx`  
+- 고침 (15-5 표 범위)  
+  - `pages/today/TodayPage.tsx`, `pages/plan/PlanPage.tsx`, `pages/review/ReviewBlanksPage.tsx`  
+  - `router/screens.ts`(25·26·27 줄, 28 아래 창), `router/index.tsx`(3줄), `router/screens.test.ts`(끝에 시험 1개)  
+  - `services/api/errors.ts`(챌린지·사진 코드 7개를 `KNOWN_CODES` 끝에)  
+- 표에 없지만 고침: `components/photo/PhotoViewer.tsx`(받는 형을 `{ blob }`으로 넓힘, 기존 사용처 그대로)  
+- `hooks/useContainerActions.ts`·`hooks/useToday.ts`는 안 고침 (챌린지 먹음은 별도 훅 `useEatenPhoto`, 형은 생성 형 그대로)  
+- 생성 형(`generated/prep-service.ts`)은 프론트A가 만든 것을 그대로 씀 (다시 만들지 않음)  
+
+### 실행한 명령과 결과
+
+| 명령 | 결과 |
+|-----|-----|
+| `npx vitest run` (전체) | 32 파일 · 304개 통과, Unhandled Errors 2건(`pages/auth/auth.test.tsx`, 프론트A 파일에서 발생. 내 시험이 아님) |
+| 내 시험만 | domain 12 · pages/challenge 13 · EatenPhotoSheet 6 · Today 챌린지 7 · Plan 챌린지 2 · Review 챌린지 3 · screens 1 통과 |
+| `npx tsc -b` | 오류 0 |
+| `npx oxlint src` | 경고·오류 0 (EatenPhotoSheet 효과 안 setState 경고는 고침) |
+| `npm run build` | 성공. 미리 담기 1,438,468바이트 (한도 1,500,000, 여유 약 61KB) |
+| 스텁 게이트 (`MOCK_`·`SAMPLE_`·`FAKE_`·TODO·FIXME·HACK, 새 파일) | 0건 |
+
+### 브라우저 확인 (Playwright MCP, Prism 4010, 390 x 844, `MOCK_MODE=true`·`AUTH_MODE=dev`, 포트 3002)
+
+- 27 `/challenge/31`: 요약 카드, 순위 1위 밥심 100% · 2위 도시락왕(나) 60% · 순위 없는 새내기 맨 아래, 초대 번호 K7M 2QX,  
+  복사·공유 단추, 그만두기 글자 확인 (화면 그림 확인)  
+- 25 `/challenge/new`: 기본값으로 만들기 → "챌린지를 만들었어요" + 초대 번호 + 공유 단추  
+- 26 `/challenge/join?code=K7M2QX`: 번호 채워짐 → 안내 카드(12명 참여 중 · 만든 사람) + 참여하기 단추  
+- 10 `/today`: 아래쪽 "우리 반 7일 완주 챌린지" 입구 줄 보임  
+- Prism의 P34는 그림 대신 글자를 줘서 사진 칸은 깨진 그림으로 보임 (목업 한계, 실제 백엔드에서 확인 필요)  
+
+### 못 한 것 · 남은 문제
+
+- (처음 보고 때 못 했던 FB-4는 아래 "실제 백엔드 확인"에서 함)  
+- 실제 기기 카메라·앨범 고르개는 못 봄 (브라우저 시험은 파일 고르개에 사진 파일을 직접 넣음)  
+- 반 화면 사진 한 장씩 P34를 따로 받음 (한 번에 최대 30장). 실제 서버·기기에서 속도는 안 재 봄  
+- 사진 고르기 뒤 서버 한도(1MB, 긴 쪽 1080px) 안인지는 기존 `shrinkPhoto`(720px, 품질 0.8)에 의존 (큰 사진은 서버가 413)  
+- 13에서 판 기간이 끝난 챌린지 판의 "늦은 먹음 체크"는 13이 판 끝 뒤 상태 고치기를 막고 있어 사진 먹음 길이 없음 (기존 규칙 그대로)  
+- 15 빈칸을 챌린지 판에서 먹음으로 못 메우는 점은 안내 글로만 알림 (사용자 팀 확인 권장)  
+- 미리 담기 한도 여유가 약 61KB로 작음
+
+### 실제 백엔드로 이어 본 결과 (2026-12-15, 백A "A-4 끝" 알림 뒤)
+- 조건: 백A가 띄운 진입점(8080)·백엔드 사용(멈추지 않음), `AUTH_MODE=token MOCK_MODE=false`, 개발 서버 3000(확인 뒤 멈춤), Playwright  
+- 가입 → 판 시작: 23에서 A01 201 → 02 → 03 판 시작 P06 201 → 08. 갱신 쿠키 `mr_refresh` = HttpOnly·SameSite=Strict·Path=/api/auth  
+- 새로 고침: A04 200으로 로그인 복원, 판 화면 그대로. 21에 "프론트 (fa_tester01)"  
+- 로그아웃: A05 204 → 01. 새로 고침하면 A04 401 → 01 유지  
+- 로그인: 틀린 비밀번호 401 "아이디 또는 비밀번호가 맞지 않아요", 맞으면 A02 200 → 10 오늘  
+- 체험판 → 회원: A03 201 → 판 시작 → 21에서 P28 200 → 10. 전환 전후 sub 같음(26e2759c…), 판 번호 393·상태 BEFORE_RECORD 그대로,  
+  계정 종류 TRIAL → MEMBER, 21에 "전환 (fa_conv01)"  
+- 갱신 쿠키가 진입점과 오가는 것(로컬 CORS 쿠키 포함) 확인됨  
+- 고친 것: 로그아웃 직후 21의 P29가 세션 없이 다시 불려 401이 나던 것 → 로그인 상태일 때만 부름 (`MePage.tsx`)  
+- 다시 돌린 것: vitest 32개 파일 304개 통과, build 성공(precache 1,438,498 바이트)  
+- 못 한 것: 접근 토큰 만료 뒤 화면 자동 갱신(TC-113)은 실제 서버로 보지 못함(토큰 30분). 시험 코드로만 확인  
+- 시험으로 만든 계정 `fa_tester01`, `fa_conv01`(체험판에서 전환)이 로컬 DB에 남아 있음
+
+### 실제 백엔드 확인 (FB-4, 2026-12-15)
+
+조건: `http://127.0.0.1:8080` 진입점(`AUTH_MODE=token`) + 실제 prep-service. 화면은 포트 3000 dev 서버(진입점 허용 출처가 3000),  
+`MOCK_MODE=false`·`AUTH_MODE=token`(`public/runtime-env.js` 그대로). Playwright MCP, 390 x 844, 서로 다른 브라우저 컨텍스트 2개(호스트·게스트).  
+사진은 `e2e/fixtures/meal-small.jpg`. 계정·챌린지·기록은 시험용으로 로컬 DB에 남음 (아이디 `fbhost`·`fbguest` + 숫자 6자리).  
+
+| 단계 | 한 일 | 결과 |
+|-----|-----|-----|
+| 1 | 두 컨텍스트에서 화면 23으로 회원가입 | 둘 다 가입되고 `/plan/new/days`로 감 |
+| 2 | 호스트가 25에서 기본값(오늘 · 7일)으로 챌린지 만들기 | 만들어짐, 초대 번호 6자(`XV6 WP4`), 기간 12/15 ~ 12/21 |
+| 3 | 게스트가 26 `?code=` 링크로 열기 → 찾기 결과 → 참여하기 | "1명 참여 중 · 만든 사람 호스트65" 안내 → 참여됨 → 27 반 화면으로 감 (참여 2명) |
+| 4 | 각자 화면 02 → 03 → 08로 판 시작·통 7개 기록 | 둘 다 10 오늘로 감 |
+| 5 | 10 오늘 "먹음" → 28 아래 창 → 파일 고르기 → "먹음으로 남기기": 호스트 2번, 게스트 1번 | 아래 창이 열리고(사진 전에는 남기기 단추 눌리지 않음), 보낸 뒤 오늘 화면이 다음 통으로 바뀜 ("7통 중 1통 먹음" 등) |
+| 6 | 27 반 화면(게스트·호스트 각각) | 1위 호스트 7통 중 2통 29% 사진 2장, 2위 게스트 1통 14% 사진 1장, 두 화면에서 같은 순위. 사진 칸 3개 모두 실제 그림으로 그려짐(`naturalWidth` 400 x 300) |
+| 7 | 28에서 연결 끊기(컨텍스트를 오프라인으로) 후 "먹음으로 남기기" | "연결되면 다시 눌러 주세요" 표시, 사진은 창에 그대로. 연결을 되살려 다시 누르니 남겨져 "7통 중 3통 먹음" |
+| 8 | 체험판 계정(01 "체험판으로 진행" → 04에서 동의)이 25에서 만들기, 26에서 참여하기 | 둘 다 "반 챌린지는 회원가입 뒤에 할 수 있어요 / 회원가입하면 지금 기록이 그대로 이어져요" + "회원가입하기" 링크(`/signup`)가 나옴 (서버 403 `MEMBER_ACCOUNT_REQUIRED`) |
+
+- 10 오늘 아래 "우리 반 7일 완주 챌린지" 입구 줄이 양쪽 모두 보이고 누르면 27로 감  
+- 고친 코드 없음: FB-4 확인 중 화면 코드는 바꾸지 않았고, vitest·build는 앞 장의 결과(304개 통과 · 빌드 성공) 그대로  
+- 이 확인에서 안 본 것: 사진 한 장 로딩 시간 측정, 30장 넘는 "사진 더 보기", 5명 넘는 반, 챌린지 기간이 끝난 뒤 화면  
+- 띄운 dev 서버(3000)·Prism 컨테이너는 멈춤. 백엔드(8001·8002·8080)는 내가 띄운 게 아니라 그대로 둠
+
+### 피드백 반영 F-2 · F-3 (2026-12-15)
+- F-2 25 챌린지 만들기: "반 이름" 칸 추가 (선택, 40자까지, 앞뒤 공백을 자르고 비거나 공백뿐이면 null로 보냄 → 서버가 "우리 반 n일 완주 챌린지").
+  40자 넘으면 만들기 단추가 눌리지 않고 안내 글이 나옴. 27 제목 · 26 안내 카드는 서버가 준 name을 그대로 보임 (기존 코드)
+- F-3 20 돌아보기 다시 구성: 맨 위 달력(달 앞뒤 단추, 첫 판 시작한 달 앞 · 이번 달 뒤로는 못 감), 기록 있는 날에 먹은 통 수 표시와
+  기기 사진 한 장 깔기, 날을 누르면 그날 통 상태 + 사진(기기 사진 + 내가 반에 남긴 사진 P33/P34) 아래 창.
+  달력 아래 기존 "최근 판 결과 · 나만의 기준 · 다음 판 예정일" 카드 유지, 맨 아래 "이전 판" 카드 목록(P02, 기간 · 먹은 통 수 · 완료율 · 대표 사진, 누르면 17)
+- 새 파일: domain/history/month.ts(+test), services/api/historyService.ts, hooks/useHistory.ts, components/history/{HistoryCalendar,DayLookSheet,EndedPlanCard}.tsx, pages/history/HistoryPage.test.tsx
+- 생성 타입은 백B가 endDate를 더한 뒤 gen:api로 다시 만듦
+- 흔들리던 PlanPage.challenge 테스트: 병렬 실행 때 findBy 기본 1초가 모자란 것으로 보고 내 챌린지 테스트 5개 파일에 asyncUtilTimeout 5초를 둠
+- 확인 결과: tsc 0건, oxlint 내 파일 0건(useToday.ts 기존 경고 1건은 내 파일 아님), vitest 35파일 331개 통과(처리 안 된 오류 0), 빌드 통과 · 미리 받기 1,170,814바이트(한도 1,500,000)
+- 실제 백엔드(8080, 3000 개발 서버 읽기 전용 사용, 새 브라우저 칸 + 체험판 계정): 판 시작 → 먹음 1통 → 20에서 달력 15일에 "1통 먹음" 표시,
+  누르면 "1통 중 1통 먹음" 아래 창, P02 200 {"plans":[]} 확인
+- 못 해 본 것: 이전 판 카드 · 반 사진이 든 날 · 달 이동은 vitest만 (끝난 판이 있는 계정으로 실제 확인 안 함), F-2 실제 서버 이름 표시 확인 안 함
+
+### 사용자 화면 피드백 반영 F-1 · F-4 · F-5 와 D-2 (2026-12-15)  
+- F-1: 01 첫 화면 아래 단추 사이가 붙던 것을 `BottomCta spaced`(`.bottom-cta--gap`, 간격 토큰 `--spacing-m` 12px)로 벌림.  
+  처리방침 링크는 아래 고정 영역에서 본문 끝으로 옮겨 단추 3개(회원가입·로그인·체험판)만 남김. 로그인 화면(24)도 같은 간격  
+- F-4: 앱 그림을 프로토타입 평면 svg로 교체(g1·g2·g4와 메뉴 그림 6개). 옛 jpg 4개(g1·g2·g4·g5)와 webp 6개 삭제.  
+  `g3-empty.jpg`는 돌아보기(프론트B 구역)가 아직 import해서 남김 -> 프론트B가 `g3-empty.svg`로 바꾼 뒤 jpg 삭제 필요.  
+  svg 그림 5개(g1~g5)는 `frontend/src/assets/images/`, 메뉴 svg 6개는 `.../menu/`. 새 공용 아이콘 부품은 만들지 않음  
+  - 못 한 것: 프로토타입 화면(01·09·10)과 앱을 나란히 보고 3줄 안내 아이콘 등을 비교했으나 앱에 이미 있어 추가 아이콘은 넣지 않음.  
+    나머지 화면(빈 상태·카드 아이콘) 전수 비교는 하지 않음. 사용자에게 "투박함"이 아직 남는지는 확인 필요  
+- F-5: 적용하지 않고 비교 그림만 만듦. `docs/develop/design-compare/color-v11/compare-all.png`(3안 + 현재, 01·10·17)와  
+  `raw/` 원본, 대비 숫자는 같은 폴더 README.md. 안3(연한 숲 초록)은 면 위 회색 보조 글자 4.48로 4.5 미달  
+- D-2(TC-109c): 로그아웃 뒤 `/today`가 로딩 막대에서 멈춤. 원인 두 가지: 탭 화면에 로그인 확인이 없었고,  
+  `useToday`가 로그인 없이도 판 사본 조회를 기다림. 고침: `TabLayout`이 로그인 번호가 없으면 01로 보냄, `useToday` 대기 조건에 로그인 번호 반영.  
+  시험 `layouts/TabLayout.test.tsx` 3개 추가(세션 없으면 01 / 있으면 그대로 / 보다가 세션 지워지면 01).  
+  브라우저에서 갱신 401을 흘려 `/today` -> `/` 이동 확인(목업 서버, 실제 백엔드로는 TC-109c 다시 돌리지 않음)  
+- 실행: `npx tsc -b` 통과, `npx vitest run` 35파일 331통과(오류 0, auth.test 정리 대기 30ms 추가), `npm run build` 통과 precache 1,170,881 바이트(한도 1,500,000), oxlint 경고 0  
+- 내가 띄운 3001·Prism 4012는 멈춤(3000·8080은 건드리지 않음)  
+
+
+## 공유 그림·사용법 안내 (G-1 · G-6, 2026-12-15, 로컬까지·배포 안 함)
+
+### G-1 초대 공유
+- 링크 미리 보기: `frontend/index.html`에 앱 기본 og·twitter 태그, `public/og/app.png`(브랜드 og 그림 복사), `public/og/invite.png`(1200 x 630, `scripts/make-og-invite.mjs`로 만듦)  
+- `deployment/container/nginx.conf`: `/challenge/join`만 같은 index.html에 초대용 글·그림으로 바꿔 줌(sub_filter). 공개 주소는 실행 환경 변수 `PUBLIC_ORIGIN`(비우면 Host·X-Forwarded-Proto로 만듦, 값은 글자 검사)  
+- `Dockerfile-frontend`: nginx.conf를 템플릿으로 넣어 시작할 때 `${PUBLIC_ORIGIN}`만 채움. 배포 설정(compose·CDK)에서 `PUBLIC_ORIGIN`을 넘기는 일은 남음  
+- 공유 글(초대 한 줄·서비스 소개 한 줄·기간·초대 번호·링크, 링크는 맨 끝 하나, H-4): `domain/challenge/challenge.ts inviteShareText`  
+- "반에 공유"(`InviteCodeCard.tsx`): 창 없이 휴대폰은 공유 창, 그 밖은 글 복사. 모든 반이 `og/invite.png` 한 장을 씀  
+  (H-3: 처음 만든 초대 카드 미리 보기·그림 저장은 사용자 피드백으로 뺌)
+
+### G-6 사용법 안내
+- 따라하기: `components/guide/GuideCoach.tsx`(router 뿌리 틀에 한 번), 규칙 `domain/guide/guide.ts`, 단계·선택자 `config/guide.ts`, 기기 기억 `services/device/guideState.ts`(localStorage `mealroutine.guide.v1`)  
+- 막지 않는 방식: 어두운 막 없음, 초점 안 가져옴, 밝힌 곳은 그대로 눌림(누르면 단계 끝), 아래 창이 열리면 숨김, Esc는 이 단계 닫기, 말풍선은 밝힌 곳을 가리지 않는 쪽에 놓음  
+- 내 정보 "사용 방법 보기" → 새 화면 29 `/me/guide`(그림 6개, 반 챌린지 쓰는 법 포함, "따라하기 다시 시작")  
+- 화면 파일은 안 고치고 클래스 선택자로 밝힘(`.cal-grid .cal-day[aria-pressed]`, `.count-card`, `main .card-hero`, `.btn-eat`, `.app-header__title`). 그 화면 클래스를 바꾸면 `config/guide.ts`도 같이 확인
+
+### 확인한 것
+- vitest 전체 40파일 362개 통과(새로 만든 것 약 30개), tsc 통과, vite build·미리 받기 크기 검사(1.06MB) 통과  
+- nginx: nginx:stable-alpine 컨테이너에서 `nginx -t` 통과, `/challenge/join` og 태그 5종이 초대용으로 바뀌고 다른 주소는 기본, PUBLIC_ORIGIN 지정·비움(Host 기반) 모두 확인  
+- 실제 화면(Playwright 새 context, 폭 390, localhost:3000 + 실서버 8080): 체험판으로 처음~끝(먹을 날 → 통 수 → 통 기록 → 먹음 → 돌아보기) 안내가 단계마다 한 번씩 뜨고 끝낸 단계는 다시 안 뜸, 사용 방법 화면, 다시 시작. 회원가입 후 챌린지 만들기 → 공유 창 → 그림 저장(1080 x 1080 PNG), 반 화면에서도 같은 창  
+- 그림: `docs/develop/design-compare/feedback-2/guide-share/`
+
+### 못 한 것
+- 카카오톡·슬랙 등 실제 대화방 미리 보기(공개 주소 필요)  
+- 옛 e2e 62개 재실행 안 함(첫 방문 흐름에 말풍선이 떠 있을 수 있음 → e2e는 `mealroutine.guide.v1`에 skipped:true를 미리 넣는 것을 권장)  
+- 화면 읽기 프로그램·실제 휴대폰 확인 안 함. 글꼴 부분 집합(subset-fonts) 다시 안 돌림(ext가 받쳐 줌)  
+- 기존 이용자도 첫 접속에 한 번 안내가 뜸(구분할 값이 없음)
+
+
+## 프로필 · 챌린지 달력 (G-2 · G-3, 프론트B, 2026-12-15, 로컬까지·배포 안 함)
+
+### 만든 것
+- 프로필 기본 그림 8개(`assets/images/profile/p-*.svg`): 사람 얼굴 5개(머리 모양·모자만 다름, G-5 안1 그림체)와 음식 3개(밥·도시락 통·달걀).
+  이름은 "그림 1 ~ 8"로 성별·나이를 적지 않음. 열쇠 `p-face1~5`·`p-rice`·`p-lunchbox`·`p-egg`는 한 번 내보내면 바꾸지 않음. 모아 본 그림 `01-profile-avatars.png`
+- 내 정보(21): 계정 칸이 프로필 그림 + "프로필 그림 바꾸기" 단추가 되고 누르면 아래 창(`components/me/ProfileSheet.tsx`):
+  사진 올리기·바꾸기(가운데 정사각으로 잘라 512px, 512KB 안으로 품질을 낮춰 가며 굽기) · 기본 그림 고르기 · 닉네임 첫 글자로 · 사진 지우기. 체험판은 가입 안내만
+- `ProfileAvatar`: 사진(P38) → 고른 그림 → 첫 글자 차례, 사진을 못 받으면 아래 차례로. 순위 줄(27-v1 모양: 순위 · 얼굴 · 이름+나 · 완료율)과 사진 모음 칸에도 붙임
+- 챌린지 달력(27, P39): `ChallengeCalendar`(20 돌아보기 달력과 같은 틀, 날마다 얼굴 최대 3개 + "+n", 기간 밖 먹은 날도 눌림, 달 이동·화살표 키)와
+  `ChallengeDaySheet`(사람별 메뉴 그림·이름·사진, 사진은 P34 fetch). 계산은 `domain/challenge/calendar.ts`. 불러오기 실패는 달력 칸에서만 안내
+- 참여 안내(26): "참여하면 챌린지 판의 먹은 날·메뉴 이름·사진이 같은 반에 보여요". 처리방침: 프로필 줄과 같은 반에 보이는 것 문구 추가
+- 새로 읽기: 프로필을 바꾸면 내 계정·반 화면·사진·달력, 먹음 사진·그만두기·다시 참여 뒤에는 달력을 다시 읽음. 순위 줄 열쇠는 `participationId`
+- 고친 남의 파일 한 줄씩: `hooks/useEatenPhoto.ts`(달력 새로 읽기), `services/api/challengeService.ts`의 `rawRequest` 내보내기(프로필 사진 올리기에 씀, GB-3 범위)
+
+### 확인한 것
+- tsc 0건, vitest 48파일 418개 통과(내 새 시험 약 40개: 달력 계산 · 사진 줄이기 · 그림 목록 · 프로필 창 · 반 화면 달력 · 참여 안내 · 처리방침 · 내 정보 프로필 칸), vite build 통과(precache 1,078KB)
+- 실제 서버(8080, 0004 적용 뒤, 폭 390, Playwright `e2e/tests/gb-profile-calendar.spec.ts`): 회원 2명 가입 → 반 만들기·참여 → 메뉴 그림·이름을 붙인 판 →
+  4통 먹음(사진) → 한 명은 화면에서 그림 고르기·사진 올리기·바꾸기(서버 profile.photoId 확인), 한 명은 API로 그림 고르기 → 반 화면 순위·달력·날 아래 창·사진 모음.
+  그림: `docs/develop/design-compare/feedback-2/profile-calendar/01 ~ 08`. 시험 회원 pa·pb와 반 1개는 로컬 DB에 남김
+- 못 한 것: 얼굴 4명 이상("+n")·기간 밖 날짜·그만둔 사람 빠짐은 vitest만(실서버 미확인). 폭 360·글꼴 확대·화면 읽기 프로그램·실제 휴대폰 확인 안 함.
+  기본 그림 8개를 사용자 눈으로 고르는 일은 안 함(얼굴 모양은 단순함). 반 화면 위쪽 장면 그림 자리는 프론트D 몫
+
+
+## 메뉴 그림 (G-4, 프론트A, 2026-12-15)
+
+- 범위: dev-plan 15-11 GA-1 ~ GA-4. 그림 열쇠는 svg 파일 이름, 서버는 모양만 검사함 (D-82 ~ D-85)  
+- GA-1: `gen:api` 다시 만듦, `MenuThumb`가 `imageKey`를 먼저 보고(없으면 RECIPE만 이름으로, 나머지 첫 글자) 72·88px도 받음.  
+  `MenuStack`의 같은 메뉴 판정에 열쇠 포함. 열쇠 목록은 `components/common/menuImages.ts`  
+- GA-2: 08 메뉴 고르기에 그림 메뉴 6개(누르면 이름 + 열쇠를 P07로 저장 뒤 붙일 통 고르기, 같은 메뉴가 이미 있으면 다시 저장 안 함),  
+  09에 음식 그림 12개 고르기(`PicturePicker`, 안 골라도 저장 = 첫 글자, 단추마다 이름). 안내 글은 `challengeBound`로 가름  
+  (`false`만 "나만 보는 이름이에요.", true · 모름은 "챌린지 반에도 보여요.")  
+- GA-3: `useAddMyMenu`가 이름 + 열쇠로 멱등 키를 비교, `asContainerMenu`·`MenuChoice`에 열쇠 (옛 기기 저장분은 null)  
+- GA-4: 돌아보기 지난 판 카드에 메뉴 그림 겹쳐 놓기(`menus`, 없으면 이름만), 그날 기록 통 줄에 메뉴 그림(`menuImageKey`)  
+- 음식 그림 12개 `f-*.svg`: `frontend/scripts/make-menu-art.py`로 만듦 (밥·국찌개·카레·볶음밥·파스타·샐러드·생선·달걀·고기구이·나물·샌드위치·면)  
+- 시험: vitest 418개 통과(전체), tsc·build 통과. 새 시험은 menuImages·MenuThumb·MyMenuSheet·menuPictures(돌아보기)·  
+  usePlanCreation(멱등 키)·planCreation. 브라우저: `e2e/tests/ga-menu-picture.spec.ts` 1개 통과 (실제 서버, 폭 390)  
+- 캡처: `docs/develop/design-compare/feedback-2/menu/` 00 ~ 05  
+- 보지 못한 것: 돌아보기 달력·지난 판 카드의 실제 화면(시험 코드로만 확인), 폭 360, 반(챌린지) 화면의 메뉴 그림(프론트B 몫),  
+  17 판 결과의 메뉴 그림(15-11 일감표에 없어 손대지 않음)
+
+## G-5 장면 그림 적용 (2026-12-15, 데브-프론트D)
+- 사용자가 고른 안1(평면 일러스트)을 앱 화면 전체에 적용함. 평면 단색만 쓰고 그라데이션 · 광택 · 3D · 실제 음식 사진은 쓰지 않음  
+- 그림 20장: frontend/src/assets/images/scene/*.svg (모두 4.6KB 이하, 합계 약 50KB)  
+  생성기 docs/develop/design-compare/feedback-2/illust-applied/gen_scenes.py (얼굴 4종, 머리 모양 · 피부색만 다름)  
+- 부품: components/common/Scene.tsx (꾸밈 그림이라 alt 비움 + aria-hidden, 못 불러오면 자리 없이 사라짐), cheerStageOf()  
+- 화면별 그림  
+  | 화면 | 그림 |  
+  |---|---|  
+  | 01 첫 화면 | start (도시락 든 사람 + 통 선반). 높이 780 이하 화면은 그림 폭을 줄여 단추를 첫 화면 안에 둠 |  
+  | 02 먹을 날 | days (달력 + 손 흔드는 사람) |  
+  | 03 통 수 | count (통 네 개) |  
+  | 10 오늘 | 오늘의 메뉴 그림 88px(MenuThumb), 먹은 만큼 바뀌는 응원 cheer-0 ~ 3 (0 안 먹음, 1 절반 전, 2 절반 넘음, 3 마지막 한 통) |  
+  | 10 쉬는 화면 · 13 쉬는 화면 | rest |  
+  | 13 이번 판 | week |  
+  | 17 판 결과 | 다 먹음 result-done, 아쉬움 result-miss (위로 + 새싹) |  
+  | 18 · 19 | blanks · reasons |  
+  | 20 돌아보기 비었을 때 | history-empty |  
+  | 23 로그인 · 24 가입 | login · signup |  
+  | 27 반 화면 | class (세 사람) |  
+  | 오류 · 끊김 · 없는 화면 | error (이번 판 · 판 결과 불러오기 실패), offline (오늘 불러오기 실패), notfound |  
+- 사용법 안내가 찾는 CSS 클래스(.cal-card, .count-card, main .card-hero 등)는 바꾸지 않음. 그림은 그 앞에 추가만 함  
+- 시험: Scene.test.tsx 13개 추가. 브라우저 캡처 e2e/tests/gc-illust.spec.ts (폭 390, 01 · 10은 360x740도 단추 위치 확인)  
+- 캡처: docs/develop/design-compare/feedback-2/illust-applied/  
+- 남은 확인: 쉬는 화면(rest) · 13 불러오기 실패는 실제 화면 캡처로 못 봄(rest는 모음 그림으로만 확인)  
+
+## 챌린지 연결 판의 먹음·사진 자동 반영 (H-1, 2026-12-15, 프론트)
+- 까닭: 판을 시작한 뒤 챌린지를 만들면 그 판이 연결되지 않아, 먹음은 사진 없이 기록되고 사진은 기기 안에만 남았음  
+  서버가 만들기(P30)·참여(P25) 때 겹치는 진행 중 판을 바로 연결하고, 오늘 값(P01) 통마다 challengePhotoId를 줌 (gen:api 다시 생성)  
+- 자동 올리기 (services/challenge/photoSync.ts + hooks/OutboxSyncBridge.tsx, 순수 가르기는 domain/challenge/photoSync.ts)  
+  - 대상: 연결된 판(challengePhotoRequired)에서 먹음이고 challengePhotoId가 null이며, 이 기기에 그 통 사진이 있는 통  
+  - 때: 오늘 값을 새로 받을 때(앱 열기·오늘 화면·만들기/참여 직후), 인터넷이 다시 연결됐을 때  
+  - 한 통씩 차례로(사슬), 한 번 올린 통은 다시 안 올림, 실패는 체크를 막지 않고 30초 뒤(연결 복구 때는 바로) 다시  
+  - 다른 회원 사진(저장 열쇠 sub 다름)은 후보에서 뺌. 값이 아예 없으면(옛 서버·기기 사본) 건드리지 않음  
+  - P32 method는 CORRECTION (이미 먹음인 통은 서버가 먹은 날짜를 그대로 두고 사진만 붙임)  
+- 사진 없는 먹음 통: 오늘·이번 판에 "반에 사진 올리기" 줄(components/challenge/ClassPhotoMissing.tsx). 먹음+사진 창을 attach 모드로 재사용  
+  (먹음을 오늘 값에 다시 얹지 않음). 안 올려도 먹음은 반에 셈  
+- 새로 읽기: 만들기·참여 뒤 오늘 값을 화면이 없어도 바로 다시 읽음. 먹음·되돌림(보낼 목록 처리)·사진 올림 뒤 반 화면·사진·반 달력·돌아보기 달력/그날 반 사진 무효화  
+  반 화면·사진·달력은 들어올 때마다 최신으로, 켜 둔 동안 60초마다 읽음(BOARD_REFRESH_MS)  
+- 만들기·참여 화면: 진행 중 판이 있으면 누르기 전에 LINK_RUNNING_PLAN_NOTE. 결과 문구는 countsFromNextPlan에 맞춤  
+  (false "하고 있던 판도 바로 반에 보여요", true "다음에 시작하는 판부터 세요")  
+- 문구: 09 메뉴 이름 안내(연결 안 된 판) "지금은 나만 봐요. 반 챌린지에 참여하면 반에도 보여요", 처음 사진 알림 띠·방금 먹은 통 줄·처리방침(사진·묶임 설명) 사실에 맞게 고침  
+- 타입: 통 challengePhotoId가 필수 값이 되어 새 통을 만드는 곳(planView·serverMerge·ContainersPage)과 시험 자료에 null을 채움  
+- 시험 결과 (실제로 돌림)  
+  - tsc -b 통과, vitest 51파일 447개 통과 (이번에 더한 것: domain photoSync 6, service photoSync 6, useChallenge 2, 만들기·참여 안내 4, 오늘 화면 자동 올리기·단추 2)  
+  - npm run build 통과 (precache 1,158,820 / 1,500,000 바이트)  
+  - e2e(실제 서버, 새 계정만 씀): TC-120 새 규칙으로 고침 + TC-120b 더함, 둘 다 통과  
+    TC-120b: 판 시작(API) → 화면에서 먹음 + 기기 사진 → 먹음(사진 없음) → 챌린지 만들기(안내 문구·자동 PUT 200) → 반 화면 먹은 통 2·사진 1  
+    → 오늘 화면 "반에 사진 올리기"로 2번 통 사진 → 반 화면 사진 2장 (같은 통 중복 올림 없음을 DB로 확인)  
+  - 캡처: docs/develop/design-compare/feedback-3/h1-1 ~ h1-5 (만들기 안내, 만든 뒤, 반 화면, 오늘 단추, 사진 2장)  
+- 마무리 보완 (사용자 팀 확인 뒤)  
+  1. 이번 판 "통 기록" 아래 창(연결된 판 · 먹음 통, components/challenge/ClassPhotoPart.tsx): 이 기기 사진을 보여 주고, 없고 반 사진 번호만 있으면(다른 기기)  
+     서버 사진(P34)을 받아 보여 줌. "사진 바꾸기" → 사진만 올리기 창(attach)으로 P32 교체. 기기 사진도 같이 바뀌고 반 사진 파일 캐시(challengePhoto)도 비움.  
+     먹은 날짜는 그대로(DB 확인). "사진 빼기"는 없음(반 사진을 지우는 길이 없음, 먹음을 되돌리면 빠짐). 반 사진도 없으면 "반에 사진 올리기"  
+  2. 서버가 4xx(401·408·429 제외)로 자동 올리기를 거절한 통: 이번 실행 동안 자동 재시도 멈춤(force여도), "반에 사진 올리기" 줄에 나옴.  
+     연결 끊김·401·408·429·5xx는 그대로 다시 시도. 다른 사진으로 올려 성공하면 거절 표시가 풀림  
+  3. "반에 사진 올리기" 줄: 번호와 메뉴 이름 위아래 두 줄, 오른쪽 글 "사진 올리기"(한 줄, aria-label은 "n번째 통 메뉴, 반에 사진 올리기" 그대로)  
+  - 같은 화면에 먹음 사진 창이 여러 개라 id 중복이 생겨 sheetId 속성으로 나눔(sheet-attach-photo-plan · -missing)  
+  - 브라우저 시험(실제 서버, 새 계정): TC-120 · TC-120b · TC-128 통과, TC-120c 새로 더해 통과 (서버 사진 보임 → 사진 바꾸기 → PUT 200, 서버 파일·내용 바뀜,  
+    먹은 시각 그대로, 반 친구(호스트) 브라우저에서 바뀐 사진 확인). 캡처 feedback-3/h1-6 ~ h1-9 (오늘 화면 줄은 h1-4)  
+- 못 본 것: 비행기 모드에서 돌아와 자동으로 올라가는 길(online 이벤트)은 vitest 안 단위로만 확인, 브라우저로는 안 봄.  
+  60초 갱신은 시간 흉내 시험으로만 확인(다른 사람 기록이 실제로 뜨는 두 브라우저 시험 안 함).  
+  4xx 거절 → 단추 길은 vitest(오늘 화면)로만 확인, 실제 서버로 거절을 만들어 보지 않음  

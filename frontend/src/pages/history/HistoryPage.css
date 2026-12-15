@@ -10,3 +10,24 @@
 /* 뼈대 (uiux 5-7): 카드 자리 + 원 그래프 자리 */
 .history-skeleton--summary { position: relative; height: 180px; }
 .history-skeleton--std { height: 64px; }
+
+/* F-3 달력 · 지난 판 (평면 단색, 라임은 먹은 통 수 표시에만) */
+.history-cal__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--spacing-m); }
+.history-cal__head .month { margin: 0; }
+.history-cal__nav { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--c-dark); display: inline-flex; align-items: center; justify-content: center; }
+.history-cal__nav:disabled { color: var(--c-gray-text); opacity: 0.4; }
+.history-day { overflow: hidden; }
+.history-day__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; opacity: 0.55; }
+.history-day__num { position: relative; font-weight: var(--fw-bold); }
+.history-day__eaten { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 3px; border-radius: 8px; background: var(--c-lime); color: var(--c-dark); font-size: 11px; line-height: 16px; text-align: center; font-weight: var(--fw-bold); }
+.history-day.has-record::after { display: none; }
+.legend .dot.is-eaten { background: var(--c-lime); }
+.history-day-sheet__photos { margin-top: var(--spacing-l); }
+.ended-list { display: grid; gap: var(--spacing-s); list-style: none; margin: 0; padding: 0; }
+.ended-card { display: flex; align-items: center; gap: var(--spacing-m); padding: var(--spacing-m); border-radius: var(--radius-card); background: var(--c-card); color: inherit; text-decoration: none; min-height: 88px; }
+.ended-card__thumb { flex: 0 0 64px; width: 64px; height: 64px; border-radius: 12px; background: var(--c-white); display: inline-flex; align-items: center; justify-content: center; overflow: hidden; color: var(--c-gray-text); }
+.ended-card__img { width: 64px; height: 64px; object-fit: cover; }
+.ended-card__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ended-card__menu-row { display: flex; align-items: center; gap: var(--spacing-s); min-width: 0; margin-top: 2px; }
+.ended-card__menu-row mp-menu-stack { flex: none; }
+.ended-card__menus { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

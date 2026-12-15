@@ -48,6 +48,7 @@ class MyMenuRow(Base):
     plan_id: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[str] = mapped_column(String(20))
     storage_info: Mapped[str] = mapped_column(String(16), server_default="UNVERIFIED")
+    image_key: Mapped[str | None] = mapped_column(String(30))
 
 
 class ContainerRow(Base):
@@ -64,6 +65,7 @@ class ContainerRow(Base):
     recipe_version: Mapped[int | None] = mapped_column(Integer)
     menu_name: Mapped[str | None] = mapped_column(String(40))
     my_menu_id: Mapped[int | None] = mapped_column(BigInteger)
+    menu_image_key: Mapped[str | None] = mapped_column(String(30))
 
 
 class ContainerStatusHistoryRow(Base):

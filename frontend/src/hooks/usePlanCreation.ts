@@ -1,20 +1,20 @@
 /**
- * 판 짜기 · 가입 · 만든 통 훅 (01 · 02 · 03 · 04 · 08 · 09 · 14)
+ * 판 짜기 · 만든 통 훅 (02 · 03 · 08 · 09 · 14, 가입·로그인은 hooks/useAuthActions)
  * - 가입 전에는 /api/prep/* 를 부르지 않음 (외부 시퀀스 01 SC7): 범위는 config/planDefaults, 달력은 오늘이 든 주부터
  * - 가입 뒤에는 P03 범위 · 안내, P04 · P05 달력
  * - 판 시작(P06)은 같은 내용으로 다시 누르면 같은 멱등 키 (끊김 · 5xx 뒤 판이 두 번 생기지 않음)
  * - 만든 통 기록(P09)은 기기 먼저 → 보낼 목록 (외부 시퀀스 04 3장)
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { FIRST_PLAN_DEFAULTS, type PlanRangesDefault } from '@/config/planDefaults'
-import { getRuntimeConfig } from '@/config/runtime'
 import type { MyMenuSummary, PlanGuideResponse, SnapshotContainer, TodayResponse } from '@/domain/plan/types'
 import { planCreationService } from '@/services/api/planCreation'
 import { prepService } from '@/services/api/prepService'
 import { ApiError } from '@/services/api/errors'
 import { recipeService } from '@/services/api/recipeService'
-import { hasLoginSession, startLogin, type LoginIntent, type LoginProvider } from '@/services/auth/login'
+import { hasLoginSession } from '@/services/auth/login'
+import { getSessionVersion, subscribeSession } from '@/services/auth/tokenSession'
 import { deviceDb } from '@/services/device/db'
 import {
   clearContainersForm,
@@ -43,31 +43,12 @@ const creationKeys = {
 
 /* ---------------------------------------------------------------- 로그인 */
 
-/** 이 기기에 로그인이 남아 있는지 (로그인 뒤 refresh로 다시 읽음) */
+/** 이 기기에 로그인이 남아 있는지 (가입·로그인·로그아웃으로 세션이 바뀌면 따라 바뀜) */
 export function useLoginState() {
-  const [loggedIn, setLoggedIn] = useState(hasLoginSession)
-  const refresh = useCallback(() => {
-    const now = hasLoginSession()
-    setLoggedIn(now)
-    return now
-  }, [])
+  useSyncExternalStore(subscribeSession, getSessionVersion)
+  const loggedIn = hasLoginSession()
+  const refresh = useCallback(() => hasLoginSession(), [])
   return { loggedIn, refresh }
-}
-
-/**
- * 로그인 시작 (dev는 바로 끝남, cognito는 Cognito 화면으로 떠남 → 돌아오면 페이지를 새로 열어 캐시가 비어 있음)
- * - 로그인이 바뀌면 판 짜기 쪽 조회(P03 · 달력)를 새로 받게 함 (GAP-13)
- */
-export function useLogin() {
-  const queryClient = useQueryClient()
-  return useCallback(
-    async (provider: LoginProvider, intent: LoginIntent) => {
-      const r = await startLogin(provider, intent)
-      if (r === 'done') invalidatePlanState(queryClient)
-      return r
-    },
-    [queryClient],
-  )
 }
 
 /** 01: 로그인이 풀린 기기에 남은 못 보낸 체크 수 (모든 사용자 몫) */
@@ -151,8 +132,6 @@ export interface StartPlanInput {
   confirmedContainerCount: number
   suggestedContainerCount: number
   guideRuleNo: number
-  /** 첫 가입일 때만 (04에서 만 14세 확인) */
-  over14Confirmed: boolean | null
 }
 
 /** P06 판 시작. 같은 내용으로 다시 보내면 같은 멱등 키 */
@@ -167,13 +146,8 @@ export function useStartPlan() {
         confirmedContainerCount: input.confirmedContainerCount,
         suggestedContainerCount: input.suggestedContainerCount,
         guideRuleNo: input.guideRuleNo,
-        consent:
-          input.over14Confirmed === null
-            ? null
-            : {
-                over14Confirmed: input.over14Confirmed,
-                privacyPolicyVersion: getRuntimeConfig().PRIVACY_POLICY_VERSION ?? '',
-              },
+        // v1.1: 회원은 가입(A01·A03)에서 만들어지고 동의도 거기서 받음. 판 시작은 회원을 만들지 않음 (D-60)
+        consent: null,
         oneContainerShortcut: false,
       }
       const sig = JSON.stringify(body)
@@ -208,6 +182,8 @@ export interface ContainersPlan {
   /** 안내 통 수 (03에서 정한 확정 통 수, 모르면 먹을 날 수) */
   suggestedCount: number
   myMenus: MyMenuSummary[]
+  /** 이 판이 챌린지에 묶였는지 (P01 challengeBound, 아직 모르면 null → 09 안내 글은 반에 보이는 쪽, D-85) */
+  challengeBound: boolean | null
 }
 
 export type ContainersPlanState =
@@ -217,7 +193,7 @@ export type ContainersPlanState =
   | { kind: 'ready'; plan: ContainersPlan }
 
 function fromStarted(s: StartedPlan): ContainersPlan {
-  return { planId: s.planId, mealDates: s.mealDates, suggestedCount: s.confirmedContainerCount, myMenus: [] }
+  return { planId: s.planId, mealDates: s.mealDates, suggestedCount: s.confirmedContainerCount, myMenus: [], challengeBound: null }
 }
 
 /** 판 사본(P01 `plan`)과 기기의 시작한 판 기록으로 08에서 쓸 판을 고름 */
@@ -232,6 +208,7 @@ export function pickContainersPlan(today: TodayResponse | null, started: Started
         mealDates: plan.mealDates,
         suggestedCount: same?.confirmedContainerCount ?? plan.mealDates.length,
         myMenus: plan.myMenus,
+        challengeBound: today?.challengeBound ?? null,
       },
     }
   }
@@ -250,13 +227,21 @@ export function useContainersPlan(): ContainersPlanState {
   return useMemo(() => pickContainersPlan(view.today, started, view.isLoading), [view.today, started, view.isLoading])
 }
 
-/** P07 내 메뉴 이름 적기. 같은 이름으로 다시 누르면 같은 멱등 키 */
+export interface AddMyMenuInput {
+  name: string
+  /** 고른 그림 열쇠 (안 골랐으면 없음 = 첫 글자) */
+  imageKey?: string | null
+}
+
+/** P07 내 메뉴 이름 적기. 같은 이름 · 같은 그림으로 다시 누르면 같은 멱등 키 (열쇠가 다르면 새 키) */
 export function useAddMyMenu(planId: number) {
-  const attempt = useRef<{ name: string; key: string } | null>(null)
+  const attempt = useRef<{ sig: string; key: string } | null>(null)
   return useMutation({
-    mutationFn: (name: string) => {
-      if (!attempt.current || attempt.current.name !== name) attempt.current = { name, key: newIdempotencyKey() }
-      return planCreationService.addMyMenu(planId, { name }, attempt.current.key)
+    mutationFn: ({ name, imageKey }: AddMyMenuInput) => {
+      const body: PrepBody<'addMyMenu'> = imageKey ? { name, imageKey } : { name }
+      const sig = JSON.stringify(body)
+      if (!attempt.current || attempt.current.sig !== sig) attempt.current = { sig, key: newIdempotencyKey() }
+      return planCreationService.addMyMenu(planId, body, attempt.current.key)
     },
     onSuccess: () => {
       attempt.current = null

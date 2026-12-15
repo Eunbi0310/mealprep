@@ -22,12 +22,14 @@ class AddMyMenuCommand:
         idempotency_key: 멱등 키
         plan_id: 판 번호
         name: 받은 이름 (앞뒤 빈칸 포함)
+        image_key: 그림 열쇠 (선택, 모양은 요청 DTO가 검사)
     """
 
     sub: str
     idempotency_key: str
     plan_id: int
     name: str
+    image_key: str | None = None
 
 
 @dataclass(frozen=True)
@@ -38,20 +40,32 @@ class MyMenuResult:
         my_menu_id: 내 메뉴 번호
         name: 다듬은 이름
         storage_info: 보관 방법 상태
+        image_key: 저장된 그림 열쇠 (없으면 None)
     """
 
     my_menu_id: int
     name: str
     storage_info: str
+    image_key: str | None = None
 
     def to_summary(self) -> Mapping[str, Any]:
         """멱등 키 응답 요약."""
-        return {"my_menu_id": self.my_menu_id, "name": self.name, "storage_info": self.storage_info}
+        return {
+            "my_menu_id": self.my_menu_id,
+            "name": self.name,
+            "storage_info": self.storage_info,
+            "image_key": self.image_key,
+        }
 
     @classmethod
     def from_summary(cls, summary: Mapping[str, Any]) -> MyMenuResult:
         """멱등 키 응답 요약에서 되살림."""
-        return cls(my_menu_id=summary["my_menu_id"], name=summary["name"], storage_info=summary["storage_info"])
+        return cls(
+            my_menu_id=summary["my_menu_id"],
+            name=summary["name"],
+            storage_info=summary["storage_info"],
+            image_key=summary.get("image_key"),  # 0004 전 멱등 기록에는 없음 → null
+        )
 
 
 class AddMyMenuUseCase:
@@ -92,7 +106,7 @@ class AddMyMenuUseCase:
             PlanEndedError: 판 끝남
         """
         length = self._rules.current().my_menu_name_length
-        draft = MyMenu.create(command.plan_id, command.name, length.min, length.max)
+        draft = MyMenu.create(command.plan_id, command.name, length.min, length.max, command.image_key)
         return self._executor.execute(
             owner_sub=command.sub,
             idempotency_key=command.idempotency_key,
@@ -110,4 +124,9 @@ class AddMyMenuUseCase:
         saved = self._plans.add_my_menu(draft)
         if saved.my_menu_id is None:
             raise ValueError("내 메뉴 번호가 채워지지 않음")
-        return MyMenuResult(my_menu_id=saved.my_menu_id, name=saved.name, storage_info=saved.storage_info)
+        return MyMenuResult(
+            my_menu_id=saved.my_menu_id,
+            name=saved.name,
+            storage_info=saved.storage_info,
+            image_key=saved.image_key,
+        )

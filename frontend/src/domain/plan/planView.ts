@@ -126,7 +126,7 @@ function resizeContainers(plan: PlanSnapshot, count: number): SnapshotContainer[
     let next = list.reduce((m, c) => Math.max(m, c.containerId), 0) + 1
     const lastOrder = Math.max(1, plan.mealDates.length)
     while (list.length < count) {
-      list.push({ containerId: next, mealDayOrder: lastOrder, status: 'UNDECIDED', checkedDate: null, menu: null })
+      list.push({ containerId: next, mealDayOrder: lastOrder, status: 'UNDECIDED', checkedDate: null, challengePhotoId: null, menu: null })
       next += 1
     }
     return list

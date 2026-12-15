@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { getSessionVersion, subscribeSession } from '@/services/auth/tokenSession'
 import { getSessionSub } from '@/store/authSession'
 import { todayKst } from '@/utils/kstDate'
 
-/** 지금 로그인한 사용자 번호 (로그인 전 null) */
+/** 지금 로그인한 사용자 번호 (로그인 전 null). 가입·로그인·로그아웃으로 세션이 바뀌면 따라 바뀜 */
 export function useSessionSub(): string | null {
-  const [sub] = useState(getSessionSub)
-  return sub
+  // 세션이 바뀔 때마다 달라지는 값으로 알아차리고, 실제 값은 getSessionSub가 줌
+  useSyncExternalStore(subscribeSession, getSessionVersion)
+  return getSessionSub()
 }
 
 const MINUTE_MS = 60_000

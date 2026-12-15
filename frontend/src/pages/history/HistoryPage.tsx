@@ -3,9 +3,16 @@
  * - 가장 최근에 마친 판(P01 lastPlanId)의 결과(P20) · 나만의 기준 · 다음 판 예정일
  * - 요약 카드를 누르면 17 (보기만). 판이 끝난 상태면 맨 위 "판 돌아보기" 띠
  * - 마친 판 없음: G3 그림 + "첫 판을 마치면 여기에서 돌아볼 수 있어요" (+ 진행 중이면 "이번 판 n통 중 m통 먹음")
- * - "지금까지" 카드(이어 간 날 수 알약)는 v1.1이라 놓지 않음 (D-21). [v1.1] 지난 판 목록도 없음
+ * - "지금까지" 카드(이어 간 날 수 알약)는 v1.1이라 놓지 않음 (D-21)
+ * - [F-3] 맨 위 달력(달 앞뒤 · 날 누르면 그날 통 상태와 사진 아래 창) + 맨 아래 지난 판 카드 목록(P02, 누르면 17)
  */
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { HistoryCalendar, type DayMark } from "@/components/history/HistoryCalendar";
+import { DayLookSheet } from "@/components/history/DayLookSheet";
+import { EndedPlanCard } from "@/components/history/EndedPlanCard";
+import { monthBounds, monthStartOf } from "@/domain/history/month";
+import { useDevicePhotos, useEndedPlans, useMonthRecords, useMyClassPhotosOf } from "@/hooks/useHistory";
 import { AppHeader } from "@/components/common/AppHeader";
 import { Icon, IconMark } from "@/components/common/Icon";
 import { MenuStack } from "@/components/common/MenuThumb";
@@ -22,9 +29,9 @@ import { usePlanResult } from "@/hooks/useReview";
 import { reviewEntryText, useStartReview } from "@/hooks/useStartReview";
 import { useTodayView } from "@/hooks/useToday";
 import { PATHS } from "@/router/screens";
-import { formatDate, rangeText } from "@/utils/kstDate";
+import { formatDate, rangeText, todayKst } from "@/utils/kstDate";
 import { useAppear } from "@/utils/motion";
-import emptyImage from "@/assets/images/g3-empty.jpg";
+import { Scene } from "@/components/common/Scene";
 import "./HistoryPage.css";
 
 export default function HistoryPage() {
@@ -50,6 +57,41 @@ export default function HistoryPage() {
     ? `지난 판 · ${rangeText(periodDays)}`
     : "지난 판";
   const menus = data?.menus ?? copy?.containers.map((c) => c.menu) ?? [];
+  // F-3 달력 · 그날 기록 · 지난 판
+  const [month, setMonth] = useState(() => monthStartOf(todayKst()));
+  const [dayOpen, setDayOpen] = useState<string | null>(null);
+  const records = useMonthRecords(month);
+  const devicePhotos = useDevicePhotos();
+  const ended = useEndedPlans();
+  const todayDate = todayKst();
+  const bounds = monthBounds(todayDate, records.firstPlanStartDate);
+  const marks = useMemo(() => {
+    const map = new Map<string, DayMark>();
+    for (const [date, containers] of records.byDate) {
+      const withPhoto = containers.find((c) => devicePhotos.has(`${c.planId}:${c.containerId}`));
+      map.set(date, {
+        eaten: containers.filter((c) => c.status === "EATEN").length,
+        photo: withPhoto ? (devicePhotos.get(`${withPhoto.planId}:${withPhoto.containerId}`)?.blob ?? null) : null,
+      });
+    }
+    return map;
+  }, [records.byDate, devicePhotos]);
+  const recordedSet = useMemo(() => new Set(records.recordedDates), [records.recordedDates]);
+  const classPhotos = useMyClassPhotosOf(dayOpen);
+  const dayContainers = dayOpen ? (records.byDate.get(dayOpen) ?? null) : null;
+  const dayClassPhotos = classPhotos.filter(
+    ({ photo }) =>
+      !(dayContainers ?? []).some((c) => c.containerId === photo.mealDayOrder && devicePhotos.has(`${c.planId}:${c.containerId}`)),
+  );
+  const pastPlans = (ended.data?.plans ?? []).filter((p) => p.planId !== lastPlanId);
+  const planPhotoOf = (planId: number): Blob | null => {
+    let first: { id: number; blob: Blob } | null = null;
+    for (const rec of devicePhotos.values()) {
+      if (rec.planId === planId && (!first || rec.containerId < first.id)) first = { id: rec.containerId, blob: rec.blob };
+    }
+    return first?.blob ?? null;
+  };
+  const showCalendar = !view.isLoading && !!today && (records.firstPlanStartDate !== null || records.recordedDates.length > 0);
   const nextDate =
     today?.nextPlanDate ?? data?.nextSchedule.scheduledDate ?? null;
   const showNow =
@@ -66,6 +108,27 @@ export default function HistoryPage() {
             {...reviewEntryText(review)}
             onStart={() => startReview(review)}
           />
+        )}
+
+        {showCalendar && (
+          <HistoryCalendar
+            month={month}
+            bounds={bounds}
+            today={todayDate}
+            recorded={recordedSet}
+            marks={marks}
+            loading={records.isLoading || records.daysPending}
+            onMonth={setMonth}
+            onDay={setDayOpen}
+          />
+        )}
+        {showCalendar && records.isError && (
+          <div className="card-info" role="alert">
+            <p className="t-body1">달력을 못 불러왔어요</p>
+            <button type="button" className="btn btn-text" onClick={records.refetch}>
+              다시 불러오기
+            </button>
+          </div>
         )}
 
         {(view.isLoading || (lastPlanId !== null && result.isPending)) && (
@@ -158,15 +221,24 @@ export default function HistoryPage() {
           </div>
         )}
 
+        {pastPlans.length > 0 && (
+          <section className="stack" aria-labelledby="ended-heading">
+            <h2 className="t-h2" id="ended-heading">
+              이전 판
+            </h2>
+            <ul className="ended-list">
+              {pastPlans.map((p) => (
+                <li key={p.planId}>
+                  <EndedPlanCard plan={p} photo={planPhotoOf(p.planId)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {!view.isLoading && lastPlanId === null && (
           <div className="empty-state">
-            <img
-              className="illust illust--small"
-              src={emptyImage}
-              alt=""
-              width={200}
-              height={160}
-            />
+            <Scene name="history-empty" />
             <p className="t-body1">첫 판을 마치면 여기에서 돌아볼 수 있어요</p>
             {showNow && nowStats && (
               <p className="t-body2 t-sub now-line">
@@ -185,6 +257,15 @@ export default function HistoryPage() {
           </div>
         )}
       </main>
+      <DayLookSheet
+        open={dayOpen !== null}
+        date={dayOpen}
+        containers={dayContainers}
+        failed={dayOpen !== null && records.failedDates.has(dayOpen)}
+        devicePhotos={devicePhotos}
+        classPhotos={dayClassPhotos}
+        onClose={() => setDayOpen(null)}
+      />
     </>
   );
 }

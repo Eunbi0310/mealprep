@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { pickContainersPlan } from '@/hooks/usePlanCreation'
-import { hasLoginSession, isKakaoInAppBrowser, kakaoExternalOpenUrl, startLogin, takeLoginIntent } from '@/services/auth/login'
+import { hasLoginSession } from '@/services/auth/login'
+import { clearSession, resetTokenSessionForTest, setSessionFromResponse } from '@/services/auth/tokenSession'
 import {
   clearPlanDraftData,
   loadContainersForm,
@@ -29,7 +30,7 @@ const boxes: SnapshotContainer[] = [1, 2, 3, 4].map((id) => ({
   containerId: id,
   mealDayOrder: Math.min(id, 3),
   status: 'UNDECIDED',
-  checkedDate: null,
+  checkedDate: null, challengePhotoId: null,
   menu: id === 1 ? asContainerMenu({ myMenuId: 77, name: '엄마표 제육' }) : null,
 }))
 
@@ -88,8 +89,26 @@ describe('08에서 쓸 판 고르기', () => {
     const s = pickContainersPlan(today(snapshot([]), 'BEFORE_RECORD'), started, false)
     expect(s).toEqual({
       kind: 'ready',
-      plan: { planId: 1043, mealDates: DAYS, suggestedCount: 4, myMenus: [{ myMenuId: 77, name: '엄마표 제육' }] },
+      plan: { planId: 1043, mealDates: DAYS, suggestedCount: 4, myMenus: [{ myMenuId: 77, name: '엄마표 제육' }], challengeBound: null },
     })
+  })
+
+  it('판이 챌린지에 묶였는지(challengeBound)를 09 안내 글용으로 넘김 (D-85)', () => {
+    const bound = { ...today(snapshot([]), 'BEFORE_RECORD'), challengeBound: true }
+    const free = { ...today(snapshot([]), 'BEFORE_RECORD'), challengeBound: false }
+    const get = (t: typeof bound) => {
+      const s = pickContainersPlan(t, started, false)
+      return s.kind === 'ready' ? s.plan.challengeBound : 'x'
+    }
+    expect(get(bound)).toBe(true)
+    expect(get(free)).toBe(false)
+    expect(pickContainersPlan(null, started, false)).toMatchObject({ plan: { challengeBound: null } })
+  })
+
+  it('그림 열쇠: 통 메뉴 모양으로 바꿀 때 따라가고, 옛 기기 저장분(열쇠 없음)은 null', () => {
+    expect(asContainerMenu({ myMenuId: 5, name: '카레', imageKey: 'f-curry' })?.imageKey).toBe('f-curry')
+    expect(asContainerMenu({ myMenuId: 5, name: '카레' })?.imageKey).toBeNull()
+    expect(asContainerMenu(null)).toBeNull()
   })
 
   it('기기 기록이 없으면 안내는 먹을 날 수', () => {
@@ -132,25 +151,19 @@ describe('기기에 두는 둘러본 값', () => {
   })
 })
 
-describe('로그인 (dev 모드 = 게이트웨이 입구 흉내, D-01)', () => {
-  it('가입 전에는 로그인 없음, 로그인하면 이 기기에 남음', async () => {
+describe('로그인 상태 (v1.1 토큰 세션)', () => {
+  afterEach(() => resetTokenSessionForTest())
+
+  it('가입 전에는 로그인 없음, 토큰을 받으면 로그인, 지우면 다시 없음', () => {
     expect(hasLoginSession()).toBe(false)
-    await expect(startLogin('kakao', { kind: 'startPlan', over14Confirmed: true })).resolves.toBe('done')
+    setSessionFromResponse({
+      accessToken: 'a.e30.c',
+      tokenType: 'Bearer',
+      expiresIn: 1800,
+      account: { accountType: 'TRIAL', loginId: null, nickname: null },
+    })
     expect(hasLoginSession()).toBe(true)
-    expect(takeLoginIntent()).toBeNull()
-  })
-
-  it('다른 사용자 번호로 남은 표시는 로그인으로 보지 않음', async () => {
-    await startLogin('google', { kind: 'relogin', over14Confirmed: true })
-    window.__runtime_config__ = { ...window.__runtime_config__, DEV_USER_SUB: 'tester-b' }
+    clearSession()
     expect(hasLoginSession()).toBe(false)
-  })
-
-  it('카카오톡 안 화면 알아보기와 밖에서 열기 주소', () => {
-    expect(isKakaoInAppBrowser('Mozilla/5.0 (Linux; Android 14) KAKAOTALK 10.8.0')).toBe(true)
-    expect(isKakaoInAppBrowser('Mozilla/5.0 (iPhone) Safari/604.1')).toBe(false)
-    expect(kakaoExternalOpenUrl('https://a.test/plan/new/count?x=1')).toBe(
-      'kakaotalk://web/openExternal?url=https%3A%2F%2Fa.test%2Fplan%2Fnew%2Fcount%3Fx%3D1',
-    )
   })
 })

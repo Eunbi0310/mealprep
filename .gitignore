@@ -54,3 +54,6 @@ deployment/compose/env/
 deployment/compose/certbot/
 deployment/compose/runtime/runtime-env.js
 deployment/compose/sites/
+
+# 로컬 챌린지 사진 저장 폴더 (사용자 사진, 올리지 않음)
+.data/

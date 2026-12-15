@@ -5,7 +5,7 @@ import { Children, useEffect, useRef, type ReactNode } from 'react'
  * - 본문 아래 여백 body.has-cta(버튼 2개면 has-cta-2)를 저절로 붙였다 뗌
  * - 실제 키를 재어 body에 --cta-h로 넘김: 글꼴을 크게 키운 기기에서도 본문 끝이 버튼 뒤에 숨지 않게 (global.css)
  */
-export function BottomCta({ children }: { children: ReactNode }) {
+export function BottomCta({ children, spaced }: { children: ReactNode; spaced?: boolean }) {
   const two = Children.count(children) > 1
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -26,7 +26,7 @@ export function BottomCta({ children }: { children: ReactNode }) {
     }
   }, [])
   return (
-    <div className="bottom-cta" ref={ref}>
+    <div className={spaced ? 'bottom-cta bottom-cta--gap' : 'bottom-cta'} ref={ref}>
       {children}
     </div>
   )

@@ -68,10 +68,10 @@ export function useTodayView(): TodayView {
       stats: today?.plan ? statsOf(today.plan.containers) : null,
       review: today ? reviewReadyOf(today, todayIso) : null,
       todayIso,
-      isLoading: !today && (isPending || copy.isPending) && !isError,
+      isLoading: !today && (isPending || (!!sub && copy.isPending)) && !isError,
       isError: !today && isError,
       fromDevice: !data && !!copy.data,
       refetch: () => void refetch(),
     }
-  }, [base, pending, todayIso, isPending, isError, data, copy.isPending, copy.data, refetch])
+  }, [base, pending, todayIso, isPending, isError, data, sub, copy.isPending, copy.data, refetch])
 }

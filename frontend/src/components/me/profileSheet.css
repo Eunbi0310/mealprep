@@ -1,0 +1,9 @@
+/* 21 프로필 아래 창 (G-2). 색은 토큰만 */
+.profile-sheet__now { display: flex; justify-content: center; margin: var(--spacing-m) 0; }
+.profile-sheet__photo { display: flex; flex-direction: column; gap: var(--spacing-s); }
+.profile-sheet__sub { margin-top: var(--spacing-l); }
+.profile-sheet__grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--spacing-s); margin: var(--spacing-s) 0 var(--spacing-m); justify-items: center; }
+.profile-pick { width: 56px; height: 56px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: transparent; display: inline-flex; align-items: center; justify-content: center; }
+.profile-pick.is-on { border-color: var(--c-dark); }
+.profile-pick:focus-visible { outline: 2px solid var(--c-dark); outline-offset: 2px; }
+.profile-sheet .error-text:empty { display: none; }

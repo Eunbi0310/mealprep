@@ -123,7 +123,7 @@ def test_SERVICE_NAME이_없어도_넣음():
 def test_서비스_표_이름과_포트_변수가_겹치지_않음():
     names = [spec.name for spec in run_local.SERVICES]
     port_vars = [spec.port_var for spec in run_local.SERVICES]
-    assert names == ["prep-service", "recipe-service"]
+    assert names == ["prep-service", "recipe-service", "auth-verifier"]
     assert len(set(port_vars)) == len(port_vars)
 
 
@@ -134,7 +134,11 @@ def test_서비스_표_포트_변수가_env_example에_있음():
 
 
 def test_서비스_표_앱_모듈이_소스에_있음():
-    sources = {"mealprep-prep": "prep-service/src", "mealprep-recipe": "recipe-service/src"}
+    sources = {
+        "mealprep-prep": "prep-service/src",
+        "mealprep-recipe": "recipe-service/src",
+        "mealprep-auth-verifier": "auth-verifier/src",
+    }
     for spec in run_local.SERVICES:
         module = spec.app.split(":", 1)[0]
         assert run_local.module_exists(ROOT_DIR / sources[spec.package], module), spec.app

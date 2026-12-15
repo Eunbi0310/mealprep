@@ -144,9 +144,18 @@ class Seeder:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def member(self, sub: str) -> int:
-        """가입한 회원."""
-        row = MemberRow(sub=sub, over14_confirmed=True, privacy_policy_version="2026-12-01", agreed_at=NOW)
+    def member(self, sub: str, *, login_id: str | None = None, nickname: str | None = None) -> int:
+        """회원 줄 하나. `login_id`를 주면 회원(MEMBER, 비밀번호 해시는 아무 문자열), 없으면 체험판(TRIAL)."""
+        is_member = login_id is not None
+        row = MemberRow(
+            sub=sub,
+            privacy_policy_version="2026-12-01",
+            agreed_at=NOW,
+            account_type="MEMBER" if is_member else "TRIAL",
+            login_id=login_id,
+            password_hash="seeded-not-a-real-hash" if is_member else None,
+            nickname=(nickname or "시험닉") if is_member else None,
+        )
         self.session.add(row)
         self.session.commit()
         return row.member_id

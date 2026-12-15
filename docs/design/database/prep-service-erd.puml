@@ -1,10 +1,12 @@
 @startuml prep-service-erd
 !theme mono
 
-title prep-service - Entity Relationship Diagram (PostgreSQL, 스키마 prep, 표 21개)
+title prep-service - Entity Relationship Diagram (PostgreSQL, 스키마 prep, 표 24개, v1.1 2026-12-15)
 
 ' 작성: 아키 / 2026-12-11 / 설계 Phase 2 Step 4 데이터 설계 (prep-service 담당)
 ' 근거: docs/design/class/prep-service.puml {X}Row 21개, docs/design/database/prep-service-schema.md (DDL)
+' v1.1 (2026-12-15): members 계정 칸·over14 뺌, auth_sessions·challenge_photos 더함, challenges 만든 사람 (Alembic 0002·0003)
+' v1.1 G-2·G-4 (2026-12-15): profile_photos, members·my_menus·containers 그림 열쇠 (Alembic 0004)
 ' 외래 키는 prep-service 안에서만. recipe-service 저장소 참조 0개 (recipe_id는 값 복사)
 ' 표기: <b>굵게</b> = 기본 키, <i>기울임</i> = 외래 키, <u>밑줄</u> = 고유. 선 = 외래 키 (서비스 안)
 
@@ -21,7 +23,15 @@ package "member 칸" {
     PK(member_id: BIGINT IDENTITY)
     --
     UNIQUE(sub: VARCHAR(64)) NOT NULL
-    over14_confirmed: BOOLEAN NOT NULL (참만)
+    account_type: VARCHAR(8) NOT NULL (TRIAL·MEMBER)
+    UNIQUE(login_id: VARCHAR(20)) (MEMBER만, 소문자)
+    password_hash: VARCHAR(255) (MEMBER만, argon2id)
+    nickname: VARCHAR(10) (MEMBER만)
+    converted_at: TIMESTAMPTZ
+    failed_login_count: SMALLINT NOT NULL
+    locked_until: TIMESTAMPTZ
+    legacy_claimable: BOOLEAN NOT NULL
+    profile_avatar_key: VARCHAR(30) (MEMBER만)
     privacy_policy_version: VARCHAR(20) NOT NULL
     agreed_at: TIMESTAMPTZ NOT NULL
     notification_status: VARCHAR(16) NOT NULL
@@ -38,6 +48,27 @@ package "member 칸" {
     created_at: TIMESTAMPTZ NOT NULL
     attempt_count: INTEGER NOT NULL
     last_tried_at: TIMESTAMPTZ
+  }
+
+  TABLE(auth_sessions, "auth_sessions\n(로그인 세션 / AuthSessionRow, v1.1)") {
+    PK(session_id: BIGINT IDENTITY)
+    --
+    FK(member_id: BIGINT) NOT NULL
+    UNIQUE(token_hash: CHAR(64)) NOT NULL (갱신 토큰 SHA-256)
+    created_at: TIMESTAMPTZ NOT NULL
+    last_used_at: TIMESTAMPTZ NOT NULL
+    expires_at: TIMESTAMPTZ NOT NULL
+  }
+
+  TABLE(profile_photos, "profile_photos\n(프로필 사진 / ProfilePhotoRow, v1.1)") {
+    PK(photo_id: BIGINT IDENTITY)
+    --
+    UNIQUE(FK(member_id: BIGINT)) NOT NULL
+    UNIQUE(storage_key: VARCHAR(80)) NOT NULL
+    byte_size: INTEGER NOT NULL
+    width: SMALLINT NOT NULL
+    height: SMALLINT NOT NULL
+    uploaded_at: TIMESTAMPTZ NOT NULL
   }
 }
 
@@ -101,6 +132,7 @@ package "plan 칸" {
     recipe_version: INTEGER
     menu_name: VARCHAR(40)
     FK(my_menu_id: BIGINT)
+    menu_image_key: VARCHAR(30)
   }
 
   TABLE(container_status_histories, "container_status_histories\n(통 상태 이력 / ContainerStatusHistoryRow)") {
@@ -133,6 +165,7 @@ package "plan 칸" {
     FK(plan_id: BIGINT) NOT NULL
     name: VARCHAR(20) NOT NULL
     storage_info: VARCHAR(16) NOT NULL
+    image_key: VARCHAR(30)
   }
 
   TABLE(plan_recipes, "plan_recipes\n(판 레시피 / PlanRecipeRow)") {
@@ -244,7 +277,24 @@ package "challenge 칸 (v1.1)" {
     UNIQUE(invite_code: VARCHAR(10)) NOT NULL
     start_date: DATE NOT NULL
     end_date: DATE NOT NULL
-    days: SMALLINT NOT NULL
+    days: SMALLINT NOT NULL (1 ~ 14)
+    FK(host_member_id: BIGINT) (만든 사람, 탈퇴하면 NULL)
+    created_at: TIMESTAMPTZ NOT NULL
+  }
+
+  TABLE(challenge_photos, "challenge_photos\n(챌린지 먹음 사진 / ChallengePhotoRow, v1.1)") {
+    PK(photo_id: BIGINT IDENTITY)
+    --
+    FK(member_id: BIGINT) NOT NULL
+    FK(plan_id: BIGINT) NOT NULL
+    FK(container_id: INTEGER) NOT NULL
+    UNIQUE(storage_key: VARCHAR(80)) NOT NULL
+    byte_size: INTEGER NOT NULL
+    width: SMALLINT NOT NULL
+    height: SMALLINT NOT NULL
+    uploaded_at: TIMESTAMPTZ NOT NULL
+    --
+    UNIQUE(plan_id + container_id)
   }
 
   TABLE(challenge_participations, "challenge_participations\n(챌린지 참가 / ChallengeParticipationRow)") {
@@ -294,6 +344,11 @@ challenges ||--o{ challenge_participations : "challenge_id (RESTRICT)"
 members ||--o{ challenge_participations : "member_id (CASCADE)"
 plans |o--o| challenge_participations : "plan_id + member_id"
 challenge_participations ||--o| challenge_period_ends : "participation_id (CASCADE)"
+members ||--o{ auth_sessions : "member_id (CASCADE)"
+members ||--o| profile_photos : "member_id (CASCADE)"
+members |o--o{ challenges : "host_member_id (SET NULL)"
+plans ||--o{ challenge_photos : "plan_id + member_id (CASCADE)"
+containers ||--o| challenge_photos : "plan_id + container_id (CASCADE)"
 
 note as N_FREE
   외래 키 없는 표 (까닭)
@@ -306,6 +361,7 @@ end note
 note as N_DELETE
   탈퇴 = DELETE members 1줄 → CASCADE로 판·통·이력·결과·기준·열람·예약·알림·참가 모두 지움
   + DELETE idempotency_records (sub) + INSERT pending_cleanups (sub), 한 트랜잭션
-  챌린지(반) 줄은 개인 기록이 아니라 남김
+  v1.1: 세션·사진 줄도 CASCADE. 사진 파일 폴더는 커밋 뒤 지움 (실패하면 아침 작업이 다시)
+  챌린지(반) 줄은 개인 기록이 아니라 남김 (만든 사람 칸만 NULL)
 end note
 @enduml

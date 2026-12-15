@@ -17,7 +17,7 @@ import type { PendingChange, PlanSnapshot, SnapshotContainer, TodayResponse } fr
 const DAYS = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']
 
 function c(containerId: number, status: SnapshotContainer['status'], checkedDate: string | null = null): SnapshotContainer {
-  return { containerId, mealDayOrder: Math.min(containerId, 5), status, checkedDate, menu: null }
+  return { containerId, mealDayOrder: Math.min(containerId, 5), status, checkedDate, challengePhotoId: null, menu: null }
 }
 
 function plan(containers: SnapshotContainer[], status: PlanSnapshot['status'] = 'IN_PROGRESS'): PlanSnapshot {

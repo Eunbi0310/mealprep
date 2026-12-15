@@ -101,6 +101,20 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'NETWORK_ERROR',
   'TIMEOUT',
   'UNKNOWN_ERROR',
+  // v1.1 인증 (프론트A)
+  'LOGIN_ID_TAKEN',
+  'INVALID_CREDENTIALS',
+  'LOGIN_LOCKED',
+  'REFRESH_TOKEN_INVALID',
+  'ALREADY_MEMBER',
+  // v1.1 챌린지·사진 (프론트B)
+  'MEMBER_ACCOUNT_REQUIRED',
+  'CHALLENGE_ALREADY_JOINED',
+  'PHOTO_REQUIRED',
+  'NOT_CHALLENGE_PLAN',
+  'PHOTO_TOO_LARGE',
+  'PHOTO_TYPE_NOT_ALLOWED',
+  'PHOTO_NOT_FOUND',
 ])
 
 function isRecord(value: unknown): value is Record<string, unknown> {

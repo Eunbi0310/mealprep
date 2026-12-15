@@ -8,7 +8,8 @@
   --c-gray: #B9B9B9;
   --c-white: #FFFFFF;
   /* 더한 색 (style-guide 1-4) */
-  --c-gray-text: #6E6E6E;
+  --c-gray-text: #686868;   /* 보조 글자. 연한 숲 초록 면(#EBF2ED) 위 4.90 (이전 #6E6E6E는 4.48) */
+  --c-surface: #EBF2ED;   /* 연한 숲 초록 면: 강조 카드·입구 카드·판 끝 카드 (F-5 안3, 2026-12-15) */
   --c-card: #F5F5F5;
   --c-line: #EDEDED;
   --c-error: #C62828;
@@ -87,13 +88,6 @@
   --dur-sheet: 300ms;
   --ease: ease-in-out;
   --ease-out: ease-out;
-
-  /* 로그인 버튼 (두 회사 지침 색, style-guide 1-4 4색 예외. 04 가입 안내에서만 씀) */
-  --c-kakao-bg: #FEE500;
-  --c-kakao-symbol: #000000;
-  --c-kakao-text: rgba(0, 0, 0, 0.85);
-  --c-google-border: #747775;
-  --c-google-text: #1F1F1F;
 
   /* 누르는 곳 최소 크기 (서비스 기준 48px) */
   --hit: 48px;

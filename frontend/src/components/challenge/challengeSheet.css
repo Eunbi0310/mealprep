@@ -1,0 +1,10 @@
+/* 28 먹음 사진 아래 창 */
+.eaten-photo { display: flex; align-items: center; gap: var(--spacing-l); margin: var(--spacing-l) 0; }
+.eaten-photo__preview { width: 120px; height: 120px; border-radius: var(--radius-input); object-fit: cover; background: var(--c-card); display: block; flex: none; }
+.eaten-photo__empty { width: 120px; height: 120px; border-radius: var(--radius-input); background: var(--c-card); color: var(--c-gray-text);
+  display: flex; align-items: center; justify-content: center; flex: none; }
+.eaten-photo .btn { flex: 1; }
+
+/* 반에 사진 올리기 줄: 번호와 메뉴 이름은 위아래 두 줄, 오른쪽 글은 한 줄 */
+.class-photo-missing__label > * { display: block; }
+.class-photo-missing__go { display: inline-flex; align-items: center; gap: var(--spacing-xs, 4px); white-space: nowrap; flex: none; }

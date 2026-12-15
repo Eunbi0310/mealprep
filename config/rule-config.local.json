@@ -33,6 +33,15 @@
     "notificationRetryWaitSeconds": 1,
     "notificationRetryMaxWaitSeconds": 8,
     "withdrawalCleanupStaleDays": 7,
-    "withdrawalMarkerHoldMinutes": 60
+    "withdrawalMarkerHoldMinutes": 60,
+    "challengeDays": {
+      "min": 1,
+      "max": 14
+    },
+    "challengeDefaultDays": 7,
+    "challengeStartWindowDays": 30,
+    "challengeInviteCodeLength": 6,
+    "challengeInviteCodeRetries": 5,
+    "challengePhotoListLimit": 30
   }
 }

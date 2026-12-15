@@ -12,3 +12,9 @@
 .erase-list li::before { content: "·"; position: absolute; left: 2px; font-weight: var(--fw-bold); }
 .busy-note { text-align: center; font-size: var(--font-size-body2); color: var(--c-gray-text); min-height: 44px; display: flex; align-items: center; justify-content: center; }
 .withdraw-error { justify-content: center; margin: 0 0 var(--spacing-s); }
+
+/* G-2 프로필 칸 (계정 줄 앞 동그란 그림, 누르면 프로필 창) */
+.account-profile { display: inline-flex; align-items: center; gap: var(--spacing-m); width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; min-height: 48px; }
+.account-profile__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.account-profile__hint { font-size: var(--font-size-body2); color: var(--c-gray-text); }
+.account-profile:focus-visible { outline: 2px solid var(--c-dark); outline-offset: 2px; }

@@ -9,6 +9,12 @@ API(prep-service)는 FCM을 부르지 않아 FCM 감싸기를 만들지 않음 (
 
 from mealprep.common.time import Clock
 from mealprep.common.web import CurrentUserDependency
+from mealprep.prep.challenge.gateway.challenge_repository import (
+    SqlAlchemyChallengePlanGateway,
+    SqlAlchemyPeriodEndRepository,
+)
+from mealprep.prep.challenge.usecase.end_challenge_period import EndChallengePeriodUseCase
+from mealprep.prep.challenge.usecase.interfaces import PhotoFolderEraser
 from mealprep.prep.member.gateway.repositories import SqlAlchemyMemberRepository, SqlAlchemyPendingCleanupRepository
 from mealprep.prep.member.gateway.rule_config import RuleConfigCleanupRulesSource
 from mealprep.prep.member.usecase.interfaces import CognitoGateway
@@ -44,6 +50,7 @@ from mealprep.prep.plan.usecase.get_plan_review import GetPlanReviewUseCase
 from mealprep.prep.plan.usecase.get_today import GetTodayUseCase
 from mealprep.prep.plan.usecase.interfaces import FcmGateway
 from mealprep.prep.plan.usecase.judge_plan_end import JudgePlanEndUseCase
+from mealprep.prep.plan.usecase.list_ended_plans import ListEndedPlansUseCase
 from mealprep.prep.plan.usecase.record_containers import RecordContainersUseCase
 from mealprep.prep.plan.usecase.record_reflection import RecordReflectionUseCase
 from mealprep.prep.plan.usecase.send_notifications import SendNotificationsUseCase
@@ -129,6 +136,8 @@ class PrepWiring:
         current_user: 사용자 머리글 의존성
         cognito: Cognito 계정 지우기 (탈퇴·탈퇴 뒷정리)
         fcm: FCM 알림 보내기 (prep-worker만, API는 None)
+        challenge_keep_days: 끝난 챌린지를 오늘 화면에 남기는 일수 (`CHALLENGE_BOARD_KEEP_DAYS`)
+        photo_eraser: 탈퇴 때 사진 폴더 지우기 (v1.1, 없으면 폴더를 지우지 않음)
     """
 
     def __init__(
@@ -140,6 +149,8 @@ class PrepWiring:
         *,
         cognito: CognitoGateway,
         fcm: FcmGateway | None = None,
+        challenge_keep_days: int = 7,
+        photo_eraser: PhotoFolderEraser | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._rules = RuleConfigPlanRulesSource(rule_reader)
@@ -147,6 +158,8 @@ class PrepWiring:
         self._cleanup_rules = RuleConfigCleanupRulesSource(rule_reader)
         self._cognito = cognito
         self._fcm = fcm
+        self._challenge_keep_days = challenge_keep_days
+        self._photo_eraser = photo_eraser
         self._clock = clock
         self._policy = PortionGuidePolicy()
         self._status_policy = ContainerStatusPolicy()
@@ -173,6 +186,11 @@ class PrepWiring:
         uow = self._uow()
         return GetCalendarUseCase(uow, SqlAlchemyMemberRepository(uow), SqlAlchemyPlanReadRepository(uow), self._rules)
 
+    def list_ended_plans(self) -> ListEndedPlansUseCase:
+        """P02 UseCase."""
+        uow = self._uow()
+        return ListEndedPlansUseCase(uow, SqlAlchemyMemberRepository(uow), SqlAlchemyPlanReadRepository(uow))
+
     def start_plan(self) -> StartPlanUseCase:
         """P06 UseCase."""
         uow = self._uow()
@@ -182,7 +200,7 @@ class PrepWiring:
             SqlAlchemyPlanRepository(uow),
             self._rules,
             self._clock,
-            SqlAlchemyPendingCleanupRepository(uow),
+            challenge=self._challenge(uow),
         )
 
     def add_my_menu(self) -> AddMyMenuUseCase:
@@ -210,8 +228,16 @@ class PrepWiring:
             self._clock,
         )
 
+    def _challenge(self, uow: SqlAlchemyUnitOfWork) -> SqlAlchemyChallengePlanGateway:
+        return SqlAlchemyChallengePlanGateway(uow, self._challenge_keep_days)
+
     def _judge(self, uow: SqlAlchemyUnitOfWork) -> JudgePlanEndUseCase:
-        return JudgePlanEndUseCase(SqlAlchemyPlanRepository(uow), SqlAlchemyPlanResultRepository(uow), self._end_policy)
+        return JudgePlanEndUseCase(
+            SqlAlchemyPlanRepository(uow),
+            SqlAlchemyPlanResultRepository(uow),
+            self._end_policy,
+            completion=self._challenge(uow),
+        )
 
     def get_today(self) -> GetTodayUseCase:
         """P01 UseCase."""
@@ -227,11 +253,15 @@ class PrepWiring:
             self._judge(uow),
             self._clock,
             SqlAlchemyNotificationRecordRepository(uow),
+            challenge=self._challenge(uow),
         )
 
     def change_container_status(self) -> ChangeContainerStatusUseCase:
         """P11 UseCase."""
-        uow = self._uow()
+        return self.change_container_status_on(self._uow())
+
+    def change_container_status_on(self, uow: SqlAlchemyUnitOfWork) -> ChangeContainerStatusUseCase:
+        """P11 UseCase를 주어진 트랜잭션에 만듦 (P32가 같은 트랜잭션에서 씀)."""
         plans = SqlAlchemyPlanRepository(uow)
         return ChangeContainerStatusUseCase(
             self._executor(uow),
@@ -243,6 +273,7 @@ class PrepWiring:
             self._status_policy,
             self._end_policy,
             self._clock,
+            challenge=self._challenge(uow),
         )
 
     def get_plan_review(self) -> GetPlanReviewUseCase:
@@ -271,6 +302,7 @@ class PrepWiring:
             self._judge(uow),
             self._end_policy,
             self._clock,
+            challenge=self._challenge(uow),
         )
 
     def record_reflection(self) -> RecordReflectionUseCase:
@@ -304,6 +336,7 @@ class PrepWiring:
             self._judge(uow),
             self._rules,
             self._clock,
+            challenge=self._challenge(uow),
         )
 
     def end_due_plans(self) -> EndDuePlansUseCase:
@@ -350,8 +383,19 @@ class PrepWiring:
         uow = self._uow()
         members = SqlAlchemyMemberRepository(uow)
         return WithdrawMemberUseCase(
-            uow, members, members, SqlAlchemyPendingCleanupRepository(uow), self._cognito, self._clock
+            uow,
+            members,
+            members,
+            SqlAlchemyPendingCleanupRepository(uow),
+            self._cognito,
+            self._clock,
+            photos=self._photo_eraser,
         )
+
+    def end_challenge_period(self) -> EndChallengePeriodUseCase:
+        """아침 작업 END_CHALLENGE_PERIOD UseCase."""
+        uow = self._uow()
+        return EndChallengePeriodUseCase(uow, SqlAlchemyPeriodEndRepository(uow))
 
     def send_notifications(self) -> SendNotificationsUseCase:
         """아침 작업 SEND_NOTIFICATIONS UseCase.
@@ -374,7 +418,7 @@ class PrepWiring:
         """아침 작업 RETRY_WITHDRAWAL_CLEANUP UseCase."""
         uow = self._uow()
         return RetryWithdrawalCleanupUseCase(
-            uow, SqlAlchemyPendingCleanupRepository(uow), self._cognito, self._cleanup_rules
+            uow, SqlAlchemyPendingCleanupRepository(uow), self._cognito, self._cleanup_rules, photos=self._photo_eraser
         )
 
     def purge_idempotency(self) -> PurgeExpiredIdempotencyRecordsUseCase:

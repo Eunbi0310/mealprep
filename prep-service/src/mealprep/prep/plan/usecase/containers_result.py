@@ -66,6 +66,7 @@ def container_summary(container: Container) -> dict[str, Any]:
             "recipe_id": menu.recipe_id,
             "recipe_version": menu.recipe_version,
             "my_menu_id": menu.my_menu_id,
+            "image_key": menu.image_key,
         },
     }
 
@@ -85,5 +86,6 @@ def container_from_summary(item: Mapping[str, Any]) -> Container:
             recipe_id=menu["recipe_id"],
             recipe_version=menu["recipe_version"],
             my_menu_id=menu["my_menu_id"],
+            image_key=menu.get("image_key"),  # 0004 전 멱등 기록에는 없음 → null (D-84)
         ),
     )

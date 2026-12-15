@@ -121,6 +121,7 @@ def test_P07_판_끝_전이면_앞뒤_빈칸_뺀_이름으로_확인_안_됨_201
     assert response.json() == {
         "myMenuId": response.json()["myMenuId"],
         "name": "엄마표 제육",
+        "imageKey": None,
         "storageInfo": "UNVERIFIED",
         "alreadyApplied": False,
     }
@@ -280,6 +281,7 @@ def test_P09_내_메뉴를_붙이면_번호와_이름을_통에_복사(api, befo
         "recipeVersion": None,
         "name": "엄마표 제육",
         "myMenuId": my_menu_id,
+        "imageKey": None,
     }
     assert response.json()["containers"][1]["menu"] is None
     row = seed.rows("select menu_kind, menu_name, my_menu_id from prep.containers where container_id = 1")[0]

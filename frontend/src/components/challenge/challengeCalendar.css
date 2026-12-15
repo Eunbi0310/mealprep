@@ -1,0 +1,34 @@
+/* 27 챌린지 달력 (G-3). 20 돌아보기 달력과 같은 틀, 색은 토큰만 씀 (연한 숲 초록 면 + 숲 초록, 라임은 쓰지 않음) */
+.ccal__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--spacing-m); }
+.ccal__head .month { margin: 0; }
+.ccal__nav { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--c-dark); display: inline-flex; align-items: center; justify-content: center; }
+.ccal__nav:disabled { color: var(--c-gray-text); opacity: 0.4; }
+.ccal__grid { column-gap: 2px; row-gap: 4px; }
+.ccal-blank { width: 100%; min-height: 54px; }
+.ccal-day { width: 100%; min-width: 0; min-height: 54px; padding: 4px 0 3px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: var(--c-dark);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; font: inherit; }
+.ccal-day__num { font-size: var(--font-size-body2); font-weight: var(--fw-bold); line-height: 1.2; }
+.ccal-day:disabled { cursor: default; color: var(--c-gray-text); }
+.ccal-day.is-outside:disabled { opacity: 0.55; }
+.ccal-day.has-eaten { background: var(--c-surface); border-color: var(--c-surface); cursor: pointer; }
+.ccal-day.has-eaten.is-outside { background: var(--c-card); border-color: var(--c-card); }
+.ccal-day.has-eaten:focus-visible { outline: 2px solid var(--c-dark); outline-offset: 2px; }
+.ccal-day.is-today .ccal-day__num { text-decoration: underline; text-underline-offset: 3px; }
+.ccal-day.has-eaten .profile-stack { min-height: 18px; }
+
+/* 그날 아래 창: 사람별 메뉴·사진 */
+.ccal-sheet__people { display: flex; flex-direction: column; gap: var(--spacing-l); margin-top: var(--spacing-m); }
+.ccal-person { display: flex; flex-direction: column; gap: var(--spacing-s); }
+.ccal-person__who { display: flex; align-items: center; gap: var(--spacing-s); font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.ccal-person__me { flex: none; padding: 0 var(--spacing-s); border-radius: var(--radius-pill); font-size: var(--font-size-caption); font-weight: var(--fw-bold); background: var(--c-dark); color: var(--c-white); }
+.ccal-meals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--spacing-s); }
+.ccal-meal { display: flex; align-items: center; gap: var(--spacing-m); min-height: 56px; padding: var(--spacing-s) var(--spacing-m); border-radius: var(--radius-input); background: var(--c-surface); }
+.ccal-meal__name { flex: 1; min-width: 0; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.ccal-meal__name.is-none { font-weight: var(--fw-regular, 400); color: var(--c-gray-text); }
+.ccal-meal__photo { flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: var(--radius-input); overflow: hidden; background: var(--c-card); }
+.ccal-meal__photo.is-empty { display: inline-flex; align-items: center; justify-content: center; font-size: var(--font-size-caption); color: var(--c-gray-text); }
+.ccal-meal__photo:focus-visible { outline: 2px solid var(--c-dark); outline-offset: 2px; }
+
+/* 순위 줄·사진 모음의 프로필 */
+.participant__face { flex: none; }
+.photo-cell__who { position: absolute; left: 4px; top: 4px; }

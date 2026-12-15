@@ -11,6 +11,9 @@ from pydantic.alias_generators import to_camel
 INT32_MAX = 2**31 - 1
 INT64_MAX = 2**63 - 1
 
+# 그림 열쇠(메뉴 그림·프로필 기본 그림) 모양. 서버는 목록을 모르고 모양만 검사함 (dev-plan D-83, DB 검사식과 같음)
+IMAGE_KEY_PATTERN = r"^[a-z][a-z0-9-]{0,29}$"
+
 
 class CamelModel(BaseModel):
     """camelCase JSON ↔ snake_case 칸 이름을 잇는 API 모델 기반 클래스.

@@ -39,7 +39,7 @@ export function JustEatenRow({ container, photo, onAdd, onRemove }: JustEatenRow
           </button>
           <p className="photo-row__text">
             <b>{name}</b> 사진을 남겼어요
-            <small>기기 안에만 둬요</small>
+            <small>지금은 기기 안에만 둬요</small>
           </p>
           <div className="photo-row__actions">
             <button

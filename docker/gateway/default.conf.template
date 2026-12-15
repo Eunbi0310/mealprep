@@ -1,17 +1,15 @@
-# 로컬 진입점 흉내 (D-01, dev-plan 10-3). 로컬 전용 — 운영 이미지·배포에 쓰지 않음
-# nginx 이미지가 시작할 때 envsubst로 ${GATEWAY_ALLOWED_ORIGIN}·${PREP_UPSTREAM}·${RECIPE_UPSTREAM}만 바꿈
+# 로컬 진입점 흉내 (D-01, dev-plan 10-3·15-2). 로컬 전용 — 운영 이미지·배포에 쓰지 않음
+# nginx 이미지가 시작할 때 envsubst로 ${GATEWAY_ALLOWED_ORIGIN}·${PREP_UPSTREAM}·${RECIPE_UPSTREAM}·
+# ${AUTH_VERIFIER_UPSTREAM}만 바꿈
 #
-# /api/prep/**    Authorization: Bearer dev-{sub} 필수 → X-Mealprep-User-Sub: {sub} 로 덮어씀
-#                 들어온 X-Mealprep-User-Sub·X-Mealprep-User-Groups는 버림, X-Request-Id 넣음
-#                 토큰 없음·모양 다름 → 401 {"message":"Unauthorized"} (운영 진입점과 같은 모양, ADR-011)
+# v1.1: 배포 진입점(deployment/compose/snippets/gateway-locations.conf)과 같은 규칙
+# /api/auth/**    토큰 없이 prep-service로 (A01 ~ A06, 요청 수 제한). 사용자 머리글은 비움
+# /api/prep/**    서버가 서명한 접근 토큰 필수: auth_request -> auth-verifier(local-token) -> 통과하면
+#                 X-Mealprep-User-Sub를 토큰의 sub로 덮어씀. 들어온 사용자 머리글은 버림, X-Request-Id 넣음
+#                 토큰 없음·틀림·만료 -> 401 {"message":"Unauthorized"} (운영 진입점과 같은 모양, ADR-011)
+#                 v1.0의 Bearer dev-{sub} 길은 없앰 (남의 번호를 알면 기록을 볼 수 있었음)
 # /api/recipes/** GET·HEAD만, 토큰 없이 통과. 사용자 머리글 둘은 지움
-# 운영 진입점(JWT 인증기)은 dev- 토큰을 거절하므로 이 규칙이 운영으로 새도 열리지 않음
-
-# Bearer dev-{sub} → sub. 모양이 다르면 빈 값
-map $http_authorization $dev_sub {
-    default "";
-    "~^Bearer dev-([A-Za-z0-9._@:-]{1,128})$" $1;
-}
+# 쿠키(갱신 토큰) 때문에 CORS에 Allow-Credentials를 켜고 허용 출처는 하나만 되돌려 줌
 
 # 허용 출처만 되돌려 줌 (다른 출처는 CORS 머리글 없음)
 map $http_origin $cors_allow_origin {
@@ -27,6 +25,15 @@ upstream recipe_upstream {
     server ${RECIPE_UPSTREAM};
 }
 
+upstream auth_verifier_upstream {
+    server ${AUTH_VERIFIER_UPSTREAM};
+}
+
+# 요청 수 제한 (배포와 같은 값): /api/auth/ IP당 분당 30(버스트 20), 초대 번호 IP당 분당 30(버스트 10)
+limit_req_zone $binary_remote_addr zone=auth:10m rate=30r/m;
+limit_req_zone $binary_remote_addr zone=invite:10m rate=30r/m;
+limit_req_status 429;
+
 server {
     listen 8080;
     server_name _;
@@ -40,6 +47,7 @@ server {
 
     # CORS: 401·404·502에도 붙도록 always (dev-plan 10-3)
     add_header Access-Control-Allow-Origin $cors_allow_origin always;
+    add_header Access-Control-Allow-Credentials "true" always;
     add_header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS" always;
     add_header Access-Control-Allow-Headers "Authorization, Content-Type, Idempotency-Key, X-Client-Version" always;
     add_header Access-Control-Expose-Headers "X-Request-Id, Retry-After" always;
@@ -70,17 +78,76 @@ server {
     }
 
     # ---------------------------------------------------
-    # prep-service: 보호 API 전부
+    # auth-verifier 질의용 내부 location (밖에서 직접 못 부름)
     # ---------------------------------------------------
+    location = /_auth_verify {
+        internal;
+        # auth_request 하위 요청도 본문 크기 제한(client_max_body_size)을 따로 검사함. 큰 사진(1m 넘음)이 여기서 막혀 500이 나지 않게
+        # 이 location은 제한을 끄고(0), 실제 제한은 요청을 받는 location이 정함 (본문은 넘기지 않으므로 안전)
+        client_max_body_size 0;
+        proxy_pass http://auth_verifier_upstream/verify;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header Host $host;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 5s;
+    }
+
+    # ---------------------------------------------------
+    # 인증 경로 A01 ~ A06 (토큰 없이, 쿠키·본문만)
+    # ---------------------------------------------------
+    location /api/auth/ {
+        limit_req zone=auth burst=20 nodelay;
+        proxy_set_header Host $host;
+        proxy_set_header X-Mealprep-User-Sub "";
+        proxy_set_header X-Mealprep-User-Groups "";
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://prep_upstream;
+    }
+
+    # ---------------------------------------------------
+    # prep-service: 보호 API 전부 (정규식 location이 먼저 맞음)
+    # ---------------------------------------------------
+    # 챌린지 먹음 사진(P32): 이 경로만 본문 2m까지
+    location ~ ^/api/prep/plans/\d+/containers/\d+/eaten-photo$ {
+        client_max_body_size 2m;
+        auth_request /_auth_verify;
+        auth_request_set $auth_sub $upstream_http_x_auth_sub;
+        proxy_set_header Host $host;
+        proxy_set_header X-Mealprep-User-Sub $auth_sub;
+        proxy_set_header X-Mealprep-User-Groups "";
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://prep_upstream;
+    }
+
+    # 초대 번호 조회·참여: 번호 대입을 막으려고 요청 수 제한
+    location ~ ^/api/prep/challenge-invites/ {
+        limit_req zone=invite burst=10 nodelay;
+        auth_request /_auth_verify;
+        auth_request_set $auth_sub $upstream_http_x_auth_sub;
+        proxy_set_header Host $host;
+        proxy_set_header X-Mealprep-User-Sub $auth_sub;
+        proxy_set_header X-Mealprep-User-Groups "";
+        proxy_set_header X-Request-Id $request_id;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://prep_upstream;
+    }
+
     location /api/prep/ {
-        if ($dev_sub = "") {
-            return 401 '{"message":"Unauthorized"}';
-        }
+        auth_request /_auth_verify;
+        auth_request_set $auth_sub $upstream_http_x_auth_sub;
 
         # proxy_set_header가 정한 이름은 들어온 같은 이름 머리글을 대신함 (덮어쓰기)
         # 빈 값은 머리글을 아예 보내지 않음 (지우기)
         proxy_set_header Host $host;
-        proxy_set_header X-Mealprep-User-Sub $dev_sub;
+        proxy_set_header X-Mealprep-User-Sub $auth_sub;
         proxy_set_header X-Mealprep-User-Groups "";
         proxy_set_header X-Request-Id $request_id;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -103,6 +170,16 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_pass http://recipe_upstream;
+    }
+
+    # 토큰 확인 실패는 JSON 401 (auth_request가 401을 돌려주면 이 모양으로)
+    error_page 401 = @unauthorized;
+    error_page 413 = @too_large;
+    location @too_large {
+        return 413 '{"message":"Payload Too Large"}';
+    }
+    location @unauthorized {
+        return 401 '{"message":"Unauthorized"}';
     }
 
     # 서비스가 꺼져 있으면 502 (JSON 모양, 운영 진입점과 같은 message 하나)

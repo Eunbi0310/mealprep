@@ -3,6 +3,7 @@
 1. 한 트랜잭션: 회원 줄이 있으면 잠그고 개인 기록을 모두 지움 → 멱등 키 기록을 sub로 지움 → 뒷정리 대기(sub) 남김
 2. 트랜잭션 밖(T8): Cognito 계정 지우기. 지움·이미 없음이어도 뒷정리 대기 줄은 탈퇴 표시로 남김 (D-43, 아침 작업이
    접근 토큰 유효 시간 뒤 지움). 실패면 시도 횟수만 남김 (아침 작업이 다시 함). 어느 쪽이든 기록 지움은 끝났으므로 204
+- v1.1: 확정 뒤 사진 폴더도 지움 (D-70). 지우기에 실패해도 204, 아침 작업 뒷정리 단계가 같은 sub 폴더를 다시 지움
 - DELETE라 멱등 키 없음. 회원이 이미 없어도(다시 부름·로그인만 한 사람) 지울 기록 없이 2로 감
 - 로그에는 sub 대신 뒷정리 대기 번호만 남김
 """
@@ -11,6 +12,7 @@ import logging
 from dataclasses import dataclass
 
 from mealprep.common.time import Clock
+from mealprep.prep.challenge.usecase.interfaces import PhotoFolderEraser
 from mealprep.prep.member.domain.pending_cleanup import CognitoDeleteResult
 from mealprep.prep.member.usecase.interfaces import (
     CognitoGateway,
@@ -59,6 +61,7 @@ class WithdrawMemberUseCase:
         cleanups: 뒷정리 대기 저장소
         cognito: Cognito 계정 지우기
         clock: 시계
+        photos: 사진 폴더 지우기 (없으면 폴더를 지우지 않음)
     """
 
     def __init__(
@@ -69,6 +72,8 @@ class WithdrawMemberUseCase:
         cleanups: PendingCleanupRepository,
         cognito: CognitoGateway,
         clock: Clock,
+        *,
+        photos: PhotoFolderEraser | None = None,
     ) -> None:
         self._uow = uow
         self._members = members
@@ -76,6 +81,7 @@ class WithdrawMemberUseCase:
         self._cleanups = cleanups
         self._cognito = cognito
         self._clock = clock
+        self._photos = photos
 
     def execute(self, command: WithdrawMemberCommand) -> WithdrawMemberResult:
         """탈퇴.
@@ -98,6 +104,11 @@ class WithdrawMemberUseCase:
             cleanup_id = self._cleanups.add_if_absent(command.sub, self._clock.now())
             self._uow.commit()
 
+        if self._photos is not None and not self._photos.erase_folder(command.sub):
+            logger.warning(
+                "탈퇴 사진 폴더 지우기 실패, 아침 작업이 다시 함",
+                extra={"fields": {"event": "withdrawal_photo_cleanup_pending", "cleanupId": cleanup_id}},
+            )
         result = self._cognito.delete_user(command.sub)
         if not result.is_gone:
             # 지움·이미 없음이어도 줄은 탈퇴 표시로 남김. 아침 작업이 접근 토큰 유효 시간 뒤 지움 (D-43)

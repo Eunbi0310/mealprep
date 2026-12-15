@@ -16,7 +16,7 @@ import type { PhotoRecord } from '@/services/device/photoTypes'
 import { useSessionSub } from './useSession'
 
 /** 처음 사진을 남길 때 한 번만 보이는 알림 띠 (uiux 4-10, 12장 41번) */
-export const FIRST_PHOTO_NOTICE = '사진은 이 휴대폰에만 있어요. 휴대폰을 바꾸면 옮겨 가지 않아요'
+export const FIRST_PHOTO_NOTICE = '사진은 이 휴대폰에만 있어요. 반 챌린지에 참여하면 먹은 통 사진이 반에도 올라가요'
 const NOTICE_KEY_PREFIX = 'mealprep.photoNotice.'
 
 function noticeShown(sub: string): boolean {

@@ -37,6 +37,7 @@ export function mergeApplied(
       status: c.status,
       menu: c.menu ?? null,
       checkedDate: old && old.status === c.status ? old.checkedDate : null,
+      challengePhotoId: old && old.status === c.status ? (old.challengePhotoId ?? null) : null,
     }
   })
   return { today: overlayToday({ ...today, plan: { ...today.plan, containers } }, []), refetch: false }

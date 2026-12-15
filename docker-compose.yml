@@ -40,7 +40,9 @@ services:
       start_period: 20s
 
   # 진입점 흉내 (D-01, dev-plan 10-3). 로컬 전용, 운영 이미지에 안 들어감
-  # /api/prep/**  → Bearer dev-{sub} 를 X-Mealprep-User-Sub 로 덮어써 host:8001 로 넘김
+  # /api/auth/**  → 토큰 없이 host:8001 로 (회원가입·로그인·체험판·토큰 갱신, 요청 수 제한)
+  # /api/prep/**  → auth_request로 host:8002 auth-verifier(local-token)가 서명 토큰을 확인한 뒤
+  #                 토큰의 sub를 X-Mealprep-User-Sub 로 덮어써 host:8001 로 넘김 (v1.1, dev- 토큰 길 없음)
   # /api/recipes/** → GET만, 토큰 없이 host:8000 으로 넘김
   gateway:
     image: nginx:1.29-alpine
@@ -50,8 +52,9 @@ services:
       GATEWAY_ALLOWED_ORIGIN: ${GATEWAY_ALLOWED_ORIGIN:-http://localhost:3000}
       PREP_UPSTREAM: host.docker.internal:${PREP_SERVICE_PORT:-8001}
       RECIPE_UPSTREAM: host.docker.internal:${RECIPE_SERVICE_PORT:-8000}
+      AUTH_VERIFIER_UPSTREAM: host.docker.internal:${AUTH_VERIFIER_PORT:-8002}
       # 템플릿에서 nginx 자체 변수($host 등)를 건드리지 않도록 바꿀 이름만 정함
-      NGINX_ENVSUBST_FILTER: "^(GATEWAY_ALLOWED_ORIGIN|PREP_UPSTREAM|RECIPE_UPSTREAM)$$"
+      NGINX_ENVSUBST_FILTER: "^(GATEWAY_ALLOWED_ORIGIN|PREP_UPSTREAM|RECIPE_UPSTREAM|AUTH_VERIFIER_UPSTREAM)$$"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
