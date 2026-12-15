@@ -27,6 +27,12 @@ IMAGES = {
     "images/flat/hero-stack.svg": "images/flat/hero-stack.svg",
     "images/flat/together.svg": "images/flat/together.svg",
     "images/flat/final-week.svg": "images/flat/final-week.svg",
+    # 첫 화면 도시락 통 (2026-12-15, prototype/flat_art.py 메뉴 그림)
+    "images/flat/m-jeyuk.svg": "images/flat/m-jeyuk.svg",
+    "images/flat/m-teriyaki.svg": "images/flat/m-teriyaki.svg",
+    "images/flat/m-dubu.svg": "images/flat/m-dubu.svg",
+    "images/flat/m-gamja.svg": "images/flat/m-gamja.svg",
+    "images/flat/m-broccoli.svg": "images/flat/m-broccoli.svg",
 }
 LINKS = {
     'href="#start" data-cta': 'href="../uiux/prototype/01-첫화면.html" data-cta',

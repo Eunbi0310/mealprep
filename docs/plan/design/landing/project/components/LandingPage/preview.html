@@ -40,13 +40,31 @@
         <a href="#keep">보관 안내</a>
         <a href="#together">함께하기</a>
       </nav>
-      <a class="lp-btn lp-btn--primary lp-btn--sm" href="#start" data-cta>첫 판 둘러보기</a>
+      <button class="lp-btn lp-btn--primary lp-btn--sm" type="button" aria-haspopup="dialog" aria-controls="notify-dialog" onclick="document.getElementById('notify-dialog').showModal()">출시 알림 받기</button>
     </div>
   </header>
 
   <main id="top">
+    <!-- 0. 첫 화면 (2026-12-15): 문장은 그 자리에 머물고 스크롤할수록 한 줄씩 진해짐, 양옆으로 도시락 그림이 지나감 -->
+    <section class="lp-open" aria-labelledby="open-title" data-open>
+      <div class="lp-open__stick">
+        <h1 id="open-title" class="lp-open__words">
+          <span class="lp-open__set is-on" data-set="0"><span class="lp-open__ln is-on">냉장고에 남은 금요일 도시락,</span><span class="lp-open__ln">또 버리셨나요?</span></span>
+          <span class="lp-open__set" data-set="1"><span class="lp-open__ln">이번 주는</span><span class="lp-open__ln">끝까지 다 먹어요</span></span>
+        </h1>
+        <div class="lp-open__fly f1" data-fly="1.0" aria-hidden="true"><div class="lp-box is-eat"><img src="images/flat/m-jeyuk.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div></div>
+        <div class="lp-open__fly f2" data-fly="1.35" aria-hidden="true"><div class="lp-box is-eat"><img src="images/flat/m-teriyaki.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div></div>
+        <div class="lp-open__fly f3" data-fly="0.8" aria-hidden="true"><div class="lp-box"><img src="images/flat/m-dubu.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div></div>
+        <div class="lp-open__fly f4" data-fly="1.2" aria-hidden="true"><div class="lp-box is-eat"><img src="images/flat/m-gamja.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div></div>
+        <div class="lp-open__fly f5" data-fly="1.5" aria-hidden="true"><div class="lp-box"><img src="images/flat/m-broccoli.svg" alt=""><span class="lp-box__ck"><svg aria-hidden="true"><use href="#i-check"/></svg></span></div></div>
+        <div class="lp-open__fly f6" data-fly="0.9" aria-hidden="true"><img src="images/flat/hero-stack.svg" alt=""></div>
+        <div class="lp-open__fly f7" data-fly="1.1" aria-hidden="true"><div class="lp-open__card">오늘의 통 · 4번째 통<b>제육볶음</b><span>먹음</span></div></div>
+        <a class="lp-open__cue" href="#intro" aria-label="아래로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </div>
+    </section>
+
     <!-- 1. 첫 화면 -->
-    <section class="lp-hero" aria-labelledby="hero-title">
+    <section class="lp-hero" id="intro" aria-label="MealRoutine 소개">
       <div class="lp-wrap">
         <div class="lp-hero__copy">
           <p class="lp-who rv">
@@ -54,10 +72,6 @@
             <span class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">자취생·교육생·취준생·직장인</span>
             <span>의 도시락 완주 챌린지</span>
           </p>
-          <h1 id="hero-title" class="lp-display rv-lines">
-            <span class="lp-line"><span>만든 도시락,</span></span>
-            <span class="lp-line"><span><strong>마지막 통까지</strong></span></span>
-          </h1>
           <p class="lp-lead rv" style="--d:.3s"><strong>MealRoutine(밀루틴)</strong>은 만든 도시락을 끝까지 먹고, 메뉴를 바꿔 가며 이어 가게 도와요.<br>먹을 날만 고르면 통 수가 나오고, 끼니마다 먹은 통만 누르면 돼요.</p>
           <div class="lp-btns rv" style="--d:.45s">
             <a class="lp-btn lp-btn--primary" href="#start" data-cta>첫 판 둘러보기 <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
@@ -472,11 +486,15 @@
 
   <footer class="lp-foot">
     <div class="lp-wrap">
-      <p class="lp-caption">MealRoutine · 도시락 완주 챌린지<br>그림과 화면은 이해를 돕기 위한 예시예요.</p>
+      <div class="lp-foot__brand">
+        <p class="lp-foot__name">MealRoutine</p>
+        <p class="lp-caption">만든 도시락을 끝까지 먹게 돕는 도시락 완주 챌린지</p>
+      </div>
       <nav class="lp-foot__links" aria-label="아래 링크">
         <a href="#privacy" data-privacy>개인정보 처리방침</a>
         <a href="#top">맨 위로</a>
       </nav>
+      <p class="lp-foot__legal">© 2026 MealRoutine · 정식 출시 전 미리 보기 버전이에요. 화면은 준비 중인 모습이라 바뀔 수 있어요.</p>
     </div>
   </footer>
 </div>
@@ -701,5 +719,27 @@
   window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   window.addEventListener('resize', onScroll);
   onScroll();
+})();
+</script>
+<script>
+/* 첫 화면: 스크롤 진행에 맞춰 줄이 진해지고 그림이 서로 다른 빠르기로 지나감 */
+(function () {
+  var s = document.querySelector('[data-open]'); if (!s) return;
+  var sets = s.querySelectorAll('.lp-open__set'), fl = s.querySelectorAll('[data-fly]');
+  /* 1텀: 0 ~ 0.45 (두 줄이 차례로 진해짐) → 2텀: 0.5 ~ 1 (앞 문장이 위로 사라지고 다음 문장) */
+  var steps = [[0, 0.15], [0.55, 0.7]];
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches, busy = false;
+  function f() {
+    busy = false;
+    var tot = s.offsetHeight - innerHeight, t = tot > 0 ? Math.max(0, Math.min(1, -s.getBoundingClientRect().top / tot)) : 1;
+    var cur = t < 0.5 ? 0 : 1;
+    sets.forEach(function (st, k) {
+      st.classList.toggle('is-on', k === cur); st.classList.toggle('is-past', k < cur);
+      st.querySelectorAll('.lp-open__ln').forEach(function (l, i) { l.classList.toggle('is-on', still || t >= steps[k][i]); });
+    });
+    if (!still) fl.forEach(function (e) { e.style.transform = 'translateY(' + (-t * innerHeight * 1.35 * +e.dataset.fly).toFixed(1) + 'px)'; });
+  }
+  addEventListener('scroll', function () { if (!busy) { busy = true; requestAnimationFrame(f); } }, { passive: true });
+  addEventListener('resize', f); f();
 })();
 </script>
