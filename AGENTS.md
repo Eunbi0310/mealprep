@@ -186,6 +186,12 @@ QA 엔지니어
 - "push" 또는 "푸시" 명령어 입력 시 git add, commit, push를 수행
 - Commit Message는 한글로 함
 
+### 작업 방식
+- 새 기능·큰 변경: GitHub 이슈 생성 → 워크트리(작업별로 따로 쓰는 폴더)에서 브랜치를 나눠 작업 → PR 생성까지 진행  
+  - PR 본문에 이슈 번호를 연결함 (예: `Closes #12`)
+- merge와 배포는 사용자가 확인하고 직접 함. 에이전트는 PR을 올린 뒤 멈추고, merge·자동 merge 설정·배포를 하지 않음
+- 문구·문서 같은 작은 수정: 이슈·PR 없이 main에 바로 커밋 가능
+
 ## URL링크 참조
 - URL링크는 WebFetch가 아닌 'curl {URL} > .temp/{filename}'명령으로 저장하여 참조함
 - 동일한 파일이 있으면 덮어 씀
