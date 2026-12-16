@@ -305,6 +305,7 @@ mealprep/
 | 설계 | [docs/design/high-level-architecture.md](docs/design/high-level-architecture.md) |
 | 개발 | [docs/develop/dev-plan.md](docs/develop/dev-plan.md), [v1.1 결정](docs/develop/v1.1-사용자팀결정-20261215.md), [최종 보고서](docs/develop/test/final-report.md) |
 | 배포 | [docs/deploy-compose/compose-result.md](docs/deploy-compose/compose-result.md) |
+| 이용 기록 | [심은 이벤트와 GA4에서 보는 법](docs/develop/분석-보는법.md) |
 
 - 홈페이지·프로토타입 고친 뒤 다시 올리는 법: [landing/README.md](docs/plan/design/landing/README.md),  
   [prototype/README.md](docs/plan/design/uiux/prototype/README.md)
