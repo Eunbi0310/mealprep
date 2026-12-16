@@ -290,7 +290,7 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
 - 수익 구조(가정): 사용자는 늘 무료, 브랜드 후원 완주 챌린지 + 도시락 용품 회사 프로모션 (think/비즈니스모델.md 4판)
 - 서비스 이름·로고: MealRoutine 확정 (docs/plan/design/brand/mealroutine/)
 - 디자인: 글꼴 Pretendard, 라임 #B4E33F·숲 초록 #1F4D3A, 평면 단색 그림(AI 3D 그림 안 씀)
-- 공개 주소: 랜딩 https://mealroutine.16.176.230.108.nip.io, 프로토타입 https://prototype.16.176.230.108.nip.io  
+- 공개 주소: 랜딩 https://mealroutine.15.164.250.108.nip.io, 프로토타입 https://prototype.15.164.250.108.nip.io  
   (다시 올리기 tools/deploy-sites.py, GTM-KJ9C27CZ 설치. 커밋 안 하고 올린 것이 있으면 진행기록 확인)
 - 남은 확인: 솔루션 검증 인터뷰(설문지 think/솔루션검증인터뷰_*.docx), 먹음 사진과 PRD "첫 버전 사진 받지 않음" 어긋남  
   (uiux.md 12장)
@@ -336,10 +336,10 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
 - 진행 모드: 자동 진행
 - BACKEND_STACK: PYTHON
 - CLOUD: AWS
-- VM_HOST: aws (16.176.230.108, ubuntu, ~/.ssh/vm-mealprep.pem. Ubuntu 26.04·x86_64·8코어·31GB,  
+- VM_HOST: aws (15.164.250.108, ubuntu, ~/.ssh/vm-mealprep.pem. Ubuntu 26.04·x86_64·8코어·31GB,  
   Docker 29.10.2·compose v5.8.1, sudo 없이 docker 가능)
-- ACCESS_MODE: HTTPS, WEB_PORT: 80, SSL_DOMAIN: mealprep.16.176.230.108.nip.io, SSL_EMAIL: - (등록 안 함)
-- PUBLIC_URL: https://mealprep.16.176.230.108.nip.io
+- ACCESS_MODE: HTTPS, WEB_PORT: 80, SSL_DOMAIN: mealprep.15.164.250.108.nip.io, SSL_EMAIL: - (등록 안 함)
+- PUBLIC_URL: https://mealprep.15.164.250.108.nip.io
 - v1.1 배포(2026-12-15): auth-verifier 켬, 사진 볼륨 photo-data, 백업 VM ~/backup/20261215-v1.0
 - 로그인: 아이디 회원가입 + 체험판(서버 서명 토큰). 구글 로그인은 Cognito 권한 제한으로 보류  
   (docs/deploy-compose/구글로그인-설정안내.md, 권한 받은 뒤 다시 씀)

@@ -8,9 +8,9 @@
 
 | 바로 보기 | 주소 |
 |---------|-----|
-| 홈페이지 | https://mealroutine.16.176.230.108.nip.io |
-| 앱 (회원가입 또는 체험판) | https://mealprep.16.176.230.108.nip.io |
-| 프로토타입 (설치·가입 없이 눌러 보기) | https://prototype.16.176.230.108.nip.io/?scenario=first |
+| 홈페이지 | https://mealroutine.15.164.250.108.nip.io |
+| 앱 (회원가입 또는 체험판) | https://mealprep.15.164.250.108.nip.io |
+| 프로토타입 (설치·가입 없이 눌러 보기) | https://prototype.15.164.250.108.nip.io/?scenario=first |
 
 ## 문서 찾기
 

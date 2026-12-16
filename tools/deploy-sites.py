@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SSH = "aws"
 REMOTE = "~/workspace/mealprep/deployment/compose/sites"
 SITES = {
-    "landing": (ROOT / "docs/plan/design/landing", "https://mealroutine.16.176.230.108.nip.io"),
-    "prototype": (ROOT / "docs/plan/design/uiux/prototype", "https://prototype.16.176.230.108.nip.io"),
+    "landing": (ROOT / "docs/plan/design/landing", "https://mealroutine.15.164.250.108.nip.io"),
+    "prototype": (ROOT / "docs/plan/design/uiux/prototype", "https://prototype.15.164.250.108.nip.io"),
 }
 
 

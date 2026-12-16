@@ -3,7 +3,7 @@
    - 프로토타입을 바로 연 사람에게는 보이지 않음. 화면 파일은 고치지 않음
    - 2026-12-14 흰 띠로 바꿈 (랜딩과 같은 흰 바탕) */
 (function () {
-  var LANDING = "https://mealroutine.16.176.230.108.nip.io/#try";
+  var LANDING = "https://mealroutine.15.164.250.108.nip.io/#try";
   var KEY = "mp.fromLanding";
   var on = false;
   try {

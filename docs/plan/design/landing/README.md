@@ -3,11 +3,11 @@
 ## 1. 주소
 | 항목 | 주소 |
 |------|------|
-| 공개 주소 | https://mealroutine.16.176.230.108.nip.io |
+| 공개 주소 | https://mealroutine.15.164.250.108.nip.io |
 | 옛 주소 (새 주소로 넘어감) | https://mealprep-trainer.netlify.app |
 | Supabase 관리 화면 (출시 알림 신청) | https://supabase.com/dashboard/project/ayxrlnbeepuwownljgbe |
-| 실제 앱 ('미리 써 보기'·'체험해 보기'·'첫 판 둘러보기' 버튼이 가는 곳, 2026-12-15부터) | https://mealprep.16.176.230.108.nip.io |
-| 프로토타입 ('시연 보기'만 감) | https://prototype.16.176.230.108.nip.io/flow-script.html |
+| 실제 앱 ('미리 써 보기'·'체험해 보기'·'첫 판 둘러보기' 버튼이 가는 곳, 2026-12-15부터) | https://mealprep.15.164.250.108.nip.io |
+| 프로토타입 ('시연 보기'만 감) | https://prototype.15.164.250.108.nip.io/flow-script.html |
 
 - 출시 알림 신청 수 보는 곳: Supabase 관리 화면 → Table Editor → `prelaunch_signups_daily` (명단은 `prelaunch_signups`)
 - 누구나 링크로 볼 수 있음

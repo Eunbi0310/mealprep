@@ -18,7 +18,7 @@ declare global {
 const GTM_ID_SHAPE = /^GTM-[A-Z0-9]+$/
 
 /** 랜딩과 앱이 같은 방문자로 이어지는 범위 (랜딩 build.py · tools/build-gtm-container.py와 같은 값) */
-const COOKIE_DOMAIN = '16.176.230.108.nip.io'
+const COOKIE_DOMAIN = '15.164.250.108.nip.io'
 /** 유입 경로 표시만 남김 */
 const KEEP_QUERY = /^(utm_[a-z_]+|gclid|dclid|srsltid)$/
 
