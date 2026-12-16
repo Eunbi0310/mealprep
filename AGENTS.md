@@ -276,7 +276,8 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
 
 ## 워크플로우 진행상황
 > 지금 상태와 다음 단계 스킬이 읽는 값만 둠. 날짜별 자세한 기록은 `docs/진행기록.md` (새 기록은 그 파일 끝에 덧붙이고,  
-> 여기는 상태·변수·남은 것만 고침)
+> 여기는 상태·변수·남은 것만 고침)  
+> 문서 찾기는 `docs/README.md`, 여러 후보를 두고 다툰 결정과 버린 후보는 `docs/결정기록/`에 남김
 
 - create: Done (Phase5 권한 설정은 사용자 직접 추가 필요)
 ### plan: Done (2026-12-09)

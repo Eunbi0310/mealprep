@@ -708,7 +708,7 @@ curl -X POST $G/api/prep/plans/99999999999999999999/my-menus -H 'Authorization: 
 
 ### 13-1. 무엇을 다시 봤나
 
-- 입력: 데브-백 고침 B-1 ~ B-3 (`backend-dev-result.md` "API 시험 버그 수정"), 아키 결정 dev-plan D-42 ~ D-47·11-2장,  
+- 입력: 데브-백 고침 B-1 ~ B-3 (1차 시험에서 찾은 서버 버그 3건), 아키 결정 dev-plan D-42 ~ D-47·11-2장,  
   prep yaml (P03·P06·P20 `minDays`·P22)  
 - 1차 FAIL 4줄(M62·M89·M232·C22)과 기대가 바뀐 줄을 다시 보고, 본편·경계편을 처음부터 끝까지 다시 돌려 되돌아감(회귀)을 봄  
 - 서버·화면 코드, docker-compose, .env, 설계 문서는 고치지 않음. 고친 것은 시험 자료(`prep-service/tests/data/`)의  

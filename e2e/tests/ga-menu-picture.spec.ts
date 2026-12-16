@@ -1,12 +1,12 @@
 /**
  * G-4 메뉴 그림 브라우저 확인 (데브-프론트A): 08 그림 메뉴 6개 · 09 그림 고르기 → 오늘 · 이번 판 · 돌아보기에 같은 그림
- * 캡처: docs/develop/design-compare/feedback-2/menu/
+ * 캡처: .temp/e2e-shots/menu/ (git에 올리지 않음)
  */
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import { pickDays, ROOT, uiStartTrial, watch } from './helpers'
 
-const OUT = path.join(ROOT, 'docs', 'develop', 'design-compare', 'feedback-2', 'menu')
+const OUT = path.join(ROOT, '.temp', 'e2e-shots', 'menu')
 const snap = (page: import('@playwright/test').Page, name: string) => page.screenshot({ path: path.join(OUT, name) })
 
 test('GA-menu 그림 메뉴 6개 · 직접 적는 메뉴 그림 고르기 → 저장 → 오늘', async ({ page }) => {

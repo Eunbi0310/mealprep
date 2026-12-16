@@ -1,12 +1,12 @@
 /**
  * G-2 프로필 · G-3 챌린지 달력 브라우저 확인 (데브-프론트B): 회원 2명 참여 → 프로필 → 먹음(사진) → 반 화면 달력, 폭 390
- * 캡처: docs/develop/design-compare/feedback-2/profile-calendar/
+ * 캡처: .temp/e2e-shots/profile-calendar/ (git에 올리지 않음)
  */
 import path from 'node:path'
 import { expect, test } from '@playwright/test'
 import { addDays, api, apiEatWithPhoto, apiJoin, apiNewChallenge, apiSignup, fixture, kstToday, ROOT, uiLogin, watch, type Account } from './helpers'
 
-const OUT = path.join(ROOT, 'docs', 'develop', 'design-compare', 'feedback-2', 'profile-calendar')
+const OUT = path.join(ROOT, '.temp', 'e2e-shots', 'profile-calendar')
 
 async function planWithMenus(a: Account, menus: Array<{ name: string; imageKey: string | null } | null>) {
   const days = menus.length

@@ -481,7 +481,7 @@ test('TC-120 [P25·P06·H-1] 진행 중 판이 챌린지 기간과 겹치면 참
 })
 
 test('TC-120b [H-1 화면] 판 시작 → 먹음 + 기기 사진 → 챌린지 만들기 → 반 화면에 먹은 통·사진이 따로 할 일 없이 나옴 / 사진 없는 통은 "반에 사진 올리기"', async ({ page }) => {
-  const FB = path.join(ROOT, 'docs', 'develop', 'design-compare', 'feedback-3')
+  const FB = path.join(ROOT, '.temp', 'e2e-shots', 'challenge-link')
   const host = await apiSignup('h120b')
   const hostCh = await apiNewChallenge(host, { startOffset: 0, days: 7 })
   const u = await apiSignup('u120b')
@@ -552,7 +552,7 @@ test('TC-120b [H-1 화면] 판 시작 → 먹음 + 기기 사진 → 챌린지 �
 })
 
 test('TC-120c [H-1 화면] 이번 판 통 기록 창: 다른 기기에서 올린 서버 사진이 보이고 "사진 바꾸기"로 바꾸면 서버·반 화면 사진이 바뀜(먹은 날짜 그대로), 사진 빼기는 없음', async ({ page }) => {
-  const FB = path.join(ROOT, 'docs', 'develop', 'design-compare', 'feedback-3')
+  const FB = path.join(ROOT, '.temp', 'e2e-shots', 'challenge-link')
   const host = await apiSignup('h120c')
   const ch = await apiNewChallenge(host)
   const m = await memberInChallenge('m120c', ch, { days: 3, count: 3 })
