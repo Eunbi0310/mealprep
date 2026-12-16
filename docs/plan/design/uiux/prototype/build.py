@@ -33,6 +33,11 @@ OG = f"""<meta property="og:type" content="website">
 ICON_OLD = '<link rel="icon" href="data:,">'
 ICON_NEW = ('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n'
             '  <script src="back-to-landing.js"></script>\n  ' + OG)
+GTM_OLD = "  <!-- Google Tag Manager -->\n"
+GTM_NEW = """  <!-- 방문 구분 쿠키를 우리 주소 안에만 둠. GTM에서 정하면 첫 기록에 안 먹혀서 GTM보다 먼저 정함 -->
+  <script>window.dataLayer=window.dataLayer||[];(function(){if(location.hostname.endsWith('.16.176.230.108.nip.io'))
+  dataLayer.push(arguments)})('set',{cookie_domain:'16.176.230.108.nip.io'});</script>
+""" + GTM_OLD
 FOLDERS = ["fonts", "images", "screenshots"]
 
 INDEX = f"""<!doctype html>
@@ -86,6 +91,13 @@ def main() -> None:
         if text.count(ICON_OLD) != 1:
             sys.exit(f"탭 아이콘 자리를 못 찾음: {page.name}")
         page.write_text(text.replace(ICON_OLD, ICON_NEW), encoding="utf-8")
+
+    # 모든 쪽에 쿠키 범위 코드를 GTM 바로 앞에 넣음
+    for page in DIST.glob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        if text.count(GTM_OLD) != 1:
+            sys.exit(f"GTM 자리를 못 찾음: {page.name}")
+        page.write_text(text.replace(GTM_OLD, GTM_NEW), encoding="utf-8")
 
     # 화면 · 발표 화면이 부르는 파일이 dist/에 다 있는지 확인
     missing = set()

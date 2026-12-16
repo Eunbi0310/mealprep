@@ -40,12 +40,33 @@ describe('GTM 불러오기', () => {
     a.startGtm()
     a.startGtm()
     expect(scripts()).toHaveLength(0)
-    expect(window.dataLayer).toEqual([{ 'gtm.start': expect.any(Number), event: 'gtm.js' }])
+    expect(window.dataLayer?.slice(1)).toEqual([{ 'gtm.start': expect.any(Number), event: 'gtm.js' }])
     await vi.waitFor(() => expect(scripts()).toHaveLength(1))
     await afterPaint()
     expect(scripts()).toHaveLength(1)
     expect(scripts()[0].src).toBe('https://www.googletagmanager.com/gtm.js?id=GTM-TEST1')
     expect(scripts()[0].async).toBe(true)
+  })
+})
+
+describe('주소의 번호 지우기', () => {
+  it('판·챌린지 번호와 유입 경로가 아닌 값은 지우고 utm은 남김', async () => {
+    const { cleanUrl } = await load()
+    expect(cleanUrl('https://a.test/review/result?planId=12')).toBe('https://a.test/review/result')
+    expect(cleanUrl('https://a.test/challenge/7')).toBe('https://a.test/challenge/0')
+    expect(cleanUrl('https://a.test/challenge/join?code=K7M2QX&utm_source=kakao#x')).toBe('https://a.test/challenge/join?utm_source=kakao')
+    expect(cleanUrl('')).toBeUndefined()
+  })
+
+  it('GTM이 시작되기 전에 지운 주소를 먼저 정해 둠 (arguments 모양)', async () => {
+    window.history.replaceState(null, '', '/review/result?planId=12')
+    window.__runtime_config__ = { GTM_ID: 'GTM-TEST1' }
+    const a = await load()
+    a.startGtm()
+    const first = window.dataLayer?.[0] as ArrayLike<unknown>
+    expect(Array.isArray(first)).toBe(false)
+    expect(Array.from(first)).toEqual(['set', { page_location: `${window.location.origin}/review/result`, page_referrer: undefined }])
+    await afterPaint() // 늦게 붙는 조각이 다음 시험에 섞이지 않게
   })
 })
 

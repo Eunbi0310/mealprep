@@ -24,6 +24,8 @@ GA4_ID = "G-912C278941"
 LATER = "나중에"
 LANDING_HOST = "mealroutine.16.176.230.108.nip.io"
 # 랜딩과 앱이 같은 방문자로 이어지는 범위. nip.io 전체로 넓어지지 않게 고정함. 도메인을 새로 사면 이 값도 바꿈
+# 주의: 구글 태그에 넣은 cookie_domain·page_location은 GA4 첫 기록(page_view)에 안 먹힘 (2026-12-15 확인)
+#       → 사이트가 GTM보다 먼저 gtag('set')으로 정함: frontend/src/services/analytics/gtm.ts, 랜딩·프로토타입 build.py
 COOKIE_DOMAIN = "16.176.230.108.nip.io"
 AMPLITUDE_SDK = "https://cdn.amplitude.com/libs/analytics-browser-2.55.1-min.js.gz"
 
