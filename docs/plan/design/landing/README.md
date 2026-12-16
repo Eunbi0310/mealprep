@@ -22,7 +22,7 @@
 | `fonts/` | 포인트 글꼴 G마켓 산스(제목 글자만 담은 판). 제목 문구를 고치면 `point_font.py`를 다시 실행 |
 | `project/components/bundle.css`, `tokens.local.css` | 모양 (색 · 글꼴 · 움직임) |
 | `images/` | 평면 그림(`flat/`, prototype/flat_art.py가 만듦)과 미리 써 보기 카드 그림 |
-| `favicon.svg` | 탭 아이콘. 위 메뉴의 임시 로고 그림 (정식 로고가 정해지면 바꿈) |
+| `favicon.svg` | 탭 아이콘. 위 메뉴의 로고 그림 |
 | `build.py` | 원본으로 `index.html` · `service.html` · `brand.html`(저장소 안에서 여는 판)과 `dist/`(올리는 판)를 만듦. 쪽마다 고를 섹션은 `PAGES` 표 |
 | `signup.js` | 출시 알림 신청 코드. `dist/`에만 들어감 |
 | `analytics.js` | 행동 기록(본 섹션 · 누른 단추) 코드. `dist/`에만 들어감 (목록: `docs/develop/분석-이벤트목록.md`) |
@@ -48,7 +48,7 @@ python tools/deploy-sites.py landing
 - 올리기는 요금·크레딧이 들지 않음. 자세한 것은 `배포.md`
 
 ## 4. 프로토타입과 연결
-- '첫 판 둘러보기' 버튼 3개는 공유용(`dist/`)에서 프로토타입 주소로 감 (`build.py`의 `PROTOTYPE_URL`)
+- '첫 판 둘러보기' 버튼은 2026-12-15부터 실제 앱으로 감 (`build.py`의 `APP_URL`). 프로토타입으로 가는 것은 '시연 보기'뿐임
 - `?scenario=first`는 프로토타입을 가입 전 처음 상태로 시작하게 함
 - 프로토타입 주소가 바뀌면 `PROTOTYPE_URL`을 고치고 위 3장 순서로 다시 올림  
   (프로토타입 배포 방법은 `../uiux/prototype/README.md`)

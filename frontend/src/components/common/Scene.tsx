@@ -1,7 +1,7 @@
 /**
  * 장면 그림 (G-5 평면 일러스트, assets/images/scene/*.svg)
  * - 꾸밈 그림이라 화면 읽기에서 건너뜀(alt="" + aria-hidden). 못 불러와도 자리 없이 사라짐
- * - 같은 장면을 여러 화면에 되풀이하지 않음: 화면마다 이름이 다름 (생성기 docs/develop/design-compare/feedback-2/illust-applied/gen_scenes.py)
+ * - 같은 장면을 여러 화면에 되풀이하지 않음: 화면마다 이름이 다름 (생성기 tools/gen-scene-illust.py)
  * - 크기는 그림 원본 비율 그대로, 폭은 부모를 따라가되 max 로 제한
  */
 import { useState } from 'react'

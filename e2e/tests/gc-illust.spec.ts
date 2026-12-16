@@ -1,12 +1,12 @@
 /**
  * G-5 장면 그림 적용 확인 (데브-프론트D): 화면마다 폭 390(오늘 첫 화면은 360×740도) 캡처
- * 캡처: docs/develop/design-compare/feedback-2/illust-applied/
+ * 캡처: .temp/e2e-shots/illust-applied/ (git에 올리지 않음)
  */
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, api, apiJoin, apiNewChallenge, apiSetStatus, apiSignup, kstToday, ROOT, shiftPlanToPast, uiLogin, watch, type Account } from './helpers'
 
-const OUT = path.join(ROOT, 'docs', 'develop', 'design-compare', 'feedback-2', 'illust-applied')
+const OUT = path.join(ROOT, '.temp', 'e2e-shots', 'illust-applied')
 const shot = (page: Page, name: string, full = false) => page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: full })
 
 async function planWithMenus(a: Account, menus: Array<{ name: string; imageKey: string | null } | null>) {
