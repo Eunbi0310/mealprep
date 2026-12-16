@@ -331,7 +331,7 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
   남은 것(사용자가 화면에서): GA4 값 이름 등록·보관 14개월·주요 이벤트(분석-보는법 3장)
 - v1.1 로그인 제한 늘리기·매일 백업·밀린 체크(P12)·판 결과 고치기(P21) 공개 서버 배포, 커밋 8ca0ee2. dev-plan D-91·D-92
 - v1.1 남은 것: 옛 e2e scenarios.spec.ts 인증 부분 새로 맞추기, 챌린지 판 빈칸 메우기 규칙,  
-  백업 바깥 저장소 정하기, 손으로 만든 VM 백업(~/backup/20261215-v1.0) 지울 때
+  백업 바깥 저장소 정하기
 ### deploy-compose: Done (2026-12-14)
 - 진행 모드: 자동 진행
 - BACKEND_STACK: PYTHON
@@ -340,9 +340,10 @@ python tools/run-frontend.py {start [--force|--background] | stop | status}
   Docker 29.10.2·compose v5.8.1, sudo 없이 docker 가능)
 - ACCESS_MODE: HTTPS, WEB_PORT: 80, SSL_DOMAIN: mealprep.15.164.250.108.nip.io, SSL_EMAIL: - (등록 안 함)
 - PUBLIC_URL: https://mealprep.15.164.250.108.nip.io
-- v1.1 배포(2026-12-15): auth-verifier 켬, 사진 볼륨 photo-data, 백업 VM ~/backup/20261215-v1.0
+- 서버 다시 만듦(2026-12-16): 시드니 서버(16.176.230.108)가 사라져 서울에 새로 만들고 커밋 e35d1c7로 배포. 옛 회원·사진 기록 없음.  
+  고정 IP가 없어 서버를 중지했다 켜면 주소가 바뀜(재부팅은 괜찮음). 바뀌면 tools/change-host.py 사용
 - 로그인: 아이디 회원가입 + 체험판(서버 서명 토큰). 구글 로그인은 Cognito 권한 제한으로 보류  
   (docs/deploy-compose/구글로그인-설정안내.md, 권한 받은 뒤 다시 씀)
-- VM 소스는 git bundle로 보냄(토큰 안 보냄), 인증서 만료 2027-03-14(갱신 cron 매주 월 03:00)
+- VM 소스는 git bundle로 보냄(토큰 안 보냄), 인증서 만료 2027-03-16(갱신 cron 매주 월 03:00 UTC)
 - 남은 것: 구글·카카오 로그인, 휴대폰 알림(Firebase), 탈퇴 뒷정리(아침 작업) 결과 확인
 - 마지막 완료 Phase/Step: Phase 5 (2026-12-14, deploy-compose: Done. 다음은 /npd:cicd-compose)
