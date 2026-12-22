@@ -19,7 +19,7 @@ DIST = HERE / "dist"
 START = "01-첫화면.html"
 FILES = ["common.css", "common.js", "flow-script.html", "favicon.svg", "mealroutine-mark.svg", "back-to-landing.js",
          "og-image.png"]
-SITE_URL = "https://prototype.15.164.250.108.nip.io/"
+SITE_URL = "https://mealroutine-prototype.pages.dev/"
 # 링크 공유 미리보기 (카카오톡·SNS). 그림은 landing/og/og.html → landing/og/render.cjs로 만듦
 OG = f"""<meta property="og:type" content="website">
   <meta property="og:site_name" content="MealRoutine">
@@ -35,8 +35,7 @@ ICON_NEW = ('<link rel="icon" href="favicon.svg" type="image/svg+xml">\n'
             '  <script src="back-to-landing.js"></script>\n  ' + OG)
 GTM_OLD = "  <!-- Google Tag Manager -->\n"
 GTM_NEW = """  <!-- 방문 구분 쿠키를 우리 주소 안에만 둠. GTM에서 정하면 첫 기록에 안 먹혀서 GTM보다 먼저 정함 -->
-  <script>window.dataLayer=window.dataLayer||[];(function(){if(location.hostname.endsWith('.15.164.250.108.nip.io'))
-  dataLayer.push(arguments)})('set',{cookie_domain:'15.164.250.108.nip.io'});</script>
+  <script>window.dataLayer=window.dataLayer||[];(function(){dataLayer.push(arguments)})('set',{cookie_domain:'auto'});</script>
 """ + GTM_OLD
 FOLDERS = ["fonts", "images", "screenshots"]
 

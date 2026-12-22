@@ -31,6 +31,9 @@ dist
 chroma_db/
 deployment/
 !deployment/container/
+!deployment/render/
+!deployment/compose/snippets/
+!deployment/compose/nginx/upstreams.conf
 **/tests
 docs/
 e2e/

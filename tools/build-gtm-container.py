@@ -22,11 +22,11 @@ OUT = ROOT / "docs/develop/gtm/mealroutine-gtm-import.json"
 ACCOUNT, CONTAINER, PUBLIC_ID = "6436659220", "327040525", "GTM-KJ9C27CZ"
 GA4_ID = "G-912C278941"
 LATER = "나중에"
-LANDING_HOST = "mealroutine.15.164.250.108.nip.io"
-# 랜딩과 앱이 같은 방문자로 이어지는 범위. nip.io 전체로 넓어지지 않게 고정함. 도메인을 새로 사면 이 값도 바꿈
+LANDING_HOST = "mealroutine.pages.dev"
+# 쿠키는 지금 연 주소 안에만 둠 (랜딩 pages.dev·앱 onrender.com은 서로 달라 함께 못 씀). 도메인을 사면 그 주소로 바꿈
 # 주의: 구글 태그에 넣은 cookie_domain·page_location은 GA4 첫 기록(page_view)에 안 먹힘 (2026-12-15 확인)
 #       → 사이트가 GTM보다 먼저 gtag('set')으로 정함: frontend/src/services/analytics/gtm.ts, 랜딩·프로토타입 build.py
-COOKIE_DOMAIN = "15.164.250.108.nip.io"
+COOKIE_DOMAIN = "auto"
 AMPLITUDE_SDK = "https://cdn.amplitude.com/libs/analytics-browser-2.55.1-min.js.gz"
 
 # 이벤트 → 파라미터 (site는 모든 이벤트에 있음)
@@ -88,15 +88,14 @@ AMP_INIT = """<script>
         elementInteractions: false, frustrationInteractions: false, networkTracking: false, webVitals: false, pageUrlEnrichment: false },
       fetchRemoteConfig: false,
       remoteConfig: { fetchRemoteConfig: false },
-      transport: 'beacon',
-      cookieOptions: { domain: '.%s' }
+      transport: 'beacon'
     });
     while (q.length) { var x = q.shift(); window.amplitude.track(x[0], x[1]); }
     q.push = function (x) { window.amplitude.track(x[0], x[1]); return 0; };
   };
   document.head.appendChild(s);
 })();
-</script>""" % (AMPLITUDE_SDK, V_AMP, COOKIE_DOMAIN)
+</script>""" % (AMPLITUDE_SDK, V_AMP)
 
 AMP_EVENT = """<script>
 (window.__mrAmp = window.__mrAmp || []).push([{{Event}}, {{%s}}]);

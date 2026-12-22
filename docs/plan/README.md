@@ -7,10 +7,10 @@
 - 기획 완료 (2026-12-09). 그 뒤 설계·개발·첫 배포까지 끝남 (전체 진행은 [../진행기록.md](../진행기록.md), 저장소 맨 위 [README](../../README.md))
 - 서비스 이름: MealRoutine (로고 [design/brand/mealroutine/](design/brand/mealroutine/))
 - 눌러 볼 수 있는 결과물
-  - 서비스(v1.1, 회원가입 또는 체험판): https://mealprep.15.164.250.108.nip.io
-  - 랜딩페이지(홍보 첫 화면): https://mealroutine.15.164.250.108.nip.io
-  - 프로토타입(화면 시제품, 처음 상태부터): https://prototype.15.164.250.108.nip.io/?scenario=first
-  - 흐름 발표 화면: https://prototype.15.164.250.108.nip.io/flow-script.html
+  - 서비스(v1.1, 회원가입 또는 체험판): https://mealroutine.onrender.com
+  - 랜딩페이지(홍보 첫 화면): https://mealroutine.pages.dev
+  - 프로토타입(화면 시제품, 처음 상태부터): https://mealroutine-prototype.pages.dev/?scenario=first
+  - 흐름 발표 화면: https://mealroutine-prototype.pages.dev/flow-script.html
 
 ## 1. 지금 확정된 것 (한 줄씩 요약)
 

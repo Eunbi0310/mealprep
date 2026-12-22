@@ -65,7 +65,7 @@ def build_morning_runner(
         cognito=cognito or build_cognito_gateway(settings),
         fcm=fcm or build_fcm_gateway(settings, reader),
         challenge_keep_days=settings.challenge_board_keep_days,
-        photo_eraser=build_photo_storage(settings),
+        photo_eraser=build_photo_storage(settings, session_factory),
     )
     steps = [
         JobStep(END_DUE_PLANS, wiring.end_due_plans().execute),

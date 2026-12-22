@@ -40,7 +40,7 @@ IMAGES = {
     "images/flat/m-broccoli.svg": "images/flat/m-broccoli.svg",
 }
 # 써 보는 버튼(미리 써 보기 · 체험해 보기 · 첫 판 둘러보기)은 실제 앱으로 (2026-12-15 사용자 결정, 전에는 프로토타입). 시연 보기만 프로토타입
-APP_URL = "https://mealprep.15.164.250.108.nip.io/"
+APP_URL = "https://mealroutine.onrender.com/"
 LINKS = {
     'href="#start" data-cta': f'href="{APP_URL}" data-cta',
     'href="#privacy" data-privacy': 'href="../uiux/prototype/05-개인정보처리방침.html" data-privacy',
@@ -55,7 +55,7 @@ DIST_LINKS = {
     'href="#privacy" data-privacy': f'href="{APP_URL}privacy" data-privacy',
     # 미리 써 보기: 체험(실제 앱) · 시연(프로토타입 흐름 발표 화면)
     'href="#proto-app" data-preview': f'href="{APP_URL}" data-preview',
-    'href="#proto-flow" data-preview': 'href="https://prototype.15.164.250.108.nip.io/flow-script.html?from=landing" data-preview',
+    'href="#proto-flow" data-preview': 'href="https://mealroutine-prototype.pages.dev/flow-script.html?from=landing" data-preview',
 }
 
 TITLE = "MealRoutine - 이번 주는 끝까지 다 먹어요"
@@ -74,7 +74,7 @@ DESC = "먹을 날을 고르면 몇 통 만들지 알려 드려요. 끼니마다
 SEARCH = ("도시락을 싸는 자취생·교육생을 위한 도시락 완주 챌린지 MealRoutine(밀루틴)의 홍보 랜딩페이지. "
           "흰 바탕에 라임 강조색, 떠다니는 도시락 그림과 저절로 움직이는 앱 화면 예시로 사용법을 보여 줌. "
           "서비스 소개 페이지, 원페이지 웹사이트.")
-SITE_URL = "https://mealroutine.15.164.250.108.nip.io/"
+SITE_URL = "https://mealroutine.pages.dev/"
 # 링크 공유 미리보기 (카카오톡·SNS). 그림은 og/og.html → og/render.cjs로 만듦, 주소는 꼭 전체 주소
 OG = f"""  <meta property="og:type" content="website">
   <meta property="og:site_name" content="MealRoutine">
@@ -107,8 +107,7 @@ def head(extra: str, title: str = TITLE, url: str = SITE_URL) -> str:
 <html lang="ko">
 <head>
   <!-- 방문 구분 쿠키를 우리 주소 안에만 둠. GTM에서 정하면 첫 기록에 안 먹혀서 GTM보다 먼저 정함 -->
-  <script>window.dataLayer=window.dataLayer||[];(function(){{if(location.hostname.endsWith('.15.164.250.108.nip.io'))
-  dataLayer.push(arguments)}})('set',{{cookie_domain:'15.164.250.108.nip.io'}});</script>
+  <script>window.dataLayer=window.dataLayer||[];(function(){{dataLayer.push(arguments)}})('set',{{cookie_domain:'auto'}});</script>
   <!-- Google Tag Manager -->
   <script>(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':
   new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],

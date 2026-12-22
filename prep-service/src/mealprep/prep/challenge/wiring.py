@@ -18,7 +18,7 @@ from mealprep.prep.challenge.gateway.challenge_repository import (
     SqlAlchemyPhotoRepository,
 )
 from mealprep.prep.challenge.gateway.image_check import PillowPhotoChecker
-from mealprep.prep.challenge.gateway.photo_storage import LocalPhotoStorage
+from mealprep.prep.challenge.gateway.photo_storage import DatabasePhotoStorage, LocalPhotoStorage, StoredPhotos
 from mealprep.prep.challenge.gateway.rule_config import RuleConfigChallengeRulesSource
 from mealprep.prep.challenge.usecase.check_eaten_with_photo import CheckEatenWithPhotoUseCase
 from mealprep.prep.challenge.usecase.create_challenge import CreateChallengeUseCase
@@ -39,8 +39,10 @@ from mealprep.prep.shared.idempotency import IdempotentExecutor
 from mealprep.prep.shared.web import IdempotencyKeyDependency
 
 
-def build_photo_storage(settings: PrepSettings) -> LocalPhotoStorage:
-    """설정의 사진 폴더로 파일 저장을 만듦."""
+def build_photo_storage(settings: PrepSettings, session_factory: DatabaseSessionFactory) -> StoredPhotos:
+    """설정(`PHOTO_STORAGE_BACKEND`)대로 사진 저장을 만듦."""
+    if settings.photo_storage_backend == "database":
+        return DatabasePhotoStorage(session_factory)
     return LocalPhotoStorage(settings.photo_storage_dir)
 
 
@@ -65,14 +67,14 @@ class ChallengeWiring:
         current_user: CurrentUserDependency,
         settings: PrepSettings,
         status_use_case: Callable[[SqlAlchemyUnitOfWork], ChangeContainerStatusUseCase],
-        storage: LocalPhotoStorage | None = None,
+        storage: StoredPhotos | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._rules = RuleConfigChallengeRulesSource(rule_reader, settings.challenge_board_keep_days)
         self._clock = clock
         self._keep_days = settings.challenge_board_keep_days
         self._status_use_case = status_use_case
-        self.storage = storage or build_photo_storage(settings)
+        self.storage = storage or build_photo_storage(settings, session_factory)
         self._checker = PillowPhotoChecker(
             settings.photo_max_bytes, settings.photo_max_edge_px, settings.photo_jpeg_quality
         )

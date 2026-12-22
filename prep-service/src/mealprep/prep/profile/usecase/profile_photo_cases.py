@@ -4,8 +4,6 @@
 - 파일은 쓰고 → 줄 바꿈·확정 → 옛 파일 지움 차례. 확정이 실패하면 새 파일을 지움
 """
 
-from pathlib import Path
-
 from mealprep.common.time import Clock
 from mealprep.prep.challenge.domain.errors import PhotoNotFoundError
 from mealprep.prep.challenge.usecase.interfaces import PhotoChecker, PhotoStorage
@@ -165,7 +163,7 @@ class DeleteProfilePhotoUseCase:
 
 
 class GetProfilePhotoUseCase:
-    """P38 프로필 사진 파일 위치를 알려 줌 (본인, 또는 같은 챌린지에 둘 다 JOINED, D-74).
+    """P38 프로필 사진을 읽어 줌 (본인, 또는 같은 챌린지에 둘 다 JOINED, D-74).
 
     Args:
         uow: 트랜잭션 (읽기만)
@@ -178,15 +176,15 @@ class GetProfilePhotoUseCase:
         self._profiles = profiles
         self._storage = storage
 
-    def execute(self, sub: str, photo_id: int) -> Path:
-        """사진 파일 경로.
+    def execute(self, sub: str, photo_id: int) -> bytes:
+        """사진 바이트.
 
         Args:
             sub: 사용자 번호
             photo_id: 프로필 사진 번호
 
         Returns:
-            파일 경로
+            JPEG 바이트
 
         Raises:
             MemberNotFoundError: 회원 없음
@@ -197,7 +195,7 @@ class GetProfilePhotoUseCase:
             if viewer is None:
                 raise MemberNotFoundError()
             key = self._profiles.find_visible_photo_key(viewer.member_id, photo_id)
-        path = self._storage.path_of(key) if key is not None else None
-        if path is None:
+        data = self._storage.read(key) if key is not None else None
+        if data is None:
             raise PhotoNotFoundError()
-        return path
+        return data

@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 
 from mealprep.common.errors import BadRequestError, FieldError
 from mealprep.common.schema import INT64_MAX
@@ -75,15 +75,15 @@ def build_profile_router(wiring: ProfileWiring) -> APIRouter:
     @router.get(
         "/profile-photos/{profilePhotoId}",
         operation_id="getProfilePhoto",
-        response_class=FileResponse,
+        response_class=Response,
         responses={200: {"content": {"image/jpeg": {}}}},
     )
     def get_photo(
         photo_id: photo_id_path,
         user: user_dep,
         use_case: Annotated[GetProfilePhotoUseCase, Depends(wiring.get_photo)],
-    ) -> FileResponse:
-        path = use_case.execute(user.sub, photo_id)
-        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": PHOTO_CACHE_CONTROL})
+    ) -> Response:
+        data = use_case.execute(user.sub, photo_id)
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": PHOTO_CACHE_CONTROL})
 
     return router

@@ -1,0 +1,35 @@
+name: 매일 백업
+on:
+  schedule:
+    - cron: "37 18 * * *" # 03:37 KST
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 공개 저장소면 멈춤 (백업에 회원 기록이 들어 있음)
+        if: ${{ !github.event.repository.private }}
+        run: echo "비공개 저장소에서만 돌릴 수 있음" && exit 1
+      - uses: actions/checkout@v7
+        with:
+          repository: Eunbi0310/mealprep
+          ref: main
+          persist-credentials: false
+      - name: 받고 되살려 보기
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          mkdir -p out
+          docker run --rm -e DATABASE_URL -v "$PWD/out:/out" -v "$PWD/deployment/ops:/ops:ro" \
+            --entrypoint sh postgres:18 /ops/backup.sh
+          sudo chown -R "$USER" out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: out/db.dump
+          retention-days: 14
+          if-no-files-found: error

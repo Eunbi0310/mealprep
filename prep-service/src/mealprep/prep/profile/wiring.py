@@ -1,13 +1,13 @@
 """프로필 칸 의존 조립 (요청마다 UnitOfWork 하나 = 트랜잭션 하나).
 
-사진 파일 저장은 챌린지 사진과 같은 것(`LocalPhotoStorage`, 같은 폴더), 검사도 같은 코드(`PillowPhotoChecker`)를
+사진 파일 저장은 챌린지 사진과 같은 것(`StoredPhotos`, 같은 폴더), 검사도 같은 코드(`PillowPhotoChecker`)를
 프로필 상한(512KB·긴 쪽 512px)만 달리 해서 씀 (D-73).
 """
 
 from mealprep.common.time import Clock
 from mealprep.common.web import CurrentUserDependency
 from mealprep.prep.challenge.gateway.image_check import PillowPhotoChecker
-from mealprep.prep.challenge.gateway.photo_storage import LocalPhotoStorage
+from mealprep.prep.challenge.gateway.photo_storage import StoredPhotos
 from mealprep.prep.profile.gateway.profile_repository import SqlAlchemyProfileRepository
 from mealprep.prep.profile.usecase.profile_photo_cases import (
     ChooseProfileAvatarUseCase,
@@ -36,7 +36,7 @@ class ProfileWiring:
         clock: Clock,
         current_user: CurrentUserDependency,
         settings: PrepSettings,
-        storage: LocalPhotoStorage,
+        storage: StoredPhotos,
     ) -> None:
         self._session_factory = session_factory
         self._clock = clock

@@ -5,7 +5,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, Identity, Integer, SmallInteger, String
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, Identity, Integer, LargeBinary, SmallInteger, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from mealprep.prep.shared.db import Base
@@ -65,3 +65,14 @@ class ChallengePhotoRow(Base):
     width: Mapped[int] = mapped_column(SmallInteger)
     height: Mapped[int] = mapped_column(SmallInteger)
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class PhotoFileRow(Base):
+    """표 `photo_files` (사진 바이트, `PHOTO_STORAGE_BACKEND=database`일 때만 씀. Alembic 0005)."""
+
+    __tablename__ = "photo_files"
+
+    storage_key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    folder: Mapped[str] = mapped_column(String(32))
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

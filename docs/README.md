@@ -8,7 +8,7 @@ MealRoutine(밀루틴)은 도시락을 싸는 사람이 **만든 끼니를 버�
 1. [저장소 첫 화면 README](../README.md): 무슨 서비스이고 지금 어디까지 왔는지
 2. [기획 한눈에 보기](plan/README.md) 1장: 지금 확정된 것을 한 표로
 3. [킹핀 문제](결정기록/03-킹핀문제.md): 가장 먼저 풀 문제를 세 번 바꾼 과정
-4. [프로토타입](https://prototype.15.164.250.108.nip.io/?scenario=first): 설치 없이 화면을 눌러 보기
+4. [프로토타입](https://mealroutine-prototype.pages.dev/?scenario=first): 설치 없이 화면을 눌러 보기
 5. 개발을 이어받는다면 [개발 문서 목차](develop/README.md)의 "실행"부터
 
 ## 궁금한 것으로 찾기

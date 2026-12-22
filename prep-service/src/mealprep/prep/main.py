@@ -105,7 +105,7 @@ def create_app(
     current_user = CurrentUserDependency(
         resolved.auth_sub_header, resolved.auth_groups_header, max_sub_length=SUB_MAX_LENGTH
     )
-    photo_storage = build_photo_storage(resolved)
+    photo_storage = build_photo_storage(resolved, session_factory)
     wiring = PrepWiring(
         session_factory,
         rule_reader,

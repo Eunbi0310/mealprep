@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 
 from mealprep.common.errors import BadRequestError, FieldError
@@ -210,7 +210,7 @@ def build_challenge_router(wiring: ChallengeWiring) -> APIRouter:
     @router.get(
         "/challenges/{challengeId}/photos/{photoId}",
         operation_id="getChallengePhoto",
-        response_class=FileResponse,
+        response_class=Response,
         responses={200: {"content": {"image/jpeg": {}}}},
     )
     def get_photo(
@@ -218,8 +218,8 @@ def build_challenge_router(wiring: ChallengeWiring) -> APIRouter:
         photo_id: photo_id_path,
         user: user_dep,
         use_case: Annotated[GetChallengePhotoUseCase, Depends(wiring.get_photo)],
-    ) -> FileResponse:
-        path = use_case.execute(user.sub, challenge_id, photo_id)
-        return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": PHOTO_CACHE_CONTROL})
+    ) -> Response:
+        data = use_case.execute(user.sub, challenge_id, photo_id)
+        return Response(data, media_type="image/jpeg", headers={"Cache-Control": PHOTO_CACHE_CONTROL})
 
     return router
