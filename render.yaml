@@ -1,0 +1,20 @@
+# Render 무료 웹 서비스 1개 (앱 전체). 처음 만들 때 DATABASE_URL만 화면에서 넣음 (Neon 직접 연결 주소)
+# 하는 법: docs/deploy-free/README.md
+services:
+  - type: web
+    name: mealroutine
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./deployment/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /gateway-health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_TOKEN_SECRET
+        generateValue: true
+      - key: GTM_ID
+        value: GTM-KJ9C27CZ

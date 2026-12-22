@@ -63,6 +63,7 @@ export default function PrivacyPage() {
             <b>받지 않는 것:</b> 건강 정보, 정확한 위치(GPS), 연락처, 이메일 (챌린지에 묶이지 않은 판의 먹음 사진은 이 휴대폰 안에만 있어요)
           </p>
           <p className="t-body2 t-sub">반 챌린지에 묶인 판의 먹은 통 사진만 서버에 두고, 찍은 곳·기기 정보는 떼어 내요. 챌린지를 만들거나 참여할 때 하고 있던 판이 챌린지 기간과 겹치면 그 판도 묶여, 이미 먹은 통과 이 휴대폰에 찍어 둔 사진이 반에 올라가요.</p>
+          <p className="t-body2 t-sub" data-testid="storage-place-note">계정·기록·사진은 나라 밖(싱가포르)에 있는 서버와 저장소에 보관돼요. 서버는 Render, 저장소는 Neon을 써요.</p>
           <p className="t-body2 t-sub">반 챌린지에 참여하면 같은 반 참여자에게 닉네임·프로필 사진·먹은 통 수·완료율·순위·사진, 챌린지에 묶인 판의 날짜별 메뉴 이름·그림이 보여요. 기간이 겹치지 않아 묶이지 않은 판은 나만 봐요.</p>
           <p className="t-body2 t-sub" data-testid="usage-note">
             이용 기록은 Google(구글 애널리틱스)과 Amplitude(앰플리튜드)로 보내져 나라 밖 서버에서 처리돼요. 소개 페이지에서는 Microsoft Clarity로 화면 움직임도 기록해요. 아이디·닉네임·메뉴 이름·사진·초대 번호는

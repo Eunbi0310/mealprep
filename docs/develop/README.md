@@ -155,6 +155,7 @@ cd e2e && npx playwright test v11-auth.spec.ts v11-challenge.spec.ts --project=m
 | 확인 | 모든 서비스 정상, 로그인 없는 요청은 막힘(401), 첫 화면·가입·로그인·초대 화면 열림 |
 | 기존 기록 | v1.0 체험 회원 3명·판 3개를 그대로 이어 받음 |
 
+- **2026-12-22: 위 AWS 서버는 삭제됨.** 지금 배포는 [무료 배포 안내](../deploy-free/README.md)
 - 홈페이지·프로토타입은 `python tools/deploy-sites.py`로 다시 올림
 - 주소의 `nip.io`는 서버 IP를 이름처럼 쓰게 해 주는 무료 서비스임
 - 앱은 손으로 올림(git bundle 방식). 다시 올리는 법과 v1.0 결과는 [배포 결과서](../deploy-compose/compose-result.md),  

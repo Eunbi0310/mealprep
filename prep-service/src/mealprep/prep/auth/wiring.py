@@ -87,7 +87,10 @@ class AuthWiring:
         self._clock = clock
         self._enabled_legacy = settings.legacy_trial_claim_enabled
         self._hasher = Argon2PasswordHasher(
-            settings.password_hash_time_cost, settings.password_hash_memory_kib, settings.password_hash_parallelism
+            settings.password_hash_time_cost,
+            settings.password_hash_memory_kib,
+            settings.password_hash_parallelism,
+            settings.password_hash_max_concurrent,
         )
         self._access_tokens = Hs256AccessTokenIssuer(
             settings.auth_token_secret.get_secret_value(),

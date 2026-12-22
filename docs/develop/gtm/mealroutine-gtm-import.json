@@ -47,7 +47,7 @@
                   {
                     "type": "TEMPLATE",
                     "key": "parameterValue",
-                    "value": "15.164.250.108.nip.io"
+                    "value": "auto"
                   }
                 ]
               },
@@ -535,7 +535,7 @@
           {
             "type": "TEMPLATE",
             "key": "html",
-            "value": "<script>\n(function () {\n  // 앱·랜딩 공통. 화면 글자를 긁어 가는 자동 수집은 끄고 방문(세션)·유입 경로만 켬\n  var q = window.__mrAmp = window.__mrAmp || [];\n  var s = document.createElement('script');\n  s.async = true;\n  s.src = 'https://cdn.amplitude.com/libs/analytics-browser-2.55.1-min.js.gz';\n  s.onload = function () {\n    window.amplitude.init({{Amplitude API 키}}, {\n      autocapture: { attribution: true, sessions: true, pageViews: false, formInteractions: false, fileDownloads: false,\n        elementInteractions: false, frustrationInteractions: false, networkTracking: false, webVitals: false, pageUrlEnrichment: false },\n      fetchRemoteConfig: false,\n      remoteConfig: { fetchRemoteConfig: false },\n      transport: 'beacon',\n      cookieOptions: { domain: '.15.164.250.108.nip.io' }\n    });\n    while (q.length) { var x = q.shift(); window.amplitude.track(x[0], x[1]); }\n    q.push = function (x) { window.amplitude.track(x[0], x[1]); return 0; };\n  };\n  document.head.appendChild(s);\n})();\n</script>"
+            "value": "<script>\n(function () {\n  // 앱·랜딩 공통. 화면 글자를 긁어 가는 자동 수집은 끄고 방문(세션)·유입 경로만 켬\n  var q = window.__mrAmp = window.__mrAmp || [];\n  var s = document.createElement('script');\n  s.async = true;\n  s.src = 'https://cdn.amplitude.com/libs/analytics-browser-2.55.1-min.js.gz';\n  s.onload = function () {\n    window.amplitude.init({{Amplitude API 키}}, {\n      autocapture: { attribution: true, sessions: true, pageViews: false, formInteractions: false, fileDownloads: false,\n        elementInteractions: false, frustrationInteractions: false, networkTracking: false, webVitals: false, pageUrlEnrichment: false },\n      fetchRemoteConfig: false,\n      remoteConfig: { fetchRemoteConfig: false },\n      transport: 'beacon'\n    });\n    while (q.length) { var x = q.shift(); window.amplitude.track(x[0], x[1]); }\n    q.push = function (x) { window.amplitude.track(x[0], x[1]); return 0; };\n  };\n  document.head.appendChild(s);\n})();\n</script>"
           },
           {
             "type": "BOOLEAN",
@@ -731,7 +731,7 @@
               {
                 "type": "TEMPLATE",
                 "key": "arg1",
-                "value": "mealroutine.15.164.250.108.nip.io"
+                "value": "mealroutine.pages.dev"
               }
             ]
           },

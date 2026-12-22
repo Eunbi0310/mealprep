@@ -42,6 +42,7 @@ _POSTGRESQL_SCHEMES = frozenset({"postgresql", "postgres", POSTGRESQL_DRIVER})
 
 CognitoBackend = Literal["cognito", "local"]
 FcmBackend = Literal["firebase", "log"]
+PhotoStorageBackend = Literal["local", "database"]
 
 
 class DatabaseSettings(BaseSettings):
@@ -111,6 +112,7 @@ class PrepSettings(BaseServiceSettings, DatabaseSettings):
         password_hash_time_cost: argon2id time (`PASSWORD_HASH_TIME_COST`)
         password_hash_memory_kib: argon2id memory KiB (`PASSWORD_HASH_MEMORY_KIB`)
         password_hash_parallelism: argon2id parallelism (`PASSWORD_HASH_PARALLELISM`)
+        password_hash_max_concurrent: 동시에 계산할 해시 수 (`PASSWORD_HASH_MAX_CONCURRENT`, 메모리 상한 지키기)
         legacy_trial_claim_enabled: A06 켬 (`LEGACY_TRIAL_CLAIM_ENABLED`, 옮김 기간 뒤 거짓)
         cognito_backend: 탈퇴 때 계정 지우기 `cognito`·`local` (`COGNITO_BACKEND`, 필수)
         cognito_user_pool_id: 사용자 풀 (`COGNITO_USER_POOL_ID`, cognito일 때 필수)
@@ -120,6 +122,7 @@ class PrepSettings(BaseServiceSettings, DatabaseSettings):
             죽은 실행으로 보고 다시 잡음, HL 5.2 가정 120분)
         cognito_timeout_seconds: Cognito 호출 한 번의 연결·읽기 시간 제한 초 (`COGNITO_TIMEOUT_SECONDS`, 가정 5초)
         fcm_timeout_seconds: FCM 보내기 한 번의 시간 제한 초 (`FCM_TIMEOUT_SECONDS`, 가정 5초)
+        photo_storage_backend: 사진 두는 곳 `local`(폴더)·`database`(DB 표) (`PHOTO_STORAGE_BACKEND`)
         photo_storage_dir: 챌린지 사진 폴더 (`PHOTO_STORAGE_DIR`, v1.1, 배포는 볼륨 `/data/photos`)
         photo_max_bytes: 사진 한 장 상한 바이트 (`PHOTO_MAX_BYTES`, 1MB)
         photo_max_edge_px: 사진 긴 쪽 상한 픽셀 (`PHOTO_MAX_EDGE_PX`, 1080)
@@ -145,6 +148,7 @@ class PrepSettings(BaseServiceSettings, DatabaseSettings):
     password_hash_time_cost: PositiveInt = 3
     password_hash_memory_kib: PositiveInt = 65536
     password_hash_parallelism: PositiveInt = 1
+    password_hash_max_concurrent: PositiveInt = 40
     legacy_trial_claim_enabled: bool = True
     cognito_backend: CognitoBackend
     cognito_user_pool_id: str | None = None
@@ -153,6 +157,7 @@ class PrepSettings(BaseServiceSettings, DatabaseSettings):
     morning_job_lease_minutes: PositiveInt = 120
     cognito_timeout_seconds: PositiveFloat = 5
     fcm_timeout_seconds: PositiveFloat = 5
+    photo_storage_backend: PhotoStorageBackend = "local"
     photo_storage_dir: Path = Path("./.data/photos")
     photo_max_bytes: PositiveInt = 1048576
     photo_max_edge_px: PositiveInt = 1080

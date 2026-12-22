@@ -65,7 +65,7 @@ describe('주소의 번호 지우기', () => {
     a.startGtm()
     const first = window.dataLayer?.[0] as ArrayLike<unknown>
     expect(Array.isArray(first)).toBe(false)
-    expect(Array.from(first)).toEqual(['set', { page_location: `${window.location.origin}/review/result`, page_referrer: undefined }])
+    expect(Array.from(first)).toEqual(['set', { page_location: `${window.location.origin}/review/result`, page_referrer: undefined, cookie_domain: 'auto' }])
     await afterPaint() // 늦게 붙는 조각이 다음 시험에 섞이지 않게
   })
 })

@@ -1,7 +1,6 @@
 """프로필 유스케이스 시험 (가짜 저장소·가짜 파일 저장, DB 없음, TC-141 ~ TC-146 중 규칙 부분)."""
 
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -95,8 +94,8 @@ class FakeStorage(PhotoStorage):
     def delete(self, key: str) -> None:
         self.files.discard(key)
 
-    def path_of(self, key: str) -> Path | None:
-        return Path(key) if key in self.files else None
+    def read(self, key: str) -> bytes | None:
+        return key.encode() if key in self.files else None
 
 
 class FakeChecker(PhotoChecker):
@@ -210,7 +209,7 @@ def test_사진_보기는_볼_수_있는_번호의_파일만_아니면_모두_Ph
     profiles.visible[(1, 8)] = "missing-file"
     view = GetProfilePhotoUseCase(uow, profiles, storage)
 
-    assert view.execute("member", 7) == Path("seen")
+    assert view.execute("member", 7) == b"seen"
     for photo_id in (8, 9):  # 파일이 없음, 볼 수 없음
         with pytest.raises(PhotoNotFoundError):
             view.execute("member", photo_id)

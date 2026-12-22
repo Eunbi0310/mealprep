@@ -17,8 +17,6 @@ declare global {
 
 const GTM_ID_SHAPE = /^GTM-[A-Z0-9]+$/
 
-/** 랜딩과 앱이 같은 방문자로 이어지는 범위 (랜딩 build.py · tools/build-gtm-container.py와 같은 값) */
-const COOKIE_DOMAIN = '15.164.250.108.nip.io'
 /** 유입 경로 표시만 남김 */
 const KEEP_QUERY = /^(utm_[a-z_]+|gclid|dclid|srsltid)$/
 
@@ -55,7 +53,7 @@ export function startGtm(): void {
     gtag('set', {
       page_location: cleanUrl(window.location.href),
       page_referrer: cleanUrl(document.referrer),
-      ...(window.location.hostname.endsWith(`.${COOKIE_DOMAIN}`) ? { cookie_domain: COOKIE_DOMAIN } : {}),
+      cookie_domain: 'auto', // 지금 주소 안에만 (랜딩과 앱은 주소가 서로 달라 쿠키를 함께 못 씀)
     })
     window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' })
     window.requestAnimationFrame(() => {

@@ -11,7 +11,6 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
 
 from mealprep.prep.challenge.domain.challenge import (
     Challenge,
@@ -371,7 +370,7 @@ class PhotoChecker(ABC):
 
 
 class PhotoStorage(ABC):
-    """사진 파일 저장 약속 (VM 디스크 볼륨)."""
+    """사진 파일 저장 약속 (디스크 폴더 또는 DB 표, `PHOTO_STORAGE_BACKEND`)."""
 
     @abstractmethod
     def new_key(self, sub: str) -> str:
@@ -386,8 +385,8 @@ class PhotoStorage(ABC):
         """파일을 지움 (없으면 조용히 넘어감, 실패는 로그만)."""
 
     @abstractmethod
-    def path_of(self, key: str) -> Path | None:
-        """파일 경로 (없으면 None)."""
+    def read(self, key: str) -> bytes | None:
+        """사진 바이트 (없으면 None)."""
 
 
 class PhotoFolderEraser(ABC):

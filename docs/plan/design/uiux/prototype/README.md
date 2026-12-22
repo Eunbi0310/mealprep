@@ -3,11 +3,11 @@
 ## 1. 주소
 | 항목 | 주소 |
 |------|------|
-| 공개 주소 | https://prototype.15.164.250.108.nip.io |
-| 처음 상태로 시작 (가입 전) | https://prototype.15.164.250.108.nip.io/?scenario=first |
-| 흐름 발표 화면 | https://prototype.15.164.250.108.nip.io/flow-script.html |
+| 공개 주소 | https://mealroutine-prototype.pages.dev |
+| 처음 상태로 시작 (가입 전) | https://mealroutine-prototype.pages.dev/?scenario=first |
+| 흐름 발표 화면 | https://mealroutine-prototype.pages.dev/flow-script.html |
 | 옛 주소 (새 주소로 넘어감) | https://mealprep-prototype.netlify.app |
-| 랜딩페이지 | https://mealroutine.15.164.250.108.nip.io (`../../landing/README.md`) |
+| 랜딩페이지 | https://mealroutine.pages.dev (`../../landing/README.md`) |
 
 - 누구나 링크로 볼 수 있음
 - 2026-12-14 Netlify(무료 크레딧 한도)에서 AWS VM으로 옮김. 앱과 같은 진입점 nginx가 정적 파일을 내보냄  

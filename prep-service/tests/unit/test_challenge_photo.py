@@ -105,18 +105,18 @@ def test_저장하면_읽을_수_있고_지우면_없어지며_두번_지워도_
     key = storage.new_key("sub-a")
 
     storage.save(key, b"bytes")
-    assert storage.path_of(key).read_bytes() == b"bytes"
+    assert storage.read(key) == b"bytes"
     assert not list((tmp_path / folder_name("sub-a")).glob("*.tmp*"))
     storage.delete(key)
     storage.delete(key)
-    assert storage.path_of(key) is None
+    assert storage.read(key) is None
 
 
 @pytest.mark.parametrize("key", ["../evil.jpg", "a/b/c.jpg", "/etc/passwd", "ab/cd.png", "..\\x", ""])
 def test_모양이_틀린_키는_경로를_열지_않음(tmp_path, key):
     storage = LocalPhotoStorage(tmp_path)
 
-    assert storage.path_of(key) is None
+    assert storage.read(key) is None
     storage.delete(key)  # 던지지 않음
     with pytest.raises(ValueError):
         storage.save(key, b"x")
@@ -129,6 +129,6 @@ def test_폴더_지우기는_그_사용자_것만_지우고_없는_폴더도_성
     storage.save(other, b"2")
 
     assert storage.erase_folder("sub-a") is True
-    assert storage.path_of(mine) is None and storage.path_of(other) is not None
+    assert storage.read(mine) is None and storage.read(other) is not None
     assert storage.erase_folder("sub-a") is True
     assert storage.erase_folder("never-uploaded") is True
